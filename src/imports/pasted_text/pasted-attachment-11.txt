@@ -1,0 +1,924 @@
+# NOTCHHR — REDESIGNED EMPLOYEE PROFILE
+
+Redesign the **Employee View Profile** experience from scratch.
+
+This is **NOT a request to reproduce the existing NotchHR employee profile page**.
+
+Use the supplied employee data as the source of truth, but create a **completely different information architecture, layout, visual hierarchy, and interaction model**.
+
+The result should feel like a premium, modern enterprise HR SaaS product — closer to a sophisticated employee command center/profile workspace than a collection of ordinary dashboard cards.
+
+## CRITICAL INSTRUCTION
+
+**IGNORE THE SIDEBAR/NAVIGATION CONTENT FROM THE REFERENCE.**
+
+Do not copy, recreate, or use the sidebar structure shown in the supplied reference.
+
+Only use the employee/profile information and data supplied below.
+
+The existing NotchHR brand and design system should still be respected.
+
+---
+
+# 1. BRAND
+
+Use the existing NotchHR brand:
+
+* Primary purple: **#440F7C**
+* Accent pink: **#D62196**
+* White: **#FFFFFF**
+* Typography: **Poppins**
+* No gradients
+* No random colors
+* No neon effects
+* No glassmorphism
+* No excessive shadows
+
+Create a polished enterprise interface with strong spacing, typography, hierarchy and alignment.
+
+The design should feel **premium, calm, intelligent and operational**.
+
+---
+
+# 2. DESIGN DIRECTION
+
+Do NOT build the page as:
+
+* a long sequence of identical cards
+* a generic admin dashboard
+* a traditional HR form
+* a clone of the current NotchHR profile
+* a left-sidebar-heavy profile layout
+* a grid where every piece of information gets its own small card
+
+Instead, design the employee profile as a **single employee workspace**.
+
+Think:
+
+**Employee identity → employment snapshot → profile intelligence → compensation → organizational relationships → HR activity → history**
+
+Use a combination of:
+
+* large identity area
+* compact metadata
+* horizontal navigation/tabs
+* intelligent information groups
+* timeline patterns
+* summary metrics
+* charts
+* expandable sections
+* tables
+* empty states
+
+The page should have a clear visual rhythm.
+
+---
+
+# 3. TOP EMPLOYEE HERO
+
+Create a distinctive employee hero section.
+
+Do not simply place the avatar beside a pile of labels.
+
+Use a large horizontal profile header.
+
+Avatar:
+
+https://ui-avatars.com/api/?background=F7D3EA&color=D62196&name=Odunola+Oseni
+
+Display:
+
+# Odunola Oseni
+
+**Manager of Quality Assurance**
+
+Under the name, show compact status indicators:
+
+**Confirmed**
+
+**Available**
+
+Then present the employee's most important employment metadata in a clean horizontal information strip:
+
+**Staff ID**
+23409
+
+**Department**
+SpaceX
+
+**Employment Date**
+September 4, 2025
+
+Use subtle dividers rather than separate floating cards for every field.
+
+Include a clear **Back to All Employees** action.
+
+---
+
+# 4. EMPLOYEE PROFILE NAVIGATION
+
+Immediately beneath the hero, create a horizontal profile navigation.
+
+Use:
+
+**Overview**
+
+**Personal**
+
+**Employment**
+
+**Compensation**
+
+**Requests**
+
+**Attendance & Leave**
+
+**History**
+
+These are sections of the same employee profile.
+
+The navigation should be sticky or remain easily accessible as the user scrolls.
+
+Do not create unnecessary pages for information that can comfortably live inside the profile.
+
+---
+
+# 5. OVERVIEW — DEFAULT VIEW
+
+The default active section should be:
+
+**Overview**
+
+Design this as the employee's operational snapshot.
+
+The first screen should immediately answer:
+
+* Who is this employee?
+* What is their current employment status?
+* Who do they report to?
+* What is their compensation state?
+* What HR information needs attention?
+* What recent/request activity exists?
+
+Do not make the user scroll through several large cards before understanding the employee.
+
+---
+
+# 6. QUICK EMPLOYEE SNAPSHOT
+
+Create a compact summary row with approximately 4–5 high-value metrics.
+
+Use only supplied values.
+
+### Work Status
+
+**Available**
+
+### Confirmation
+
+**Confirmed**
+
+### Current Cadre
+
+**MY HOUR**
+
+### Manager
+
+**Joy Chuks**
+
+### Profile Data
+
+Use the supplied employee profile information.
+
+Do not invent a percentage.
+
+These should feel like an intelligent employee summary rather than ordinary dashboard statistic cards.
+
+---
+
+# 7. PERSONAL INFORMATION
+
+Create a visually distinctive **Personal Information** section.
+
+Display the supplied data:
+
+**Phone**
++2348099090909
+
+**Email**
+[ooseni705@gmail.com](mailto:ooseni705@gmail.com)
+
+**Birthday**
+June 12, 1990
+
+**Address**
+No Address
+
+**Gender**
+Male
+
+Use a clean two-column information layout.
+
+Do not turn every field into a huge card.
+
+Allow the section to be edited through an **Edit Profile** interaction.
+
+The edit interaction should open a modal or side panel.
+
+---
+
+# 8. ORGANIZATION & REPORTING
+
+Create a section called:
+
+**Organization**
+
+Use the supplied organizational relationship data.
+
+### Department
+
+**SpaceX**
+
+### Current Cadre
+
+**MY HOUR**
+
+### Suggested Cadre
+
+**Sales Associate**
+
+### Manager
+
+**Joy Chuks**
+
+Manager avatar:
+
+https://ui-avatars.com/api/?background=F7D3EA&color=D62196&name=Joy+Chuks
+
+Display Joy Chuks as a visually prominent reporting relationship.
+
+Use a small organizational relationship visualization:
+
+**Joy Chuks**
+↓
+**Odunola Oseni**
+
+Then provide:
+
+**Odunola's Subordinate(s)**
+
+The supplied dataset contains no subordinate records.
+
+Therefore display an appropriate:
+
+**No Data**
+
+state.
+
+Do not invent subordinate names.
+
+---
+
+# 9. COMPENSATION
+
+Create a dedicated **Compensation** area with stronger visual hierarchy.
+
+### Monthly Gross Salary
+
+***********
+
+### Gross Salary
+
+*************
+
+The salary must remain masked exactly as supplied.
+
+Never reveal or calculate the hidden salary.
+
+Use a privacy-aware presentation with an eye/visibility interaction if appropriate.
+
+The visibility interaction may exist visually, but because the underlying supplied value is masked, it must **not reveal an invented amount**.
+
+---
+
+# 10. TAX & PENSION
+
+Create a sophisticated financial summary section.
+
+Title:
+
+**Tax & Pension**
+
+Include a compact Tax/Pension switcher.
+
+Default:
+
+**Tax**
+
+Display:
+
+### Current Month Tax
+
+**₦10,700.00**
+
+### Annual Tax
+
+**₦128,400.00**
+
+### Total Tax
+
+No value supplied.
+
+Therefore show:
+
+**—**
+
+Do not invent the total.
+
+For:
+
+**Pension**
+
+show an appropriate no-data state because no pension values were supplied.
+
+Include:
+
+**View all**
+
+which navigates to the supplied Tax & Pension destination.
+
+---
+
+# 11. CAREER PROFILE
+
+Create a major section called:
+
+**Career Profile**
+
+This should combine:
+
+### Competencies
+
+Current state:
+
+**No Data**
+
+### Academic History
+
+Current state:
+
+**No Data**
+
+### Work History
+
+Current state:
+
+**No Data**
+
+Do not make these three look like three identical dashboard cards.
+
+Instead, use a **career-profile layout** with three horizontal subsections or expandable panels.
+
+Each section has:
+
+**Edit**
+
+and the existing NotchHR no-data asset:
+
+https://test.notchhr.io/assets/images/no-data.svg
+
+The Edit interactions should open functional forms.
+
+Do not fabricate any history.
+
+---
+
+# 12. EMPLOYEE REQUESTS
+
+Create a dedicated section:
+
+# Requests
+
+Instead of displaying six disconnected cards, create an operational request overview.
+
+Use four request categories:
+
+### Cash Advance
+
+Total Cash Advance:
+
+**₦0.00**
+
+Total Request:
+
+**0**
+
+### Reimbursement
+
+Total Cash Reimbursement:
+
+**₦0.00**
+
+Total Request:
+
+**0**
+
+### Work Tools
+
+Work Tool Request:
+
+**0**
+
+Approved Request:
+
+**0**
+
+### Consumables
+
+Total Request:
+
+**0**
+
+Pending Request:
+
+**0**
+
+Present these as a compact operational matrix.
+
+Use meaningful visual indicators for:
+
+* total
+* pending
+* approved
+* amount
+
+Do not fabricate request records.
+
+Clicking a category can open the appropriate employee request context.
+
+---
+
+# 13. ATTENDANCE & LEAVE
+
+Create a combined employee activity area.
+
+## Attendance
+
+Controls:
+
+**2026**
+
+**September**
+
+**Week 1**
+
+Create a clean attendance visualization area.
+
+The source only specifies a canvas/visualization and does not provide actual attendance values.
+
+Therefore:
+
+**Do not invent attendance numbers.**
+
+If actual data is unavailable, show a professional empty-state visualization.
+
+## Leave
+
+Leave type:
+
+**Annual**
+
+Create a corresponding leave visualization.
+
+Again:
+
+**Do not invent leave balances, days or transactions.**
+
+Use an appropriate no-data state where necessary.
+
+The two visualizations should feel like part of one employee activity dashboard rather than unrelated cards.
+
+---
+
+# 14. TRAINING
+
+Create:
+
+**Training & Development**
+
+Period:
+
+**2026**
+
+Show the supplied training-hours canvas/visualization area.
+
+No numerical training data was supplied.
+
+Do not fabricate values.
+
+Use an appropriate empty visualization/state.
+
+---
+
+# 15. EMPLOYEE HISTORY
+
+Create a dedicated **History** experience.
+
+This should not look like a standard table dumped at the bottom of the page.
+
+Use a timeline/activity pattern where possible.
+
+Include the available employment/profile context:
+
+**Employment Date**
+September 4, 2025
+
+Also include the disciplinary/grievance area below.
+
+---
+
+# 16. DISCIPLINARY & GRIEVANCE
+
+Title:
+
+**Disciplinary & Grievance History**
+
+Use a clean enterprise table.
+
+Columns:
+
+| # | Type | Reference Number | Issued Date | Disciplinary Type(s) | Penalty | View |
+| - | ---- | ---------------- | ----------- | -------------------- | ------- | ---- |
+
+There are currently **no records supplied**.
+
+Therefore show a polished empty table state:
+
+**No disciplinary or grievance records**
+
+Do not create fake rows.
+
+---
+
+# 17. INFORMATION ARCHITECTURE
+
+The overall page should visually follow this hierarchy:
+
+```text
+BACK TO ALL EMPLOYEES
+
+[ EMPLOYEE HERO ]
+Odunola Oseni
+Manager of Quality Assurance
+Confirmed • Available
+
+Staff ID | Department | Employment Date
+
+------------------------------------------------
+
+Overview | Personal | Employment | Compensation |
+Requests | Attendance & Leave | History
+
+------------------------------------------------
+
+OVERVIEW
+
+Quick Employee Snapshot
+        ↓
+Organization / Reporting
+        ↓
+Personal Information
+        ↓
+Compensation + Tax & Pension
+        ↓
+Career Profile
+        ↓
+Requests
+        ↓
+Attendance + Leave + Training
+        ↓
+History
+```
+
+However, do not make the page feel like a rigid vertical checklist.
+
+Use varied layouts and strong visual hierarchy.
+
+---
+
+# 18. VISUAL BALANCE
+
+This is extremely important.
+
+The page must use the **full available content width**.
+
+Do not:
+
+* put all content on the left
+* leave massive blank areas
+* make cards unnecessarily narrow
+* create excessive vertical gaps
+* stretch small pieces of information into huge cards
+* make every section the same height
+
+Use intelligent 2-column and full-width compositions.
+
+For example:
+
+```text
+┌───────────────────────────────────────────────┐
+│                 EMPLOYEE HERO                 │
+└───────────────────────────────────────────────┘
+
+┌──────────────────────┬────────────────────────┐
+│ Personal Information │ Organization           │
+│                      │ Manager / Cadre        │
+└──────────────────────┴────────────────────────┘
+
+┌────────────────────────────┬──────────────────┐
+│ Compensation               │ Tax & Pension    │
+└────────────────────────────┴──────────────────┘
+
+┌───────────────────────────────────────────────┐
+│ Career Profile                                │
+└───────────────────────────────────────────────┘
+
+┌───────────────┬───────────────┬───────────────┐
+│ Cash Advance  │ Reimbursement │ Work Tools    │
+│               │               │               │
+└───────────────┴───────────────┴───────────────┘
+
+┌────────────────────────────┬──────────────────┐
+│ Attendance                 │ Leave            │
+└────────────────────────────┴──────────────────┘
+
+┌───────────────────────────────────────────────┐
+│ Training & Development                        │
+└───────────────────────────────────────────────┘
+
+┌───────────────────────────────────────────────┐
+│ Disciplinary & Grievance History              │
+└───────────────────────────────────────────────┘
+```
+
+This is only a structural direction. Use your own polished composition rather than literally reproducing this wireframe.
+
+---
+
+# 19. INTERACTION DESIGN
+
+Make the profile genuinely functional.
+
+### Back
+
+Returns to:
+
+**Employee → All Employees**
+
+### Profile navigation
+
+Clicking:
+
+* Overview
+* Personal
+* Employment
+* Compensation
+* Requests
+* Attendance & Leave
+* History
+
+should smoothly switch to the corresponding section.
+
+### Edit
+
+Competencies, Academic History, Work History and Personal Information should have functional edit interactions.
+
+### Manager
+
+Clicking Joy Chuks should open their employee profile if that employee record exists.
+
+### Request sections
+
+Request categories should be clickable.
+
+### Tax & Pension
+
+Tax/Pension tabs should work.
+
+### View all
+
+Navigate to the supplied Tax & Pension destination.
+
+---
+
+# 20. DATA SOURCE OF TRUTH
+
+Use ONLY this employee data:
+
+## Employee
+
+**Odunola Oseni**
+
+**Job Role:** Manager of Quality Assurance
+
+**Confirmation Status:** Confirmed
+
+**Current Work Status:** available
+
+**Department:** SpaceX
+
+**Staff ID:** 23409
+
+**Employment Date:** September 4, 2025
+
+## Biodata
+
+Phone:
+
+**+2348099090909**
+
+Email:
+
+**[ooseni705@gmail.com](mailto:ooseni705@gmail.com)**
+
+Birthday:
+
+**June 12, 1990**
+
+Address:
+
+**No Address**
+
+Gender:
+
+**Male**
+
+## Manager
+
+**Joy Chuks**
+
+## Compensation
+
+Monthly Gross Salary:
+
+***********
+
+Gross Salary:
+
+*************
+
+## Cadre
+
+Current:
+
+**MY HOUR**
+
+Suggested:
+
+**Sales Associate**
+
+## Tax
+
+Current Month Tax:
+
+**₦10,700.00**
+
+Annual Tax:
+
+**₦128,400.00**
+
+Total Tax:
+
+**No supplied value**
+
+## Competencies
+
+**No Data**
+
+## Academic History
+
+**No Data**
+
+## Work History
+
+**No Data**
+
+## Cash Advance
+
+Total Cash Advance:
+
+**₦0.00**
+
+Total Request:
+
+**0**
+
+## Reimbursement
+
+Total Cash Reimbursement:
+
+**₦0.00**
+
+Total Request:
+
+**0**
+
+## Work Tools
+
+Work Tool Request:
+
+**0**
+
+Approved Request:
+
+**0**
+
+## Consumables
+
+Total Request:
+
+**0**
+
+Pending Request:
+
+**0**
+
+## Attendance
+
+**2026**
+
+**September**
+
+**Week 1**
+
+Visualization supplied, but no numerical data.
+
+## Leave
+
+**Annual**
+
+Visualization supplied, but no numerical data.
+
+## Training
+
+**2026**
+
+Visualization supplied, but no numerical data.
+
+## Disciplinary & Grievance
+
+No records supplied.
+
+---
+
+# 21. DO NOT INVENT DATA
+
+This is mandatory.
+
+If information is missing:
+
+**show an intentional empty state.**
+
+Never create fake:
+
+* salary amounts
+* pension values
+* tax totals
+* attendance percentages
+* leave balances
+* training hours
+* competencies
+* degrees
+* previous employers
+* disciplinary cases
+* grievance cases
+* subordinate employees
+* request transactions
+
+The page should look complete because of its **design and information architecture**, not because missing data has been fabricated.
+
+---
+
+# 22. FINAL DESIGN GOAL
+
+The final result should look like a **next-generation NotchHR employee command center**.
+
+It should be immediately obvious that:
+
+**Odunola Oseni is the subject of the page.**
+
+The design should prioritize:
+
+**Identity → Status → Organization → Personal Information → Compensation → HR intelligence → Requests → Attendance → Career → History**
+
+Make it visually impressive enough to feel like a major redesign of an enterprise HR platform.
+
+It must be clearly and intentionally **different from the current NotchHR employee profile design**, while retaining the supplied employee data and NotchHR visual identity.
+
+Do not copy the supplied reference layout.
+
+Do not copy the sidebar.
+
+Do not simply rearrange the existing cards.
+
+**Reimagine the employee profile experience.**

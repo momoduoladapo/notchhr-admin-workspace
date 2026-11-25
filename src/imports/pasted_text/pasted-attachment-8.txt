@@ -1,0 +1,1001 @@
+# NOTCHHR — ALL EMPLOYEES
+
+## LIST VIEW + GRID VIEW
+
+Update the existing **Employee → All Employees** module.
+
+The page must support two presentation modes:
+
+**List View**
+and
+**Grid View**
+
+Both views must use the **same employee dataset** supplied below.
+
+Do NOT create separate datasets for the two views.
+
+Do NOT invent additional employees.
+
+Do NOT change any supplied employee information.
+
+The user should be able to switch between List View and Grid View without changing the underlying data.
+
+---
+
+# 1. VIEW SWITCHER
+
+Add a compact view switcher in the All Employees toolbar.
+
+Provide:
+
+**List View**
+**Grid View**
+
+Use the existing NotchHR iconography and segmented-control/tab treatment.
+
+The selected view must have a clear active state using the existing NotchHR design system.
+
+Changing the view should immediately change the presentation without reloading or losing:
+
+* Search
+* Filters
+* Selection state
+* Current dataset
+
+---
+
+# 2. LIST VIEW
+
+The List View is the detailed operational employee directory.
+
+Use a full-width responsive table.
+
+The table columns must be exactly:
+
+1. Selection
+2. First Name
+3. Last Name
+4. Email
+5. Type
+6. Job Role
+7. Team
+8. Cadre
+9. State
+10. Country
+11. Status
+12. Termination Status
+13. Department
+14. Branch
+15. Annual Salary
+16. Category
+17. Created At
+18. Actions
+
+Do not remove columns.
+
+Do not add columns.
+
+The first SVG column in the supplied source represents the selection/control/icon area and should be implemented using the appropriate existing NotchHR table control.
+
+---
+
+# 3. LIST VIEW DATA
+
+Use exactly these 10 records.
+
+## ROW 1
+
+First Name:
+**Odunola**
+
+Last Name:
+**Oseni**
+
+Email:
+**[ooseni705@gmail.com](mailto:ooseni705@gmail.com)**
+
+Type:
+**clocked**
+
+Job Role:
+**Manager of Quality Assurance**
+
+Team:
+**TEST TEAM 2026**
+
+Cadre:
+**MY HOUR**
+
+State:
+**Benue**
+
+Country:
+**Nigeria**
+
+Status:
+**Active**
+
+Termination Status:
+**Active**
+
+Department:
+**SpaceX**
+
+Branch:
+**eeffff**
+
+Annual Salary:
+**₦1,200.00**
+
+Category:
+**[blank]**
+
+Created At:
+**Apr 10, 2023**
+
+---
+
+## ROW 2
+
+First Name:
+**Chika**
+
+Last Name:
+**Oseni**
+
+Email:
+**[ooseni@atb.tech](mailto:ooseni@atb.tech)**
+
+Type:
+**clocked**
+
+Job Role:
+**Back-end Developer**
+
+Team:
+**[blank]**
+
+Cadre:
+**[blank]**
+
+State:
+**[blank]**
+
+Country:
+**[blank]**
+
+Status:
+**Active**
+
+Termination Status:
+**Active**
+
+Department:
+**MOBILE**
+
+Branch:
+**eeffff**
+
+Annual Salary:
+**₦3,600,000.00**
+
+Category:
+**[blank]**
+
+Created At:
+**Apr 25, 2023**
+
+---
+
+## ROW 3
+
+First Name:
+**Sarah**
+
+Last Name:
+**NewOrg**
+
+Email:
+**[sarah@myxalary.com](mailto:sarah@myxalary.com)**
+
+Type:
+**clocked**
+
+Job Role:
+**[blank]**
+
+Team:
+**[blank]**
+
+Cadre:
+**consultant 1**
+
+State:
+**[blank]**
+
+Country:
+**[blank]**
+
+Status:
+**Not Active**
+
+Termination Status:
+**Terminated**
+
+Department:
+**MOBILE**
+
+Branch:
+**IKOYI BRANCH**
+
+Annual Salary:
+**[blank]**
+
+Category:
+**[blank]**
+
+Created At:
+**May 8, 2023**
+
+---
+
+## ROW 4
+
+First Name:
+**Idris**
+
+Last Name:
+**Adeniji**
+
+Email:
+**[soyebola@atb.tech](mailto:soyebola@atb.tech)**
+
+Type:
+**clocked**
+
+Job Role:
+**Marketing Executive**
+
+Team:
+**[blank]**
+
+Cadre:
+**[blank]**
+
+State:
+**Lagos**
+
+Country:
+**Norway**
+
+Status:
+**Not Active**
+
+Termination Status:
+**Terminated**
+
+Department:
+**INTELLECTUAL P**
+
+Branch:
+**IKOYI BRANCH**
+
+Annual Salary:
+**₦3,600,000.00**
+
+Category:
+**[blank]**
+
+Created At:
+**May 15, 2023**
+
+---
+
+## ROW 5
+
+First Name:
+**Ahmad**
+
+Last Name:
+**Adeniji**
+
+Email:
+**[idrisade@atbtechsoft.com](mailto:idrisade@atbtechsoft.com)**
+
+Type:
+**clocked**
+
+Job Role:
+**Quality Manager**
+
+Team:
+**TEST TEAM 2026**
+
+Cadre:
+**consultant 1**
+
+State:
+**Lagos**
+
+Country:
+**Norway**
+
+Status:
+**Active**
+
+Termination Status:
+**Active**
+
+Department:
+**SpaceX**
+
+Branch:
+**HYBRID**
+
+Annual Salary:
+**₦7,200.00**
+
+Category:
+**[blank]**
+
+Created At:
+**May 15, 2023**
+
+---
+
+## ROW 6
+
+First Name:
+**Eyimofe**
+
+Last Name:
+**Adeniji**
+
+Email:
+**[bayp@gmail.com](mailto:bayp@gmail.com)**
+
+Type:
+**clocked**
+
+Job Role:
+**[blank]**
+
+Team:
+**FOOD PRODUCTION TEAM**
+
+Cadre:
+**SUPREME**
+
+State:
+**Lagos**
+
+Country:
+**Norway**
+
+Status:
+**Active**
+
+Termination Status:
+**Active**
+
+Department:
+**Simeon Group**
+
+Branch:
+**No Branch**
+
+Annual Salary:
+**₦7,200.00**
+
+Category:
+**[blank]**
+
+Created At:
+**May 15, 2023**
+
+---
+
+## ROW 7
+
+First Name:
+**Kenny**
+
+Last Name:
+**Adeniji**
+
+Email:
+**[deniji@atbtechsoft.com](mailto:deniji@atbtechsoft.com)**
+
+Type:
+**clocked**
+
+Job Role:
+**Marketing Executive**
+
+Team:
+**Night Shift**
+
+Cadre:
+**[blank]**
+
+State:
+**Lagos**
+
+Country:
+**Norway**
+
+Status:
+**Active**
+
+Termination Status:
+**Active**
+
+Department:
+**MOBILE**
+
+Branch:
+**Adenuga Simeon Billionaire ti**
+
+Annual Salary:
+**₦12,004,800.00**
+
+Category:
+**[blank]**
+
+Created At:
+**May 15, 2023**
+
+---
+
+## ROW 8
+
+First Name:
+**Victoria**
+
+Last Name:
+**Adeniji**
+
+Email:
+**[ooseni@atbtechsoft.com](mailto:ooseni@atbtechsoft.com)**
+
+Type:
+**clocked**
+
+Job Role:
+**[blank]**
+
+Team:
+**Night Shift**
+
+Cadre:
+**Bill.**
+
+State:
+**Lagos**
+
+Country:
+**Norway**
+
+Status:
+**Active**
+
+Termination Status:
+**Active**
+
+Department:
+**SALES**
+
+Branch:
+**IKOYI BRANCH**
+
+Annual Salary:
+**₦7,200.00**
+
+Category:
+**[blank]**
+
+Created At:
+**May 15, 2023**
+
+---
+
+## ROW 9
+
+First Name:
+**Folashade**
+
+Last Name:
+**Adeniji**
+
+Email:
+**[ooseni+2@atbtechsoft.com](mailto:ooseni+2@atbtechsoft.com)**
+
+Type:
+**clocked**
+
+Job Role:
+**QA Engineer**
+
+Team:
+**Night Shift**
+
+Cadre:
+**consultant 1**
+
+State:
+**Lagos**
+
+Country:
+**Norway**
+
+Status:
+**Active**
+
+Termination Status:
+**Active**
+
+Department:
+**SALES**
+
+Branch:
+**IKOYI BRANCH**
+
+Annual Salary:
+**₦7,200.00**
+
+Category:
+**[blank]**
+
+Created At:
+**May 15, 2023**
+
+---
+
+## ROW 10
+
+First Name:
+**PETER**
+
+Last Name:
+**PETER**
+
+Email:
+**[soyebola+009@atb.tech](mailto:soyebola+009@atb.tech)**
+
+Type:
+**clocked**
+
+Job Role:
+**Budget Analyst**
+
+Team:
+**[blank]**
+
+Cadre:
+**MFONMA**
+
+State:
+**[blank]**
+
+Country:
+**[blank]**
+
+Status:
+**Not Active**
+
+Termination Status:
+**Terminated**
+
+Department:
+**Cinematography**
+
+Branch:
+**SpaceY**
+
+Annual Salary:
+**₦1,000,000.00**
+
+Category:
+**[blank]**
+
+Created At:
+**Jun 1, 2023**
+
+---
+
+# 4. GRID VIEW
+
+Grid View must use the **same 10 employees above**.
+
+Do not create different employees for Grid View.
+
+Transform each employee record into a compact employee profile card.
+
+Use the employee information from the existing All Employees dataset.
+
+Each card should prominently display:
+
+* Employee avatar/initials
+* First name
+* Last name
+* Profile completion where available from the existing employee data
+* Employee status
+* Monthly Salary using the existing masked salary value
+* Staff ID
+* Email
+
+The existing employee-card data previously supplied must be retained for Grid View.
+
+For example:
+
+### Odunola Oseni
+
+Profile:
+**100%**
+
+Status:
+**Active Employee**
+
+Monthly Salary:
+***********
+
+Staff ID:
+**23409**
+
+Email:
+**[ooseni705@gmail.com](mailto:ooseni705@gmail.com)**
+
+### Chika Oseni
+
+Profile:
+**100%**
+
+Status:
+**Active Employee**
+
+Monthly Salary:
+***************
+
+Staff ID:
+**LAC/2025**
+
+Email:
+**[ooseni@atb.tech](mailto:ooseni@atb.tech)**
+
+### Sarah NewOrg
+
+Profile:
+**93%**
+
+Status:
+**Inactive Employee**
+
+Monthly Salary:
+*********
+
+Staff ID:
+**Testfghj**
+
+Email:
+**[sarah@myxalary.com](mailto:sarah@myxalary.com)**
+
+### Idris Adeniji
+
+Profile:
+**100%**
+
+Status:
+**Inactive Employee**
+
+Monthly Salary:
+***************
+
+Staff ID:
+**1**
+
+Email:
+**[soyebola@atb.tech](mailto:soyebola@atb.tech)**
+
+### Ahmad Adeniji
+
+Profile:
+**100%**
+
+Status:
+**Active Employee**
+
+Monthly Salary:
+***********
+
+Staff ID:
+**2**
+
+Email:
+**[idrisade@atbtechsoft.com](mailto:idrisade@atbtechsoft.com)**
+
+### Eyimofe Adeniji
+
+Profile:
+**100%**
+
+Status:
+**Active Employee**
+
+Monthly Salary:
+***********
+
+Staff ID:
+**3**
+
+Email:
+**[bayp@gmail.com](mailto:bayp@gmail.com)**
+
+### Kenny Adeniji
+
+Profile:
+**100%**
+
+Status:
+**Active Employee**
+
+Monthly Salary:
+****************
+
+Staff ID:
+**4**
+
+Email:
+**[deniji@atbtechsoft.com](mailto:deniji@atbtechsoft.com)**
+
+### Victoria Adeniji
+
+Profile:
+**100%**
+
+Status:
+**Active Employee**
+
+Monthly Salary:
+***********
+
+Staff ID:
+**5**
+
+Email:
+**[ooseni@atbtechsoft.com](mailto:ooseni@atbtechsoft.com)**
+
+### Folashade Adeniji
+
+Profile:
+**100%**
+
+Status:
+**Active Employee**
+
+Monthly Salary:
+***********
+
+Staff ID:
+**6**
+
+Email:
+**[ooseni+2@atbtechsoft.com](mailto:ooseni+2@atbtechsoft.com)**
+
+### PETER PETER
+
+Profile:
+**100%**
+
+Status:
+**Inactive Employee**
+
+Monthly Salary:
+**************
+
+Staff ID:
+**TEST1234**
+
+Email:
+**[soyebola+009@atb.tech](mailto:soyebola+009@atb.tech)**
+
+---
+
+# 5. GRID CARD DESIGN
+
+Use a compact, premium NotchHR employee card.
+
+Recommended structure:
+
+**Avatar**
+
+**First Name Last Name**
+
+Status badge
+
+Profile completion
+
+Divider
+
+Monthly Salary
+
+Staff ID
+
+Email
+
+Actions
+
+Cards should be compact and consistent.
+
+Do not make them excessively tall.
+
+Do not create large empty areas.
+
+Use a responsive grid:
+
+**Desktop:** 3–4 cards per row depending on available content width.
+
+**Tablet:** 2 cards per row.
+
+**Mobile:** 1 card per row.
+
+---
+
+# 6. SAME DATA, DIFFERENT PRESENTATION
+
+This is critical.
+
+List View and Grid View are simply two visual representations of the **same employee dataset**.
+
+If an employee is:
+
+* Active in List View → Active in Grid View.
+* Inactive in List View → Inactive in Grid View.
+* Has 93% profile → 93% profile.
+* Has a specific Staff ID → same Staff ID.
+* Has masked salary → same masked salary.
+
+Never maintain separate hardcoded datasets for each view.
+
+---
+
+# 7. SEARCH & FILTERING
+
+Search must work across the underlying employee dataset.
+
+Allow search by:
+
+* First Name
+* Last Name
+* Email
+* Staff ID
+* Job Role
+* Department
+* Branch
+
+Provide an Employee Status filter:
+
+* Active
+* Not Active
+
+Filtering should work identically in both List View and Grid View.
+
+For example:
+
+If the user filters **Active**, both views should display only the same active employee records.
+
+---
+
+# 8. SELECTION
+
+Selection should remain available in both views.
+
+### List View
+
+Use checkboxes in each row.
+
+### Grid View
+
+Use a checkbox or selection control on each employee card.
+
+The selected employees must remain selected when switching between List View and Grid View.
+
+This is important because Bulk Actions operate on the underlying selected employee records.
+
+---
+
+# 9. BULK ACTIONS & ACTIONS
+
+Keep the previously defined controls:
+
+**Bulk Actions**
+
+* Add to branch
+* Add to team
+* Add to salary scheme
+* Assign license
+* Verify bank accounts
+* Confirm employees
+* Activate Employees
+* Deactivate Employees
+* Validate RSA
+* Custom salary template for nigeria
+* Custom salary template for ivory coast
+
+**Actions**
+
+* import data
+* Export data
+* Bulk edit
+* upload custom salary
+
+These controls must work against the same underlying employee dataset.
+
+---
+
+# 10. PAGINATION
+
+Preserve the supplied pagination information:
+
+**1 of 22**
+
+Do not invent additional employee records.
+
+Do not populate subsequent pages with fake employees.
+
+The current visible dataset contains the 10 supplied records.
+
+---
+
+# 11. DESIGN SYSTEM
+
+Use the existing NotchHR Design System.
+
+Typography:
+
+**Poppins**
+
+Primary:
+
+**#440F7C**
+
+Accent:
+
+**#D62196**
+
+White:
+
+**#FFFFFF**
+
+Use existing NotchHR neutral colors, borders, surfaces, icons, cards, buttons, dropdowns, tables, badges, modals and spacing tokens.
+
+Do not introduce gradients.
+
+Do not create a separate visual language.
+
+---
+
+# 12. FINAL QUALITY BAR
+
+The finished All Employees module should feel like a **real enterprise employee directory**.
+
+List View should optimize for:
+
+**Operations + scanning + detailed employee management**
+
+Grid View should optimize for:
+
+**People + quick recognition + employee overview**
+
+Both must feel like the same NotchHR product.
+
+Do not duplicate the dataset.
+
+Do not create fake records.
+
+Do not modify the supplied information.
+
+Do not reveal masked salary information.
+
+Do not correct unusual names, departments, branches, countries, emails, or other supplied values.
+
+**THE SUPPLIED DATA IS THE SOURCE OF TRUTH.**

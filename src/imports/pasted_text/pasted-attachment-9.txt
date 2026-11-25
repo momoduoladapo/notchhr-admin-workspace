@@ -1,0 +1,557 @@
+# NOTCHHR — EMPLOYEE VIEW PROFILE PAGE
+
+Build the **Employee → View Profile** page using the existing NotchHR application, existing design system, existing navigation, and existing employee directory.
+
+This page is reached from:
+
+**Employee → All Employees → Odunola**
+
+The page must be a fully functional employee profile/detail page using the exact data below.
+
+## 1. DESIGN SYSTEM
+
+Use the existing NotchHR design system.
+
+* Font: **Poppins**
+* Primary: **#440F7C**
+* Accent: **#D62196**
+* White: **#FFFFFF**
+* No gradients
+* No invented brand colors
+* No unnecessary decorative illustrations
+* Modern enterprise SaaS HR platform
+* Clean, structured, information-dense layout
+* Full-width balanced content
+* Maximum content width approximately 1440px
+* Avoid excessive empty space
+* Use consistent NotchHR cards, typography, tabs, badges, buttons, tables, modals and spacing
+* Maintain the same visual language as the existing Employee → All Employees page
+
+Do not redesign the entire application.
+
+## 2. PAGE HEADER / BREADCRUMB
+
+At the top:
+
+**Employee**
+
+Breadcrumb/navigation:
+
+**Employee → All Employees → Odunola**
+
+The **All Employees** breadcrumb must navigate back to the existing All Employees page.
+
+The employee profile should clearly communicate that the user is viewing an individual employee record.
+
+---
+
+# 3. EMPLOYEE INFORMATION HEADER
+
+Create a prominent employee profile header/card.
+
+Use this avatar:
+
+https://ui-avatars.com/api/?background=F7D3EA&color=D62196&name=Odunola+Oseni
+
+Employee name:
+
+**Odunola Oseni**
+
+Job role:
+
+**Manager of Quality Assurance**
+
+Display the following employee metadata:
+
+**Confirmation Status:** Confirmed
+
+**Current Work Status:** available
+
+**Department:** SpaceX
+
+**STAFF ID:** 23409
+
+**Employment Date:** September 4, 2025
+
+Use appropriate status badges for confirmation and work status.
+
+Do not invent additional employee information.
+
+---
+
+# 4. PROFILE SECTION
+
+Create the employee profile area with tabs/sections:
+
+* Profile
+* Employee Biodata
+* Employee History
+
+The supplied page currently exposes the following profile information.
+
+## Employee Biodata
+
+Display:
+
+**Phone:**
++2348099090909
+
+**Email:**
+[ooseni705@gmail.com](mailto:ooseni705@gmail.com)
+
+**Birthday:**
+June 12, 1990
+
+**Address:**
+No Address
+
+**Gender:**
+Male
+
+The email should be presented as an email/contact field.
+
+Do not change the supplied information.
+
+---
+
+# 5. TEAM
+
+Create a Team section.
+
+Heading:
+
+**Odunola's Subordinate(s)**
+
+Display the subordinate area based strictly on the supplied data.
+
+Heading:
+
+**Odunola's Manager**
+
+Manager:
+
+**Joy Chuks**
+
+Avatar:
+
+https://ui-avatars.com/api/?background=F7D3EA&color=D62196&name=Joy+Chuks
+
+Make the manager profile item interactive.
+
+Clicking **Joy Chuks** should open/navigate to the appropriate employee profile if that employee exists in the demo dataset.
+
+Do not invent additional subordinates.
+
+---
+
+# 6. COMPENSATION
+
+Create compensation cards/sections.
+
+### Monthly Gross Salary
+
+Value:
+
+***********
+
+### Gross Salary
+
+Value:
+
+*************
+
+Keep the salary masked exactly as supplied.
+
+Do not reveal, calculate, estimate or replace the masked values.
+
+---
+
+# 7. CADRE
+
+Create a two-column information section.
+
+### Current Cadre
+
+**MY HOUR**
+
+### Suggested Cadre
+
+**Sales Associate**
+
+Use the existing NotchHR information-card styling.
+
+---
+
+# 8. TAX & PENSION
+
+Create a **Tax & Pension** section.
+
+Include a **View all** action.
+
+View all should navigate to:
+
+https://test2.notchhr.io//tax-and-pension/tax
+
+Create the two conceptual tabs/categories:
+
+**Tax**
+
+**Pension**
+
+Display the supplied tax information:
+
+### Current Month Tax
+
+**₦10,700.00**
+
+### Annual Tax
+
+**₦128,400.00**
+
+### Total Tax
+
+No value was supplied.
+
+Do NOT invent a Total Tax value.
+
+The Pension area should remain available as an interactive section/tab, but do not fabricate pension figures.
+
+---
+
+# 9. COMPETENCIES
+
+Create:
+
+**Competencies**
+
+Include an **Edit** action.
+
+Empty state must use:
+
+https://test.notchhr.io/assets/images/no-data.svg
+
+Display:
+
+**No Data**
+
+The Edit action should open a functional modal/form in the demo.
+
+Do not create fake competencies.
+
+---
+
+# 10. ACADEMIC HISTORY
+
+Create:
+
+**Academic History**
+
+Include an **Edit** action.
+
+Empty state image:
+
+https://test.notchhr.io/assets/images/no-data.svg
+
+Display:
+
+**No Data**
+
+The Edit action should open a functional modal/form.
+
+Do not create fake academic history.
+
+---
+
+# 11. WORK HISTORY
+
+Create:
+
+**Work History**
+
+Include an **Edit** action.
+
+Empty state image:
+
+https://test.notchhr.io/assets/images/no-data.svg
+
+Display:
+
+**No Data**
+
+The Edit action should open a functional modal/form.
+
+Do not create fake work history.
+
+---
+
+# 12. REQUISITION / EMPLOYEE REQUEST SUMMARY
+
+Create the following operational sections.
+
+## Cash Advance
+
+### Total Cash Advance
+
+**₦0.00**
+
+### Total Request
+
+**0**
+
+## Reimbursement
+
+### Total Cash Reimbursement
+
+**₦0.00**
+
+### Total Request
+
+**0**
+
+## Work Tools
+
+### Work Tool Request
+
+**0**
+
+### Approved Request
+
+**0**
+
+## Consumables
+
+### Total Request
+
+**0**
+
+### Pending Request
+
+**0**
+
+These should be presented as compact operational summary cards.
+
+Where appropriate, clicking a card should open the relevant request module/filter for this employee.
+
+Do not invent request records.
+
+---
+
+# 13. ATTENDANCE
+
+Create an **Attendance** section.
+
+Controls:
+
+**2026**
+
+**September**
+
+**Week 1**
+
+Include the attendance visualization/canvas area represented in the source.
+
+The visualization must be functional in the demo structure.
+
+Do not invent numerical attendance data that was not supplied.
+
+If no actual attendance values are available, show the appropriate empty/no-data visualization rather than fabricated statistics.
+
+---
+
+# 14. LEAVE
+
+Create a **Leave** section.
+
+Period/type:
+
+**Annual**
+
+Include the supplied leave visualization/canvas area.
+
+Do not invent leave balances or leave transactions.
+
+If no underlying values are available, use an appropriate empty/no-data state.
+
+---
+
+# 15. TRAINING HOURS
+
+Create a **Training Hours** section.
+
+Period:
+
+**2026**
+
+Include the supplied training-hours visualization/canvas area.
+
+Do not fabricate training-hour numbers.
+
+If no data exists, show an appropriate empty/no-data state.
+
+---
+
+# 16. DISCIPLINARY & GRIEVANCE HISTORY
+
+Create a full-width section:
+
+**Disciplinary & Grievance History**
+
+Create the table with these exact columns:
+
+| # | Type | Reference Number | Issued Date | Disciplinary Type(s) | Penalty | View |
+| - | ---- | ---------------- | ----------- | -------------------- | ------- | ---- |
+
+The source contains the table structure but **no employee records**.
+
+Therefore:
+
+* Do not invent disciplinary records
+* Do not invent reference numbers
+* Do not invent dates
+* Do not invent penalties
+* Show a professional empty-state table when there are no records
+* Keep the **View** column available for future records
+
+---
+
+# 17. FUNCTIONAL BEHAVIOUR
+
+This must be a working page, not a static mockup.
+
+Implement:
+
+### Breadcrumb
+
+**All Employees** → returns to All Employees.
+
+### Employee manager
+
+Clicking **Joy Chuks** should navigate to their employee profile when available.
+
+### Edit actions
+
+Competencies, Academic History and Work History Edit buttons should open functional modals.
+
+The forms can use demo-state interaction, but must not fabricate existing records.
+
+### Tax & Pension
+
+Tax/Pension tabs should switch content.
+
+**View all** should navigate to the supplied Tax & Pension destination.
+
+### Operational cards
+
+Cash Advance, Reimbursement, Work Tools and Consumables cards should be clickable where appropriate and take the user to the corresponding employee-request context.
+
+### Responsive behaviour
+
+The page must work properly on:
+
+* Desktop
+* Tablet
+* Mobile
+
+On desktop, use the available horizontal space effectively.
+
+Do not allow the entire page content to sit narrowly on one side while leaving a huge unused area.
+
+---
+
+# 18. DATA RULE
+
+This page is specifically for:
+
+**Odunola Oseni**
+
+Use the supplied information exactly.
+
+Do not:
+
+* Rename fields
+* Change supplied values
+* Create fake employee history
+* Create fake salary values
+* Reveal masked salary
+* Invent tax totals
+* Invent pension amounts
+* Invent competencies
+* Invent academic history
+* Invent work history
+* Invent disciplinary records
+* Invent attendance figures
+* Invent leave figures
+* Invent training figures
+* Add unrelated modules
+
+Where the source says **No Data**, retain **No Data**.
+
+Where the source does not provide a value, leave it empty or use the appropriate existing NotchHR empty state.
+
+---
+
+# 19. RELATIONSHIP WITH ALL EMPLOYEES
+
+This profile page must use the same employee data model as the existing:
+
+**Employee → All Employees**
+
+Do not create a separate employee dataset.
+
+When the user selects **Odunola Oseni** from either:
+
+* List View
+* Grid View
+
+the View Profile action should open this exact profile.
+
+The profile should therefore remain connected to the same employee record:
+
+**Odunola Oseni**
+**Staff ID: 23409**
+**Email: [ooseni705@gmail.com](mailto:ooseni705@gmail.com)**
+
+Changes made through supported profile editing interactions should update the same demo employee record used by All Employees.
+
+---
+
+# 20. VISUAL HIERARCHY
+
+Structure the page approximately as:
+
+1. Breadcrumb
+2. Employee profile header
+3. Profile / Employee Biodata / Employee History
+4. Team
+5. Compensation + Cadre
+6. Tax & Pension
+7. Competencies / Academic History / Work History
+8. Employee request summaries
+9. Attendance / Leave / Training Hours
+10. Disciplinary & Grievance History
+
+Use a strong 2-column/3-column responsive card grid where appropriate.
+
+Avoid making every section a giant card.
+
+Keep related information visually grouped and make the page feel like a professional enterprise HR employee record.
+
+Use clear section headings, compact cards, consistent spacing and strong alignment.
+
+The final result should feel like a **production-ready NotchHR employee profile**, not a generic dashboard template.
+
+# IMPORTANT
+
+Use the supplied data as the source of truth.
+
+Preserve the existing NotchHR navigation and design system.
+
+Do not redesign unrelated pages.
+
+Do not add gradients.
+
+Do not invent missing employee data.
+
+Do not expose masked salary information.
+
+Make all relevant interactions functional in the demo.

@@ -1,0 +1,247 @@
+Implement a multi-step product tour tooltip system with a post-tour nudge blink.
+
+State
+At the root component level:
+
+const [tourStep, setTourStep] = useState<number | null>(0);
+const [tourCompleted, setTourCompleted] = useState(false);
+const completeTour = () => { setTourStep(null); setTourCompleted(true); };
+tourStep === null means the tour is inactive. The tour always starts at step 0 on page load — no localStorage persistence.
+
+Tour steps definition
+Define an array of step objects. Each step references a DOM element by id, has an icon, accent colour, background tint, title, body copy, and a location hint label:
+
+type TourStepDef = { icon: React.ElementType; color: string; bg: string; title: string; body: string; label: string };
+
+const TOUR_STEPS: TourStepDef[] = [
+  {
+    icon: LayoutGrid, color: "#440F7C", bg: "#f0e8f9",
+    title: "Your App Launcher",
+    body: "The grid icon opens your App Launcher — your hub for every module. Click it to navigate between apps.",
+    label: "Grid icon · top-right of the header",
+  },
+  // add more steps...
+];
+
+const TOUR_IDS = ["tour-step-1", "tour-step-2"]; // must match id= attributes on target elements
+Each target element anywhere in the DOM just needs a plain id, for example <button id="tour-step-1">.
+
+Spotlight measurement
+Re-measure the target element's bounding rect whenever the step changes. Measure twice — immediately and after 120ms — to catch post-render layout shifts:
+
+const [tourRect, setTourRect] = useState<DOMRect | null>(null);
+
+useEffect(() => {
+  if (tourStep === null) { setTourRect(null); return; }
+  const measure = () => {
+    const el = document.getElementById(TOUR_IDS[tourStep]);
+    if (el) setTourRect(el.getBoundingClientRect());
+  };
+  measure();
+  const t = setTimeout(measure, 120);
+  return () => clearTimeout(t);
+}, [tourStep]);
+Smart tooltip placement
+Prefer placing the tooltip below the target. Fall back to above, then right, then left. Horizontally centre on the target, clamped to viewport edges:
+
+const getTooltipPlacement = (rect: DOMRect): React.CSSProperties => {
+  const TW = 380, TH = 260, PAD = 12;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const centreLeft = rect.left + rect.width / 2 - TW / 2;
+  const clampedLeft = Math.max(PAD, Math.min(centreLeft, vw - TW - PAD));
+  if (rect.bottom + TH + PAD < vh) return { position: "fixed", top: rect.bottom + PAD, left: clampedLeft, width: TW };
+  if (rect.top - TH - PAD > 0)    return { position: "fixed", top: rect.top - TH - PAD, left: clampedLeft, width: TW };
+  if (rect.right + TW + PAD < vw) return { position: "fixed", top: Math.max(PAD, Math.min(rect.top, vh - TH - PAD)), left: rect.right + PAD, width: TW };
+  return { position: "fixed", top: Math.max(PAD, Math.min(rect.top, vh - TH - PAD)), left: Math.max(PAD, rect.left - TW - PAD), width: TW };
+};
+Navigation handlers
+const closeTour = () => { setTourStep(null); setTourRect(null); };  // X button or backdrop click
+const nextTour  = () => setTourStep(s => s !== null && s < TOUR_STEPS.length - 1 ? s + 1 : null);
+const prevTour  = () => setTourStep(s => s !== null && s > 0 ? s - 1 : s);
+Closing early via closeTour does NOT set tourCompleted. The nudge system (below) fires on tourStep === null regardless of how the tour ended — completed or skipped mid-way.
+
+Overlay rendering
+Render this block when tourStep !== null. Use an SVG mask to cut a transparent spotlight hole in the backdrop, a pulsing ring border around the target, and the tooltip card smart-placed next to it.
+
+Keyframe (add once, in a <style> tag):
+
+@keyframes tour-ring-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.45; }
+}
+Render block:
+
+{tourStep !== null && (() => {
+  const step = TOUR_STEPS[tourStep];
+  if (!step) return null;
+  const StepIcon = step.icon;
+  const isLast = tourStep === TOUR_STEPS.length - 1;
+  const tooltipStyle = tourRect
+    ? getTooltipPlacement(tourRect)
+    : { position: "fixed" as const, bottom: 32, left: "50%", transform: "translateX(-50%)", width: 380 };
+
+  return (
+    <>
+      {/* SVG mask — punches a hole in the backdrop over the spotlight target */}
+      <svg style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", zIndex: 189, pointerEvents: "none" }}>
+        <defs>
+          <mask id="tour-spotlight-mask">
+            <rect width="100%" height="100%" fill="white" />
+            {tourRect && (
+              <rect x={tourRect.left - 8} y={tourRect.top - 8}
+                width={tourRect.width + 16} height={tourRect.height + 16}
+                rx="16" fill="black" />
+            )}
+          </mask>
+        </defs>
+      </svg>
+
+      {/* Blurred backdrop with cutout */}
+      <div onClick={closeTour} style={{
+        position: "fixed", inset: 0, zIndex: 190,
+        backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)",
+        background: "rgba(30,25,46,0.35)",
+        maskImage: "url(#tour-spotlight-mask)",
+        WebkitMaskImage: "url(#tour-spotlight-mask)",
+      }} />
+
+      {/* Pulsing highlight ring around target */}
+      {tourRect && (
+        <div style={{
+          position: "fixed",
+          top: tourRect.top - 5, left: tourRect.left - 5,
+          width: tourRect.width + 10, height: tourRect.height + 10,
+          borderRadius: 14, zIndex: 195, pointerEvents: "none",
+          background: "transparent",
+          border: `2px solid ${step.color}`,
+          animation: "tour-ring-pulse 1.2s ease-in-out infinite",
+          transition: "top 0.3s ease, left 0.3s ease, width 0.3s ease, height 0.3s ease",
+        }} />
+      )}
+
+      {/* Tooltip card */}
+      <div style={{ ...tooltipStyle, zIndex: 202, maxWidth: "calc(100vw - 24px)" }}>
+        <div style={{ background: "white", borderRadius: 16, border: "1px solid #e4e2ee", overflow: "hidden",
+          boxShadow: "0 16px 60px rgba(68,15,124,0.28), 0 4px 16px rgba(0,0,0,0.12)" }}>
+
+          {/* Progress bar */}
+          <div style={{ height: 3, background: "#f0e8f9" }}>
+            <div style={{ height: "100%", background: `linear-gradient(90deg, #440F7C, #D62196)`,
+              width: `${((tourStep + 1) / TOUR_STEPS.length) * 100}%`, transition: "width 0.35s ease" }} />
+          </div>
+
+          <div style={{ padding: "16px 20px" }}>
+            {/* Header */}
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 12 }}>
+              <div style={{ width: 36, height: 36, borderRadius: 12, background: step.bg,
+                display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <StepIcon size={16} style={{ color: step.color }} />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#9b8cba" }}>
+                  Step {tourStep + 1} of {TOUR_STEPS.length}
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2, color: "#1e192e" }}>{step.title}</div>
+              </div>
+              <button onClick={closeTour} style={{ width: 28, height: 28, borderRadius: 10, background: "#f5f3fa",
+                border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <X size={13} />
+              </button>
+            </div>
+
+            {/* Body */}
+            <p style={{ fontSize: 12, lineHeight: 1.6, color: "#1e192e", marginBottom: 12 }}>{step.body}</p>
+
+            {/* Location hint */}
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px",
+              borderRadius: 12, marginBottom: 16, background: step.bg }}>
+              <div style={{ width: 6, height: 6, borderRadius: "50%", flexShrink: 0, background: step.color }} />
+              <span style={{ fontSize: 11, fontWeight: 500, color: step.color }}>{step.label}</span>
+            </div>
+
+            {/* Navigation */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              {/* Dot indicators — clickable to jump to any step */}
+              <div style={{ display: "flex", gap: 6 }}>
+                {TOUR_STEPS.map((_, i) => (
+                  <button key={i} onClick={() => setTourStep(i)} style={{
+                    width: i === tourStep ? 20 : 6, height: 6, borderRadius: 3,
+                    background: i === tourStep ? step.color : "#e0d8f0",
+                    border: "none", cursor: "pointer", transition: "all 0.25s ease", padding: 0,
+                  }} />
+                ))}
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                {tourStep > 0 && (
+                  <button onClick={prevTour} style={{ fontSize: 11, fontWeight: 500, padding: "6px 12px",
+                    borderRadius: 10, border: "1px solid #e4e2ee", background: "white", cursor: "pointer", color: "#1e192e" }}>
+                    Back
+                  </button>
+                )}
+                {!isLast ? (
+                  <button onClick={nextTour} style={{ fontSize: 11, fontWeight: 600, padding: "6px 16px",
+                    borderRadius: 10, border: "none", cursor: "pointer", background: step.color, color: "white",
+                    display: "flex", alignItems: "center", gap: 6 }}>
+                    Next <ArrowRight size={12} />
+                  </button>
+                ) : (
+                  <button onClick={completeTour} style={{ fontSize: 11, fontWeight: 600, padding: "6px 16px",
+                    borderRadius: 10, border: "none", cursor: "pointer", color: "white",
+                    background: "linear-gradient(135deg, #440F7C, #D62196)" }}>
+                    {"Done — Let's Go! 🎉"}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+})()}
+Post-tour nudge blink
+After the tour is dismissed (for any reason — skip or complete), show a floating pill anchored to your trigger element that appears for 3 seconds, disappears, and repeats every 14 seconds. Clicking the trigger dismisses it immediately.
+
+const [showNudge, setShowNudge] = useState(false);
+
+useEffect(() => {
+  if (tourStep !== null) return; // pause while tour is active
+
+  const cycle = () => setTimeout(() => {
+    setShowNudge(true);
+    setTimeout(() => setShowNudge(false), 3000);
+  }, 4000);
+
+  let handle = cycle();
+  const interval = setInterval(() => { clearTimeout(handle); handle = cycle(); }, 14000);
+  return () => { clearTimeout(handle); clearInterval(interval); };
+}, [tourStep]);
+Render the pill absolutely positioned below your trigger button:
+
+{showNudge && (
+  <div style={{
+    position: "absolute", top: "calc(100% + 8px)", left: 0, zIndex: 55,
+    pointerEvents: "none", whiteSpace: "nowrap",
+    display: "flex", alignItems: "center", gap: 6,
+    borderRadius: 999, padding: "5px 12px",
+    fontSize: 11, fontWeight: 600, color: "white",
+    background: "linear-gradient(135deg, #440F7C 0%, #D62196 100%)",
+    boxShadow: "0 4px 16px rgba(68,15,124,0.28)",
+  }}>
+    <LayoutGrid size={12} style={{ color: "rgba(255,255,255,0.85)" }} />
+    Click here to get started
+  </div>
+)}
+When the user clicks the trigger: setShowNudge(false).
+
+Colour tokens to adapt
+Token	Value
+Primary purple	#440F7C
+Magenta accent	#D62196
+Purple tint bg	#f0e8f9
+Backdrop	rgba(30,25,46,0.35)
+Border	#e4e2ee
+Swap these for your own brand colours throughout.
+
+
+

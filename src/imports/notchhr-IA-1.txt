@@ -1,0 +1,205 @@
+Dashboard
+
+Events
+
+Volunteer
+   Dashboard
+   Categories
+   Volunteering Event
+   Event Requests
+
+Volunteer
+
+Employee
+   All Employees
+   Department
+   Branch
+   Business Unit
+   Division
+   Add Employee
+   Setup Teams
+   Bonuses
+   Deductions
+   Tax Reliefs
+   Benefits
+   Cadre
+   Employee Transfer
+
+Confirmation
+   Policies
+   Evaluations
+
+ENPS
+   Surveys
+
+Safety Incident Reports
+   Reports
+
+Payments
+   
+Grievance & Disciplinary
+   Policy
+   Reports
+   Query & Response
+   Case
+
+Attendance
+   Attendance List
+   Devices List
+   Shift Management
+   Attendance Settings
+
+Exit Management
+   Policies
+   Terminations
+   Requests
+   Templates
+   Settings
+
+Leave
+   Leave Application
+   Setup
+
+Promotions
+   Policies
+   Requests
+   Report
+   Committee
+   Settings
+
+Time Tracker
+   Dashboard
+   Employee Dashboard
+   Real Time
+   Reports
+   Timeline
+   Captures
+   Edit Time
+   Payroll
+   Settings
+ 
+Projects
+ 
+Pending Approvals
+ 
+Recruitment
+   Job Opportunities
+   Application Form
+   Job Requests
+   Talent Pool
+   Interviews
+   Pre-Employment Test
+   Onboarding
+   Settings
+
+Requisition
+   Work Tools
+   Consumables
+   Cash Requisitions
+   Other Requisitions
+ 
+Meetings
+ 
+Health
+   Pay Via MyXalary
+   Buy a Health Plan
+   Purchase History
+ 
+Performance
+   Assessment Cycle
+   Goals
+   Recommendations
+   Assessment Settings
+   Goal Settings
+   KPI Library
+   Goal Reports
+ 
+Chats & Announcements
+   Settings
+ 
+Job Roles & Competency
+ 
+Learning & Development
+   Trainings
+   Requests
+   Feedback
+   Courses
+   Budget & Expenditure
+   ROI
+   Training Providers
+ 
+E-Learning
+   Upload Course
+   Organization Courses
+   Courses from Notch
+   Learning Paths
+   Study Reports
+   Recommendations
+   Published Courses
+   Unpublished Courses
+   Attempts
+ 
+Talent Management
+   Career Development
+   Succession Planning
+   Talent Review
+   Settings
+
+Reports
+   Performance Report
+   Recruitment Report
+   Payroll Report
+   Employee Report
+   Compensation KPI
+   Culture KPI
+   Employment KPI
+ 
+Document Management System
+   Documents
+   Document Settings
+ 
+Organogram
+   Reporting Line Organogram
+   Department Organogram
+ 
+Settings
+   Approval Workflow
+      Employee Information Updates
+      Leave Request
+      Recall From Leave Request
+      Employee Employment Status Updates
+      Employee Compensation Updates
+      Requisition - Cash Advance
+      Requisition - Work Tools & Consumables
+      Requisition - Cash Reimbursement
+      Requisition - Other Requisitions
+      Training Request
+      Employee Bank Information Updates
+      Performance Goals
+      Job Request
+      Employee Final Benefits
+      Employee Termination/Resignation Request
+      Shift Swap/Change Request
+      Re-employment Request
+      Attendance Escalation Request
+      Employee Transfer Request
+      Employee Identification Updates
+      Volunteering Event Creation
+      Volunteering Hours Submission
+      Volunteering Event Application
+      Document Upload Request
+      Employee Tax Relief Application
+      Employee Next of Kin and Beneficiary Information       
+      Updates
+      KPI Library
+      Time Tracker Manual Time Request
+      Talent Nomination
+   License
+   Admin Users
+   Roles and Permissions
+   Payroll
+   Wallets
+   Integrations
+   Custom Fields
+   Activity Logs
+   System Logs
