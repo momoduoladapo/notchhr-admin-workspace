@@ -1,4 +1,5 @@
-import { BRANCH_EMPLOYEES } from "./branches";
+import { employeeIdsWhere } from "./branches";
+import { EMPLOYEES } from "./workforce";
 
 export type TeamRecord = {
   id: string;
@@ -7,13 +8,11 @@ export type TeamRecord = {
   employeeIds: string[];
 };
 
-const employeeIds = BRANCH_EMPLOYEES.map(employee => employee.id);
+const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+const DATE_ADDED: Record<string, string> = {
+  "Mobile & Web": "Jan 13, 2020", "Growth Sales": "Sep 6, 2021", "Service Desk": "Mar 2, 2020", "Product Experience": "May 4, 2020", "Legal & Risk": "Sep 7, 2020", "Audit & Assurance": "Mar 1, 2021", "Sourcing & Vendors": "Jul 12, 2021",
+};
 
-export const DEFAULT_TEAMS: TeamRecord[] = [
-  { id: "test-team-2026", name: "TEST TEAM 2026", employeeIds: employeeIds.slice(0, 2), dateAdded: "Apr 13, 2026" },
-  { id: "night-shift", name: "Night Shift", employeeIds: employeeIds.slice(2, 5), dateAdded: "Jul 24, 2025" },
-  { id: "food-production-team", name: "FOOD PRODUCTION TEAM", employeeIds: employeeIds.slice(5, 10), dateAdded: "Jun 13, 2025" },
-  { id: "it-technical-support", name: "IT & TECHNICAL SUPPORT", employeeIds: employeeIds.slice(0, 4), dateAdded: "Jun 13, 2025" },
-  { id: "logistics-supply-chain", name: "LOGISTICS & SUPPLY CHAIN", employeeIds: employeeIds.slice(2, 8), dateAdded: "Jun 13, 2025" },
-  { id: "executive-management", name: "EXECUTIVE & MANAGEMENT", employeeIds: employeeIds.slice(7, 10), dateAdded: "Jun 13, 2025" },
-];
+export const DEFAULT_TEAMS: TeamRecord[] = [...new Set(EMPLOYEES.map(employee => employee.team))].sort().map(name => ({
+  id: slug(name), name, employeeIds: employeeIdsWhere("team", name), dateAdded: DATE_ADDED[name] ?? "Feb 4, 2019",
+}));

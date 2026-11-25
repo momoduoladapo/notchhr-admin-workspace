@@ -21,14 +21,24 @@ import svgPaths from "@/imports/Header/svg-dsmq9ulj5k";
 import { C, S, type PlanId, type ScenarioId, type ViewMode, MODULES, has, PLAN_META, SCENARIO_META } from "./tokens";
 import { ManageSubscriptionPage } from "./ManageSubscription";
 import { EmployeeModulePage } from "./EmployeeModule";
-import { AllEmployeesPage, EMPLOYEES } from "./AllEmployeesPage";
+import { AllEmployeesPage } from "./AllEmployeesPage";
+import { ALL_EMPLOYEES, EMPLOYEES, PUBLIC_HOLIDAYS, TODAY, daysBetween, formatDate, fullName, upcomingAnniversaries, upcomingBirthdays } from "./workforce";
+import { BackButton, useBackHistoryFloor } from "./components/BackButton";
+import { EmployeeAvatar } from "./components/EmployeeAvatar";
+import { HoverTip } from "./components/InfoTip";
+import { Button } from "./components/ui/button";
+import {
+  APPROVAL_GROUPS, APPROVAL_TOTAL, CURRENTLY_ON_LEAVE, CURRENT_MONTH, CURRENT_YEAR, DASHBOARD_KPIS, DIRECTORY_PREVIEW, ENPS, LEARNING,
+  NOTIFICATION_TEXT, PERFORMANCE, SPARK_LABELS, WALLET_BALANCE, attendanceData, dashboardPeriod, demographicData, departmentData,
+  formatNaira, growthData, isFutureMonth, leaveData, payrollData, signed, type Slice,
+} from "./dashboardMetrics";
 import { EmployeeProfilePage } from "./EmployeeProfilePage";
-import { DepartmentDetailsPage, DepartmentPage } from "./DepartmentPage";
+import { DepartmentDetailsPage, DepartmentManageEmployeesPage, DepartmentPage } from "./DepartmentPage";
 import { AllDepartmentsPage } from "./AllDepartmentsPage";
 import { AddDepartmentPage } from "./AddDepartmentPage";
 import { AddEmployeePage } from "./AddEmployeePage";
 import { DEFAULT_DEPARTMENTS, type DepartmentRecord } from "./departments";
-import { BranchDetailsPage, BranchPage } from "./BranchPage";
+import { BranchDetailsPage, BranchManageEmployeesPage, BranchPage } from "./BranchPage";
 import { DEFAULT_BRANCHES, type BranchRecord } from "./branches";
 import { BusinessUnitDetailsPage, BusinessUnitPage } from "./BusinessUnitPage";
 import { DEFAULT_BUSINESS_UNITS, type BusinessUnitRecord } from "./businessUnits";
@@ -57,16 +67,16 @@ import {
 import {
   MODULE_DISPLAY, ALL_MODULE_IDS, SUBSCRIPTION_PLANS,
   APP_MODULES, BASE, PHOTOS, EMPLOYEE, ORG_ACCOUNTS, type OrgAccount,
-  ADMIN_KPI_STATS, GROWTH_DATA_FULL, GROWTH_DATA, DEPT_DATA, DEPT_TOTAL,
-  ATTENDANCE_DATA, ATTENDANCE_TOTAL, LEAVE_DATA_ADMIN,
-  DEMO_DATA_MAP, DEMO_CATEGORY_LABELS,
-  ADMIN_PENDING_APPROVALS, APPROVAL_FREQ_DATA, ADMIN_QUICK_ACTIONS,
-  AVAILABLE_MODULES, CAL_EVENTS, ONBOARDING_STEPS, ADMIN_EMPLOYEES,
+  
+  
+  DEMO_CATEGORY_LABELS,
+  ADMIN_QUICK_ACTIONS,
+  AVAILABLE_MODULES, CAL_EVENTS, ONBOARDING_STEPS, 
   type AnnouncementIcon, ANNOUNCEMENTS, ANNOUNCEMENT_ICON_MAP,
   EVENTS, PENDING_TASKS,
   type QA, QA_BASIC, QA_STANDARD, QA_PREMIUM,
   type ApprovalStatus, APPROVALS, APPROVALS_STANDARD, APPROVALS_BASIC,
-  TEAM, ON_LEAVE, DIRECTORY, HOLIDAYS, ANNIVERSARIES, BIRTHDAYS,
+  TEAM, 
   KPI_DATA, DOCS_DATA, PERF_DATA, LEARNING_DATA, ENPS_DATA,
   ANNOUNCEMENT_UNREAD,
   type SalaryOnDemandRecord, SALARY_DEMAND_DATA,
@@ -109,11 +119,11 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
   return <div className={`rounded-2xl p-4 shadow-sm border border-border h-full ${className}`} style={{ background: "var(--c-white)" }}>{children}</div>;
 }
 
-function SecHead({ title, link }: { title: string; link?: string }) {
+function SecHead({ title, link, onLink }: { title: string; link?: string; onLink?: () => void }) {
   return (
     <div className="flex items-center justify-between mb-4">
       <span className="text-[13px] font-semibold" style={{ color: C.tertiary }}>{title}</span>
-      {link && <button className="text-[11px] font-medium" style={{ color: C.magenta }}>{link}</button>}
+      {link && <button onClick={onLink} className="text-[12px] font-medium" style={{ color: C.magenta }}>{link}</button>}
     </div>
   );
 }
@@ -527,18 +537,14 @@ function AppLauncherPanel({ plan: currentPlan, activeModule, viewMode, onPlanCha
 }
 
 // ─── Global Search (Admin) ────────────────────────────────────────────────────
-const RECENT_SEARCHES = ["Shola Adeleke", "Annual Leave Policy", "Engineering Dept", "Performance Review", "July Payslip"];
+const RECENT_SEARCHES = [fullName(EMPLOYEES[0]), "Annual Leave Policy", "Engineering", "Performance Review", "November Payslip"];
 const SEARCH_DATA = {
-  employees: [
-    { name: "Shola Adeleke",  role: "Product Designer",   dept: "Design",      color: C.magenta  },
-    { name: "John Adewale",   role: "Frontend Engineer",  dept: "Engineering", color: C.purple   },
-    { name: "Grace Okafor",   role: "HR Analyst",         dept: "HR & Admin",  color: C.tertiary400 },
-  ],
+  employees: EMPLOYEES.map(employee => ({ name: fullName(employee), role: employee.jobRole, dept: employee.department, color: C.purple })),
   documents: [
     { name: "Annual Leave Policy", type: "Policy Document",  date: "HR" },
-    { name: "July Payslip",        type: "Payroll · July 2025", date: "" },
-    { name: "Performance Review",  type: "Performance · Q2 2025", date: "" },
-    { name: "Engineering Dept",    type: "Department · 84 employees", date: "" },
+    { name: "November Payslip",    type: "Payroll · November 2026", date: "" },
+    { name: "Performance Review",  type: "Performance · Q4 2026", date: "" },
+    { name: "Engineering",         type: `Department · ${EMPLOYEES.filter(employee => employee.department === "Engineering").length} employees`, date: "" },
   ],
   modules: [
     { name: "Payroll",      icon: DollarSign  },
@@ -567,8 +573,8 @@ function GlobalSearch({ isOpen, onClose, scenario, walletState, attendanceState 
   const filtered = hasQuery
     ? SEARCH_DATA.employees.filter(e =>
         e.name.toLowerCase().includes(query.toLowerCase()) ||
-        e.role.toLowerCase().includes(query.toLowerCase()))
-    : SEARCH_DATA.employees;
+        e.role.toLowerCase().includes(query.toLowerCase())).slice(0, 6)
+    : SEARCH_DATA.employees.slice(0, 3);
 
   // State-aware HR Admin quick actions
   const quickActions = [
@@ -781,11 +787,11 @@ type NotifItem = {
   read: boolean; badge: string | null; badgeBg: string; badgeFg: string;
 };
 const NOTIFS: NotifItem[] = [
-  { id:1, group:"Today",     icon:CheckCircle, iconBg:S.warning50,  iconFg:S.warning, title:"Leave approvals pending",       desc:"3 leave requests are awaiting your approval for the current period.",   time:"2 min ago",  read:false, badge:"Action",   badgeBg:S.warning50, badgeFg:S.warning },
-  { id:2, group:"Today",     icon:AlertCircle, iconBg:S.warning50,  iconFg:S.warning, title:"Payroll run due in 3 days",    desc:"June payroll run is scheduled for Jun 28. 228 employees pending payment.", time:"1 hr ago",   read:false, badge:"Action",   badgeBg:S.warning50, badgeFg:S.warning },
-  { id:3, group:"Today",     icon:UserPlus,    iconBg:C.purple100,  iconFg:C.purple,  title:"New employee onboarded",       desc:"Kemi Adeyemi has completed onboarding and is now Active.",            time:"3 hrs ago",  read:false, badge:null,       badgeBg:"",         badgeFg:""        },
-  { id:4, group:"Yesterday", icon:DollarSign,  iconBg:S.success50,  iconFg:S.success, title:"Expense claim submitted",      desc:"Tolu Fashola submitted an expense claim of ₦45,000 for review.",     time:"Yesterday",  read:true,  badge:"Pending",  badgeBg:S.warning50, badgeFg:S.warning },
-  { id:5, group:"Earlier",   icon:Info,        iconBg:S.info50,     iconFg:S.info,    title:"System maintenance scheduled", desc:"Planned downtime on Sun Jul 6, 1:00–3:00 AM WAT. Save your work beforehand.", time:"2 days ago", read:true,  badge:null,       badgeBg:"",         badgeFg:""        },
+  { id:1, group:"Today",     icon:CheckCircle, iconBg:S.warning50,  iconFg:S.warning, title:"Leave approvals pending",       desc:NOTIFICATION_TEXT.leave,   time:"2 min ago",  read:false, badge:"Action",   badgeBg:S.warning50, badgeFg:S.warning },
+  { id:2, group:"Today",     icon:AlertCircle, iconBg:S.warning50,  iconFg:S.warning, title:"December payroll opens soon",   desc:NOTIFICATION_TEXT.payroll, time:"1 hr ago",   read:false, badge:"Action",   badgeBg:S.warning50, badgeFg:S.warning },
+  { id:3, group:"Today",     icon:UserPlus,    iconBg:C.purple100,  iconFg:C.purple,  title:"New employee onboarded",       desc:NOTIFICATION_TEXT.onboarded,            time:"3 hrs ago",  read:false, badge:null,       badgeBg:"",         badgeFg:""        },
+  { id:4, group:"Yesterday", icon:DollarSign,  iconBg:S.success50,  iconFg:S.success, title:"Expense claim submitted",      desc:NOTIFICATION_TEXT.expense,     time:"Yesterday",  read:true,  badge:"Pending",  badgeBg:S.warning50, badgeFg:S.warning },
+  { id:5, group:"Earlier",   icon:Info,        iconBg:S.info50,     iconFg:S.info,    title:"System maintenance scheduled", desc:NOTIFICATION_TEXT.maintenance, time:"2 days ago", read:true,  badge:null,       badgeBg:"",         badgeFg:""        },
 ];
 
 function NotifTrigger({ unreadCount, isOpen, onToggle }: { unreadCount: number; isOpen: boolean; onToggle: () => void }) {
@@ -2198,11 +2204,11 @@ function PeriodFilterMenu({
     <div className="absolute right-0 top-full mt-1.5 z-50 rounded-2xl border border-border"
       style={{ background: "var(--c-white)", width: 252, boxShadow: "0 8px 32px rgba(68,15,124,0.14), 0 2px 8px rgba(0,0,0,0.06)" }}>
       <div className="p-4">
-        <div className="text-[9px] font-bold uppercase tracking-wider mb-2" style={{ color: C.tertiary400 }}>Period</div>
+        <div className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: C.tertiary400 }}>Period</div>
         <div className="flex gap-1.5 mb-4">
           {(["monthly","yearly"] as const).map(v => (
             <button key={v} onClick={() => onView(v)}
-              className="flex-1 py-1.5 rounded-lg text-[11px] font-semibold capitalize transition-colors"
+              className="flex-1 py-1.5 rounded-lg text-[12px] font-semibold capitalize transition-colors"
               style={{ background: view === v ? C.purple : C.tertiary100, color: view === v ? "white" : C.tertiary400 }}>
               {v === "monthly" ? "Monthly" : "Yearly"}
             </button>
@@ -2210,21 +2216,21 @@ function PeriodFilterMenu({
         </div>
         {view === "monthly" ? (
           <>
-            <div className="text-[9px] font-bold uppercase tracking-wider mb-2" style={{ color: C.tertiary400 }}>Month</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: C.tertiary400 }}>Month</div>
             <div className="grid grid-cols-3 gap-1 mb-4">
               {MONTHS_FULL.map((_, i) => (
-                <button key={i} onClick={() => onMonth(i)}
-                  className="py-1.5 rounded-lg text-[10px] transition-colors text-center"
+                <button key={i} onClick={() => onMonth(i)} disabled={isFutureMonth(year, i)}
+                  className="py-1.5 rounded-lg text-[11px] transition-colors text-center disabled:cursor-not-allowed disabled:opacity-30"
                   style={{ background: month === i ? C.purple100 : "transparent", color: month === i ? C.purple : C.tertiary, fontWeight: month === i ? 700 : 500 }}>
                   {MONTHS_SHORT[i]}
                 </button>
               ))}
             </div>
-            <div className="text-[9px] font-bold uppercase tracking-wider mb-2" style={{ color: C.tertiary400 }}>Year</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: C.tertiary400 }}>Year</div>
             <div className="flex gap-1.5">
               {FILTER_YEARS.map(y => (
                 <button key={y} onClick={() => onYear(y)}
-                  className="flex-1 py-1.5 rounded-lg text-[10px] font-semibold transition-colors"
+                  className="flex-1 py-1.5 rounded-lg text-[11px] font-semibold transition-colors"
                   style={{ background: year === y ? C.purple100 : "transparent", color: year === y ? C.purple : C.tertiary400, fontWeight: year === y ? 700 : 500 }}>
                   {y}
                 </button>
@@ -2233,11 +2239,11 @@ function PeriodFilterMenu({
           </>
         ) : (
           <>
-            <div className="text-[9px] font-bold uppercase tracking-wider mb-2" style={{ color: C.tertiary400 }}>Year</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: C.tertiary400 }}>Year</div>
             <div className="flex flex-col gap-1">
               {FILTER_YEARS.map(y => (
                 <button key={y} onClick={() => onYear(y)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[11px] font-semibold transition-colors w-full text-left"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12px] font-semibold transition-colors w-full text-left"
                   style={{ background: year === y ? C.purple100 : "transparent", color: year === y ? C.purple : C.tertiary }}>
                   <div className="w-3 h-3 rounded-full border-2 flex items-center justify-center flex-shrink-0"
                     style={{ borderColor: year === y ? C.purpleAccent : C.tertiary300 }}>
@@ -2253,25 +2259,6 @@ function PeriodFilterMenu({
     </div>
   );
 }
-
-// ── Payroll period data ────────────────────────────────────────────────────────
-type PayrollData = { totalPayroll: string; paidTrend: string; paidNote: string; employeesPaid: number; failedPayments: number; upcomingPayroll: string; payrollRuns: number };
-const PAYROLL_MONTHLY: Record<string, PayrollData> = {
-  "2026-5": { totalPayroll: "₦32,720,880.24", paidTrend: "+3.1%", paidNote: "up from last month",  employeesPaid: 56, failedPayments: 8,  upcomingPayroll: "Jul 2026", payrollRuns: 20 },
-  "2026-4": { totalPayroll: "₦31,706,460.00", paidTrend: "+2.4%", paidNote: "up from last month",  employeesPaid: 54, failedPayments: 5,  upcomingPayroll: "Jun 2026", payrollRuns: 18 },
-  "2026-3": { totalPayroll: "₦30,966,040.00", paidTrend: "+1.8%", paidNote: "up from last month",  employeesPaid: 54, failedPayments: 7,  upcomingPayroll: "May 2026", payrollRuns: 19 },
-  "2026-2": { totalPayroll: "₦30,408,880.00", paidTrend: "+1.2%", paidNote: "up from last month",  employeesPaid: 52, failedPayments: 4,  upcomingPayroll: "Apr 2026", payrollRuns: 19 },
-  "2026-1": { totalPayroll: "₦30,048,000.00", paidTrend: "+0.8%", paidNote: "up from last month",  employeesPaid: 52, failedPayments: 6,  upcomingPayroll: "Mar 2026", payrollRuns: 20 },
-  "2026-0": { totalPayroll: "₦29,808,320.00", paidTrend: "+2.1%", paidNote: "up from prior month", employeesPaid: 51, failedPayments: 9,  upcomingPayroll: "Feb 2026", payrollRuns: 19 },
-  "2025-11":{ totalPayroll: "₦29,212,640.00", paidTrend: "+1.4%", paidNote: "up from last month",  employeesPaid: 49, failedPayments: 6,  upcomingPayroll: "Jan 2026", payrollRuns: 20 },
-  "2025-10":{ totalPayroll: "₦28,800,000.00", paidTrend: "+1.0%", paidNote: "up from last month",  employeesPaid: 48, failedPayments: 5,  upcomingPayroll: "Dec 2025", payrollRuns: 18 },
-};
-const PAYROLL_MONTHLY_DEFAULT: PayrollData = { totalPayroll: "₦28,400,000.00", paidTrend: "+1.0%", paidNote: "up from last month", employeesPaid: 48, failedPayments: 5, upcomingPayroll: "Next month", payrollRuns: 18 };
-const PAYROLL_YEARLY: Record<number, PayrollData> = {
-  2026: { totalPayroll: "₦392,650,562.88", paidTrend: "+3.1%", paidNote: "vs prior year", employeesPaid: 248, failedPayments: 31, upcomingPayroll: "Jan 2027", payrollRuns: 240 },
-  2025: { totalPayroll: "₦371,840,240.00", paidTrend: "+4.2%", paidNote: "vs prior year", employeesPaid: 238, failedPayments: 29, upcomingPayroll: "Jan 2026", payrollRuns: 228 },
-  2024: { totalPayroll: "₦344,120,000.00", paidTrend: "+5.8%", paidNote: "vs prior year", employeesPaid: 220, failedPayments: 35, upcomingPayroll: "Jan 2025", payrollRuns: 216 },
-};
 
 const WALLET_ACCOUNTS = [
   { bankName: "9PSB", accountNumber: "5036450050", channel: "9psb" },
@@ -2559,7 +2546,10 @@ function WalletModal({
 // Measures its inner content height and sets grid-row span so each card occupies
 // exactly its natural height + 16 px gap — no row waits for its tallest neighbour.
 
-function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioChange, walletState, walletProgress, generatedWallets, walletGenerating, lastUsedWalletId, onGenerateWallet, onWalletUsed, attendanceState, setAttendanceState, isDark = false }: {
+type DashboardTarget = "add-employee" | "bulk-upload" | "add-department" | "all-employees" | "transfers";
+
+function Dashboard({ onOpen, scenario, plan, viewMode, tourEditMode = false, onScenarioChange, walletState, walletProgress, generatedWallets, walletGenerating, lastUsedWalletId, onGenerateWallet, onWalletUsed, attendanceState, setAttendanceState, isDark = false }: {
+  onOpen: (target: DashboardTarget) => void;
   scenario: ScenarioId; plan: PlanId; viewMode: ViewMode; tourEditMode?: boolean; onScenarioChange?: (s: ScenarioId) => void;
   walletState: "pre-wallet" | "creating" | "wallet-created";
   walletProgress: number;
@@ -2577,8 +2567,8 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
   const [payPrivacy, setPayPrivacy] = useState(false);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [payrollView, setPayrollView] = useState<"monthly" | "yearly">("monthly");
-  const [payrollMonth, setPayrollMonth] = useState(5); // June
-  const [payrollYear, setPayrollYear] = useState(2026);
+  const [payrollMonth, setPayrollMonth] = useState(CURRENT_MONTH);
+  const [payrollYear, setPayrollYear] = useState(CURRENT_YEAR);
   const [payrollFilterOpen, setPayrollFilterOpen] = useState(false);
   const payrollFilterRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -2587,15 +2577,14 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [payrollFilterOpen]);
-  const payrollPeriodLabel = payrollView === "monthly" ? `${MONTHS_SHORT[payrollMonth]} ${payrollYear}` : `${payrollYear}`;
-  const payrollData: PayrollData = payrollView === "yearly"
-    ? (PAYROLL_YEARLY[payrollYear] ?? PAYROLL_YEARLY[2026])
-    : (PAYROLL_MONTHLY[`${payrollYear}-${payrollMonth}`] ?? PAYROLL_MONTHLY_DEFAULT);
+  const payrollPeriod = dashboardPeriod(payrollView, payrollMonth, payrollYear);
+  const payrollPeriodLabel = payrollPeriod.label;
+  const payroll = payrollData(payrollPeriod);
   const [payrollTab, setPayrollTab] = useState<"Payroll" | "Payroll History" | "Pension History" | "Tax History" | "Salary on Demand" | "Tax Relief">("Payroll");
   // Attendance Overview period filter
   const [attendView, setAttendView] = useState<"monthly" | "yearly">("monthly");
-  const [attendMonth, setAttendMonth] = useState(5); // June
-  const [attendYear, setAttendYear] = useState(2026);
+  const [attendMonth, setAttendMonth] = useState(CURRENT_MONTH);
+  const [attendYear, setAttendYear] = useState(CURRENT_YEAR);
   const [attendFilterOpen, setAttendFilterOpen] = useState(false);
   const attendFilterRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -2604,11 +2593,12 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [attendFilterOpen]);
-  const attendPeriodLabel = attendView === "monthly" ? `${MONTHS_SHORT[attendMonth]} ${attendYear}` : `${attendYear}`;
+  const attendPeriod = dashboardPeriod(attendView, attendMonth, attendYear);
+  const attendPeriodLabel = attendPeriod.label;
   // Leave Summary period filter
   const [leaveView, setLeaveView] = useState<"monthly" | "yearly">("monthly");
-  const [leaveMonth, setLeaveMonth] = useState(5); // June
-  const [leaveYear, setLeaveYear] = useState(2026);
+  const [leaveMonth, setLeaveMonth] = useState(CURRENT_MONTH);
+  const [leaveYear, setLeaveYear] = useState(CURRENT_YEAR);
   const [leaveFilterOpen, setLeaveFilterOpen] = useState(false);
   const leaveFilterRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -2617,7 +2607,8 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [leaveFilterOpen]);
-  const leavePeriodLabel = leaveView === "monthly" ? `${MONTHS_SHORT[leaveMonth]} ${leaveYear}` : `${leaveYear}`;
+  const leavePeriod = dashboardPeriod(leaveView, leaveMonth, leaveYear);
+  const leavePeriodLabel = leavePeriod.label;
   const [showAppLinks, setShowAppLinks] = useState(false);
   const [teamTab, setTeamTab] = useState<"Birthdays" | "Events" | "Anniversaries" | "Holidays">("Birthdays");
   const [demoFilter, setDemoFilter] = useState<"gender" | "age" | "location" | "employment">("gender");
@@ -2625,8 +2616,8 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
   const formatClockTime = () => new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit" }).format(new Date());
   // Workforce Demographics period filter
   const [demoView, setDemoView] = useState<"monthly" | "yearly">("monthly");
-  const [demoMonth, setDemoMonth] = useState(5);
-  const [demoYear, setDemoYear] = useState(2026);
+  const [demoMonth, setDemoMonth] = useState(CURRENT_MONTH);
+  const [demoYear, setDemoYear] = useState(CURRENT_YEAR);
   const [demoFilterOpen, setDemoFilterOpen] = useState(false);
   const demoFilterRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -2635,11 +2626,12 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [demoFilterOpen]);
-  const demoPeriodLabel = demoView === "monthly" ? `${MONTHS_SHORT[demoMonth]} ${demoYear}` : `${demoYear}`;
+  const demoPeriod = dashboardPeriod(demoView, demoMonth, demoYear);
+  const demoPeriodLabel = demoPeriod.label;
   // Workforce by Department period filter
   const [deptView, setDeptView] = useState<"monthly" | "yearly">("monthly");
-  const [deptMonth, setDeptMonth] = useState(5);
-  const [deptYear, setDeptYear] = useState(2026);
+  const [deptMonth, setDeptMonth] = useState(CURRENT_MONTH);
+  const [deptYear, setDeptYear] = useState(CURRENT_YEAR);
   const [deptFilterOpen, setDeptFilterOpen] = useState(false);
   const deptFilterRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -2648,11 +2640,12 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [deptFilterOpen]);
-  const deptPeriodLabel = deptView === "monthly" ? `${MONTHS_SHORT[deptMonth]} ${deptYear}` : `${deptYear}`;
+  const deptPeriod = dashboardPeriod(deptView, deptMonth, deptYear);
+  const deptPeriodLabel = deptPeriod.label;
   // Workforce Growth period filter
   const [growthView, setGrowthView] = useState<"monthly" | "yearly">("monthly");
-  const [growthMonth, setGrowthMonth] = useState(5);
-  const [growthYear, setGrowthYear] = useState(2026);
+  const [growthMonth, setGrowthMonth] = useState(CURRENT_MONTH);
+  const [growthYear, setGrowthYear] = useState(CURRENT_YEAR);
   const [growthFilterOpen, setGrowthFilterOpen] = useState(false);
   const growthFilterRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -2661,7 +2654,8 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [growthFilterOpen]);
-  const growthPeriodLabel = growthView === "monthly" ? `${MONTHS_SHORT[growthMonth]} ${growthYear}` : `${growthYear}`;
+  const growthPeriod = dashboardPeriod(growthView, growthMonth, growthYear);
+  const growthPeriodLabel = growthPeriod.label;
   const [pinnedAnnouncement, setPinnedAnnouncement] = useState<string | null>(null);
   const togglePin = (title: string) => setPinnedAnnouncement(prev => prev === title ? null : title);
   const [calOffset, setCalOffset] = useState(0); // months relative to current WAT month
@@ -2939,12 +2933,31 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
     boxShadow: "0 1px 6px rgba(68,15,124,0.14)",
   };
 
+  const isCompact = isMobile || isTablet;
+  const donutGap = isCompact ? 12 : 32;
+  const donutSize = isCompact ? 132 : 160;
+  const QUICK_ACTION_TARGETS: Partial<Record<string, DashboardTarget>> = { "Add Employee": "add-employee", "Create Department": "add-department", "Bulk Import": "bulk-upload" };
+  const runQuickAction = (action: { label: string; toast: string }) => {
+    const target = QUICK_ACTION_TARGETS[action.label];
+    if (target) onOpen(target);
+    else toast(action.toast, { duration: 2000 });
+  };
+  // Shared legend row: name, count and share, with the full name on hover.
+  const sliceRow = (item: Slice, title = item.name) => (
+    <div key={item.name} className="flex items-center gap-2 py-2 border-b border-border last:border-0" title={title}>
+      <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: item.color }} />
+      <span className="text-[13px] flex-1 min-w-0 leading-tight" style={{ color: C.tertiary }}>{item.name}</span>
+      <span className="text-[14px] font-semibold flex-shrink-0" style={{ color: C.tertiary }}>{item.value.toLocaleString()}</span>
+      <span className="w-8 flex-shrink-0 text-right text-[12px] font-semibold" style={{ color: C.tertiary400 }}>{item.percent}%</span>
+    </div>
+  );
+
   // ── KPI sparkline ────────────────────────────────────────────────────────────
   function Sparkline({ data, color, uid, unit }: { data: number[]; color: string; uid: string; unit: string }) {
     const [hover, setHover] = useState<{ idx: number; cx: number; cy: number } | null>(null);
     const svgRef = useRef<SVGSVGElement>(null);
     const W = 200, H = 48;
-    const MONTHS = ["Oct '25","Nov '25","Dec '25","Jan '26","Feb '26","Mar '26","Apr '26","May '26","Jun '26","Jul '26","Aug '26","Sep '26"];
+    const MONTHS = SPARK_LABELS;
     const min = Math.min(...data), max = Math.max(...data);
     const range = max - min || 1;
     const pad = range * 0.15;
@@ -3044,51 +3057,45 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
           "Exits":             { icon: LogOut,      bg: S.error50,    fg: S.error   },
         };
         return (
-        <div style={{ display: "grid", gridTemplateColumns: "7fr 3fr", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: isCompact ? "minmax(0, 1fr)" : "minmax(0, 7fr) minmax(0, 3fr)", gap: 12 }}>
           {(() => {
             const KPI_META = [
-              { icon: Users,       bg: C.purple100,  fg: C.purpleIcon, unit: "employees",
-                spark: [220,222,221,225,228,227,230,234,232,238,243,248] },
-              { icon: CheckCircle, bg: S.success50,  fg: S.success,    unit: "active",
-                spark: [208,211,209,214,216,211,217,221,218,223,226,231] },
-              { icon: Building2,   bg: S.info50,     fg: S.info,       unit: "departments",
-                spark: [10,10,10,10,11,11,11,11,11,11,12,12] },
-              { icon: UserPlus,    bg: C.magenta100, fg: C.magenta,    unit: "new hires",
-                spark: [14,18,11,16,9,12,17,7,13,10,12,18] },
-              { icon: LogOut,      bg: S.error50,    fg: S.error,      unit: "exits",
-                spark: [4,5,3,6,8,9,7,8,6,7,7,5] },
+              { icon: Users,       bg: C.purple100,  fg: C.purpleIcon },
+              { icon: CheckCircle, bg: S.success50,  fg: S.success },
+              { icon: Building2,   bg: S.info50,     fg: S.info },
+              { icon: UserPlus,    bg: C.magenta100, fg: C.magenta },
+              { icon: LogOut,      bg: S.error50,    fg: S.error },
             ];
-            const KPI_ZERO = ADMIN_KPI_STATS.map(k => ({
-              ...k, value: "0", trend: "—", compare: "no data yet", status: "No data yet", trendUp: false,
-            }));
-            const stats = scenario === 3 ? KPI_ZERO : ADMIN_KPI_STATS;
+            const stats = scenario === 3
+              ? DASHBOARD_KPIS.map(kpi => ({ ...kpi, value: 0, trend: "—", compare: "no data yet", good: false, spark: kpi.spark.map(() => 0) }))
+              : DASHBOARD_KPIS;
             return (
               <>
                 {/* 5 KPI stat cards — 70% */}
-                <div id="tour-kpi-section" className="grid gap-3" style={{ gridTemplateColumns: "repeat(5, 1fr)" }}>
+                <div id="tour-kpi-section" className="grid gap-3" style={{ gridTemplateColumns: `repeat(${isMobile ? 2 : 5}, minmax(0, 1fr))` }}>
                   {stats.map((kpi, i) => {
                     const meta = KPI_META[i];
                     return (
-                      <div key={kpi.label} className="rounded-2xl py-3.5 px-3 border border-border bg-white flex flex-col gap-2">
+                      <div key={kpi.label} className={`rounded-2xl py-3.5 px-3 border border-border bg-white flex flex-col gap-2 min-w-0 ${isMobile && i === stats.length - 1 ? "col-span-2" : ""}`}>
                         {/* Row 1: icon + label */}
                         <div className="flex items-center gap-2">
                           <div className="w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: meta.bg }}>
                             <meta.icon size={13} style={{ color: meta.fg }} />
                           </div>
-                          <span className="text-[10px] font-medium leading-tight" style={{ color: C.tertiary400 }}>{kpi.label}</span>
+                          <span className="min-w-0 text-[11px] font-medium leading-tight" style={{ color: C.tertiary400 }}>{kpi.label}</span>
                         </div>
                         {/* Row 2: value */}
-                        <div className="text-[24px] font-bold leading-none" style={{ color: C.tertiary }}>{kpi.value}</div>
+                        <div className="text-[24px] font-bold leading-none" style={{ color: C.tertiary }}>{kpi.value.toLocaleString()}</div>
                         {/* Sparkline */}
                         <div style={{ marginLeft: -12, marginRight: -12, width: "calc(100% + 24px)", overflow: "hidden" }}>
-                          <Sparkline data={meta.spark} color={meta.fg} uid={`kpi-${i}`} unit={meta.unit} />
+                          <Sparkline data={kpi.spark} color={meta.fg} uid={`kpi-${i}`} unit={kpi.unit} />
                         </div>
                         {/* Footer: trend report */}
-                        <div className="pt-2 border-t border-border flex items-center gap-1">
-                          <span className="text-[11px] font-semibold" style={{ color: kpi.trendUp ? S.success : S.error }}>
+                        <div className="pt-2 border-t border-border flex flex-wrap items-baseline gap-x-1">
+                          <span className="text-[12px] font-semibold" style={{ color: kpi.good ? S.success : scenario === 3 ? C.tertiary400 : S.error }}>
                             {kpi.trend}
                           </span>
-                          <span className="text-[10px]" style={{ color: C.tertiary400 }}>{kpi.compare}</span>
+                          <span className="text-[11px]" style={{ color: C.tertiary400 }}>{kpi.compare}</span>
                         </div>
                       </div>
                     );
@@ -3097,15 +3104,15 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
 
                 {/* Quick Actions — 30% */}
                 <div id="tour-kpi-quick-actions" className="rounded-2xl border border-border bg-white px-4 py-3.5 flex flex-col">
-                  <div className="text-[11px] font-semibold mb-2.5" style={{ color: C.tertiary400 }}>Quick Actions</div>
+                  <div className="text-[12px] font-semibold mb-2.5" style={{ color: C.tertiary400 }}>Quick Actions</div>
                   <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 content-start">
                     {ADMIN_QUICK_ACTIONS.slice(0, 6).map(action => (
-                      <button key={action.label} onClick={() => toast(action.toast, { duration: 2000 })}
+                      <button key={action.label} onClick={() => runQuickAction(action)}
                         className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors hover:bg-muted text-left w-full">
                         <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: C.purple100 }}>
                           <action.icon size={16} style={{ color: C.purpleIcon }} />
                         </div>
-                        <span className="text-[11px] font-medium leading-tight truncate" style={{ color: C.tertiary }}>{action.label}</span>
+                        <span className="min-w-0 text-[12px] font-medium leading-tight" style={{ color: C.tertiary }}>{action.label}</span>
                       </button>
                     ))}
                   </div>
@@ -3121,10 +3128,10 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
       case "workforce-growth": return (
         <Card className="flex flex-col h-full">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[13px] font-semibold" style={{ color: C.tertiary }}>Workforce Growth</span>
+            <span className="text-[14px] font-semibold" style={{ color: C.tertiary }}>Workforce Growth</span>
             <div className="relative" ref={growthFilterRef}>
               <button onClick={() => setGrowthFilterOpen(o => !o)}
-                className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-lg border border-border transition-colors"
+                className="flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-lg border border-border transition-colors"
                 style={{ color: C.tertiary, background: growthFilterOpen ? C.purple100 : C.tertiary50, borderColor: growthFilterOpen ? C.purple200 : undefined }}>
                 {growthPeriodLabel}
                 <ChevronDown size={10} style={{ color: C.tertiary400, transform: growthFilterOpen ? "rotate(180deg)" : "none", transition: "transform 0.2s" }} />
@@ -3138,15 +3145,15 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
               )}
             </div>
           </div>
-          <div className="text-[10px] mb-3" style={{ color: C.tertiary400 }}>Headcount trend over time</div>
+          <div className="text-[11px] mb-3" style={{ color: C.tertiary400 }}>Headcount trend over time</div>
           {scenario === 3 ? (
             <EmptyCard icon={TrendingUp} title="No headcount data" body="Workforce growth data will appear once employees are added." />
           ) : (
             <>
               <div style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
                 <SimpleAreaChart
-                  data={GROWTH_DATA} dataKey="employees" xKey="month"
-                  width="100%" height={130}
+                  data={growthData(growthPeriod)} dataKey="employees" xKey="month"
+                  height={isCompact ? 180 : 220} interactive valueLabel="employees"
                   stroke={isDark ? "#9b72d0" : C.purple}
                   fill={isDark ? "#9b72d0" : C.purple}
                   fillOpacity={isDark ? 0.22 : 0.12}
@@ -3164,13 +3171,13 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
         <Card className="flex flex-col">
           {/* Header */}
           <div className="flex items-center justify-between mb-4">
-            <span className="text-[13px] font-semibold" style={{ color: C.tertiary }}>Payroll Overview</span>
+            <span className="text-[14px] font-semibold" style={{ color: C.tertiary }}>Payroll Overview</span>
             <div className="flex items-center gap-2">
               {/* Period filter trigger */}
               <div className="relative" ref={payrollFilterRef}>
                 <button
                   onClick={() => setPayrollFilterOpen(o => !o)}
-                  className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-lg border border-border transition-colors"
+                  className="flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-lg border border-border transition-colors"
                   style={{ color: C.tertiary, background: payrollFilterOpen ? C.purple100 : C.tertiary50, borderColor: payrollFilterOpen ? C.purple200 : undefined }}>
                   {payrollPeriodLabel}
                   <ChevronDown size={10} style={{ color: C.tertiary400, transform: payrollFilterOpen ? "rotate(180deg)" : "none", transition: "transform 0.2s" }} />
@@ -3194,13 +3201,13 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
                 <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-3" style={{ background: C.purple100 }}>
                   <Wallet size={20} style={{ color: C.purpleIcon }} />
                 </div>
-                <div className="text-[13px] font-semibold mb-1" style={{ color: C.tertiary }}>Set up your payroll wallet</div>
-                <div className="text-[11px] leading-relaxed mb-5 max-w-[200px]" style={{ color: C.tertiary300 }}>
+                <div className="text-[14px] font-semibold mb-1" style={{ color: C.tertiary }}>Set up your payroll wallet</div>
+                <div className="text-[12px] leading-relaxed mb-5 max-w-[200px]" style={{ color: C.tertiary300 }}>
                   Create a wallet to start running payroll for your employees.
                 </div>
                 <button
                   onClick={() => setWalletModalOpen(true)}
-                  className="w-full text-[12px] font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-90"
+                  className="w-full text-[13px] font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-90"
                   style={{ background: C.purple, color: "white" }}>
                   View Wallet
                 </button>
@@ -3210,8 +3217,8 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
                 <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-1" style={{ background: C.purple100 }}>
                   <Wallet size={20} style={{ color: C.purpleIcon, animation: "tour-ring-pulse 1s ease-in-out infinite" }} />
                 </div>
-                <div className="text-[13px] font-semibold" style={{ color: C.tertiary }}>Creating your wallet…</div>
-                <div className="text-[11px]" style={{ color: C.tertiary300 }}>This will only take a moment</div>
+                <div className="text-[14px] font-semibold" style={{ color: C.tertiary }}>Creating your wallet…</div>
+                <div className="text-[12px]" style={{ color: C.tertiary300 }}>This will only take a moment</div>
                 <div className="w-full h-1.5 rounded-full overflow-hidden mt-1" style={{ background: C.tertiary100 }}>
                   <div style={{
                     height: "100%", borderRadius: 9999,
@@ -3228,16 +3235,16 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
                 <div className="rounded-lg px-4 py-3 mb-4 flex items-center justify-between gap-3 flex-shrink-0" style={{ background: `linear-gradient(135deg, ${C.purple}, ${C.magenta})` }}>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="text-[10px] font-medium" style={{ color: "rgba(255,255,255,0.7)" }}>Wallet Balance</span>
+                      <span className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,0.7)" }}>Wallet Balance</span>
                       <button onClick={() => setPayPrivacy(p => !p)} className="flex-shrink-0 p-0.5 rounded" style={{ background: "rgba(255,255,255,0.15)" }}>
                         {payPrivacy ? <EyeOff size={11} style={{ color: "rgba(255,255,255,0.8)" }} /> : <Eye size={11} style={{ color: "rgba(255,255,255,0.8)" }} />}
                       </button>
                     </div>
                     <div className="text-[20px] font-bold leading-tight" style={{ color: "white" }}>
-                      {payPrivacy ? "₦ ••••••••••" : "₦191,000,000.00"}
+                      {payPrivacy ? "₦ ••••••••••" : formatNaira(WALLET_BALANCE)}
                     </div>
                   </div>
-                  <button className="flex-shrink-0 text-[10px] font-semibold px-2.5 py-1 rounded-lg" style={{ background: "white", color: "#1a1818" }}
+                  <button className="flex-shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-lg" style={{ background: "white", color: "#1a1818" }}
                     onClick={() => setWalletModalOpen(true)}>
                     View Wallet
                   </button>
@@ -3247,13 +3254,13 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
                   <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-3" style={{ background: C.purple100 }}>
                     <DollarSign size={20} style={{ color: C.purpleIcon }} />
                   </div>
-                  <div className="text-[13px] font-semibold mb-1" style={{ color: C.tertiary }}>Run your first payroll</div>
-                  <div className="text-[11px] leading-relaxed mb-5 max-w-[200px]" style={{ color: C.tertiary300 }}>
+                  <div className="text-[14px] font-semibold mb-1" style={{ color: C.tertiary }}>Run your first payroll</div>
+                  <div className="text-[12px] leading-relaxed mb-5 max-w-[200px]" style={{ color: C.tertiary300 }}>
                     Your wallet is funded and ready. Create a payroll run for your employees.
                   </div>
                   <button
                     onClick={() => toast("Opening Create Payroll…", { duration: 2000 })}
-                    className="w-full text-[12px] font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-90"
+                    className="w-full text-[13px] font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-90"
                     style={{ background: C.purple, color: "white" }}>
                     Create Payroll
                   </button>
@@ -3266,16 +3273,16 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
               <div className="rounded-lg px-4 py-3 mb-4 flex items-center justify-between gap-3" style={{ background: `linear-gradient(135deg, ${C.purple}, ${C.magenta})` }}>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 mb-0.5">
-                    <span className="text-[10px] font-medium" style={{ color: "rgba(255,255,255,0.7)" }}>Wallet Balance</span>
+                    <span className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,0.7)" }}>Wallet Balance</span>
                     <button onClick={() => setPayPrivacy(p => !p)} className="flex-shrink-0 p-0.5 rounded" style={{ background: "rgba(255,255,255,0.15)" }}>
                       {payPrivacy ? <EyeOff size={11} style={{ color: "rgba(255,255,255,0.8)" }} /> : <Eye size={11} style={{ color: "rgba(255,255,255,0.8)" }} />}
                     </button>
                   </div>
                   <div className="text-[20px] font-bold leading-tight" style={{ color: "white" }}>
-                    {payPrivacy ? "₦ ••••••••••" : "₦918,512,020,000.00"}
+                    {payPrivacy ? "₦ ••••••••••" : formatNaira(WALLET_BALANCE)}
                   </div>
                 </div>
-                <button className="flex-shrink-0 text-[10px] font-semibold px-2.5 py-1 rounded-lg" style={{ background: "white", color: "#1a1818" }}
+                <button className="flex-shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-lg" style={{ background: "white", color: "#1a1818" }}
                   onClick={() => setWalletModalOpen(true)}>
                   View Wallet
                 </button>
@@ -3287,55 +3294,55 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
                     <div className="w-5 h-5 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: S.success50 }}>
                       <Banknote size={11} style={{ color: S.success }} />
                     </div>
-                    <span className="text-[10px] font-medium leading-tight" style={{ color: C.tertiary400 }}>Total Payroll Value</span>
+                    <span className="text-[11px] font-medium leading-tight" style={{ color: C.tertiary400 }}>Total Payroll Value</span>
                   </div>
-                  <div className="text-[13px] font-bold leading-tight" style={{ color: C.tertiary }}>{payPrivacy ? "•••••" : payrollData.totalPayroll}</div>
+                  <div className="text-[14px] font-bold leading-tight" style={{ color: C.tertiary }}>{payPrivacy ? "•••••" : formatNaira(payroll.total)}</div>
                 </div>
                 <div className="rounded-lg p-2 border border-border" style={{ background: C.purple100 }}>
                   <div className="flex items-center gap-1 mb-1">
                     <div className="w-5 h-5 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: S.success50 }}>
                       <TrendingUp size={11} style={{ color: S.success }} />
                     </div>
-                    <span className="text-[10px] font-medium" style={{ color: C.tertiary400 }}>Paid</span>
+                    <span className="text-[11px] font-medium" style={{ color: C.tertiary400 }}>Paid</span>
                   </div>
-                  <div className="text-[14px] font-bold leading-none" style={{ color: S.success }}>{payrollData.paidTrend}</div>
-                  <div className="text-[9px] mt-0.5" style={{ color: C.tertiary400 }}>{payrollData.paidNote}</div>
+                  <div className="text-[14px] font-bold leading-none" style={{ color: payroll.trend !== null && payroll.trend < 0 ? S.error : S.success }}>{payroll.trend === null ? "—" : signed(payroll.trend, "%")}</div>
+                  <div className="text-[10px] mt-0.5" style={{ color: C.tertiary400 }}>{payroll.trend === null ? "No earlier data" : payroll.note}</div>
                 </div>
                 <div className="rounded-lg p-2 border border-border" style={{ background: C.purple100 }}>
                   <div className="flex items-center gap-1 mb-1">
                     <div className="w-5 h-5 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: C.purple200 }}>
                       <Users size={11} style={{ color: C.purpleIcon }} />
                     </div>
-                    <span className="text-[10px] font-medium" style={{ color: C.tertiary400 }}>Employees Paid</span>
+                    <span className="text-[11px] font-medium" style={{ color: C.tertiary400 }}>Employees Paid</span>
                   </div>
-                  <div className="text-[13px] font-bold" style={{ color: C.tertiary }}>{payrollData.employeesPaid}</div>
+                  <div className="text-[14px] font-bold" style={{ color: C.tertiary }}>{payroll.paid} of {payroll.payees}</div>
                 </div>
                 <div className="rounded-lg p-2 border border-border" style={{ background: C.purple100 }}>
                   <div className="flex items-center gap-1 mb-1">
                     <div className="w-5 h-5 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: S.error50 }}>
                       <AlertCircle size={11} style={{ color: S.error }} />
                     </div>
-                    <span className="text-[10px] font-medium" style={{ color: C.tertiary400 }}>Failed Payments</span>
+                    <span className="text-[11px] font-medium" style={{ color: C.tertiary400 }}>Failed Payments</span>
                   </div>
-                  <div className="text-[13px] font-bold" style={{ color: S.error }}>{payrollData.failedPayments}</div>
+                  <div className="text-[14px] font-bold" style={{ color: S.error }}>{payroll.failed}</div>
                 </div>
                 <div className="rounded-lg p-2 border border-border" style={{ background: C.purple100 }}>
                   <div className="flex items-center gap-1 mb-1">
                     <div className="w-5 h-5 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: S.info50 }}>
                       <Calendar size={11} style={{ color: S.info }} />
                     </div>
-                    <span className="text-[10px] font-medium" style={{ color: C.tertiary400 }}>Upcoming Payroll</span>
+                    <span className="text-[11px] font-medium" style={{ color: C.tertiary400 }}>Upcoming Payroll</span>
                   </div>
-                  <div className="text-[13px] font-bold" style={{ color: C.tertiary }}>{payrollData.upcomingPayroll}</div>
+                  <div className="text-[14px] font-bold" style={{ color: C.tertiary }}>{payroll.upcoming}</div>
                 </div>
                 <div className="rounded-lg p-2 border border-border" style={{ background: C.purple100 }}>
                   <div className="flex items-center gap-1 mb-1">
                     <div className="w-5 h-5 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: C.tertiary100 }}>
                       <BarChart2 size={11} style={{ color: C.tertiary400 }} />
                     </div>
-                    <span className="text-[10px] font-medium" style={{ color: C.tertiary400 }}>Payroll Runs</span>
+                    <span className="text-[11px] font-medium" style={{ color: C.tertiary400 }}>Payroll Runs</span>
                   </div>
-                  <div className="text-[13px] font-bold" style={{ color: C.tertiary }}>{payrollData.payrollRuns}</div>
+                  <div className="text-[14px] font-bold" style={{ color: C.tertiary }}>{payroll.runs}</div>
                 </div>
               </div>
             </>
@@ -3349,10 +3356,10 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
         <Card className="flex flex-col h-full">
           {/* Header */}
           <div className="flex items-center justify-between mb-4">
-            <span className="text-[13px] font-semibold" style={{ color: C.tertiary }}>Workforce by Department</span>
+            <span className="text-[14px] font-semibold" style={{ color: C.tertiary }}>Workforce by Department</span>
             <div className="relative" ref={deptFilterRef}>
               <button onClick={() => setDeptFilterOpen(o => !o)}
-                className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-lg border border-border transition-colors"
+                className="flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-lg border border-border transition-colors"
                 style={{ color: C.tertiary, background: deptFilterOpen ? C.purple100 : C.tertiary50, borderColor: deptFilterOpen ? C.purple200 : undefined }}>
                 {deptPeriodLabel}
                 <ChevronDown size={10} style={{ color: C.tertiary400, transform: deptFilterOpen ? "rotate(180deg)" : "none", transition: "transform 0.2s" }} />
@@ -3370,36 +3377,33 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
             <EmptyCard icon={Building2} title="No department data" body="Department distribution will appear once your org structure is configured." />
           ) : (
             <>
-              {/* Body — centered vertically in available space */}
-              <div className="flex-1 flex items-center">
-                <div className="flex items-center w-full" style={{ gap: 72 }}>
-                  <div className="relative flex-shrink-0" style={{ width: 160, height: 160 }}>
-                    <DonutChart data={DEPT_DATA.map(d => ({ value: d.value, color: d.color, name: d.name }))} size={160} innerRadius={48} outerRadius={72} />
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 pointer-events-none" style={{ paddingLeft: 4, paddingTop: 8 }}>
-                      <div className="text-[26px] font-bold leading-none" style={{ color: C.tertiary }}>{DEPT_TOTAL}</div>
-                      <div className="text-[11px] leading-none text-center" style={{ color: C.tertiary400 }}>Total</div>
-                    </div>
-                  </div>
-                  <div className="flex-1 min-w-0 space-y-0">
-                    {DEPT_DATA.map(d => (
-                      <div key={d.name} className="flex items-center gap-2.5 py-2.5 border-b border-border last:border-0">
-                        <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: d.color }} />
-                        <span className="text-[12px] flex-1 min-w-0 truncate" style={{ color: C.tertiary }}>{d.name}</span>
-                        <span className="text-[13px] font-semibold flex-shrink-0" style={{ color: C.tertiary }}>{d.value}</span>
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full min-w-[40px] text-center flex-shrink-0"
-                          style={{ background: d.color + "1a", color: d.color }}>
-                          {Math.round(d.value / DEPT_TOTAL * 100)}%
-                        </span>
+              {(() => {
+                const dept = departmentData(deptPeriod);
+                return (
+                  <>
+                    {/* Body — centered vertically in available space */}
+                    <div className="flex-1 flex items-center">
+                      <div className="flex items-center w-full" style={{ gap: donutGap }}>
+                        <div className="relative flex-shrink-0" style={{ width: donutSize, height: donutSize }}>
+                          <DonutChart data={dept.slices} size={donutSize} innerRadius={donutSize * 0.3} outerRadius={donutSize * 0.45} valueLabel="employees" />
+                          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 pointer-events-none">
+                            <div className="text-[26px] font-bold leading-none" style={{ color: C.tertiary }}>{dept.total}</div>
+                            <div className="text-[12px] leading-none text-center" style={{ color: C.tertiary400 }}>Total</div>
+                          </div>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          {dept.slices.map((item, index) => sliceRow(item, index === 5 ? dept.others.map(([name, value]) => `${name}: ${value}`).join("\n") : item.name))}
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              {/* Footer — pinned to bottom */}
-              <div className="pt-3 border-t border-border flex items-center justify-between flex-shrink-0">
-                <span className="text-[11px]" style={{ color: C.tertiary400 }}>Total Employees</span>
-                <span className="text-[11px] font-semibold" style={{ color: C.tertiary }}>{DEPT_TOTAL} across {DEPT_DATA.length} departments</span>
-              </div>
+                    </div>
+                    {/* Footer — pinned to bottom */}
+                    <div className="pt-3 border-t border-border flex items-center justify-between gap-3 flex-shrink-0">
+                      <span className="text-[12px]" style={{ color: C.tertiary400 }}>Total Employees</span>
+                      <span className="text-[12px] font-semibold" style={{ color: C.tertiary }}>{dept.total} across {dept.departments} departments</span>
+                    </div>
+                  </>
+                );
+              })()}
             </>
           )}
         </Card>
@@ -3410,11 +3414,11 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
         <Card className="flex flex-col h-full">
           {/* Header */}
           <div className="flex items-center justify-between mb-4">
-            <span className="text-[13px] font-semibold" style={{ color: C.tertiary }}>Attendance Overview</span>
+            <span className="text-[14px] font-semibold" style={{ color: C.tertiary }}>Attendance Overview</span>
             <div className="relative" ref={attendFilterRef}>
               <button
                 onClick={() => setAttendFilterOpen(o => !o)}
-                className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-lg border border-border transition-colors"
+                className="flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-lg border border-border transition-colors"
                 style={{ color: C.tertiary, background: attendFilterOpen ? C.purple100 : C.tertiary50, borderColor: attendFilterOpen ? C.purple200 : undefined }}>
                 {attendPeriodLabel}
                 <ChevronDown size={10} style={{ color: C.tertiary400, transform: attendFilterOpen ? "rotate(180deg)" : "none", transition: "transform 0.2s" }} />
@@ -3434,13 +3438,13 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
               <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-3" style={{ background: C.purple100 }}>
                 <Clock size={20} style={{ color: C.purpleIcon }} />
               </div>
-              <div className="text-[13px] font-semibold mb-1" style={{ color: C.tertiary }}>Configure attendance tracking</div>
-              <div className="text-[11px] leading-relaxed mb-5 max-w-[200px]" style={{ color: C.tertiary300 }}>
+              <div className="text-[14px] font-semibold mb-1" style={{ color: C.tertiary }}>Configure attendance tracking</div>
+              <div className="text-[12px] leading-relaxed mb-5 max-w-[200px]" style={{ color: C.tertiary300 }}>
                 Set up attendance policies and tracking before employees can clock in.
               </div>
               <button
                 onClick={() => setAttendanceState("configured")}
-                className="w-full text-[12px] font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-90"
+                className="w-full text-[13px] font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-90"
                 style={{ background: C.purple, color: "white" }}>
                 Configure Attendance
               </button>
@@ -3449,10 +3453,10 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
             <>
               <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-border p-3" style={{ background: C.tertiary50 }}>
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold" style={{ color: C.tertiary }}>
+                  <div className="text-[12px] font-semibold" style={{ color: C.tertiary }}>
                     {clockSession.status === "not-clocked" ? "Not clocked in" : clockSession.status === "clocked-in" ? "Clocked in" : "Workday completed"}
                   </div>
-                  <div className="mt-1 text-[9px]" style={{ color: C.tertiary400 }}>
+                  <div className="mt-1 text-[10px]" style={{ color: C.tertiary400 }}>
                     {clockSession.clockIn ? `In ${clockSession.clockIn}${clockSession.clockOut ? ` · Out ${clockSession.clockOut}` : " · Current duration 4h 18m"}` : "Your attendance session has not started."}
                   </div>
                 </div>
@@ -3469,47 +3473,38 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
                   </Button>
                 )}
               </div>
-              {/* Section 1: donut + legend */}
-              <div className="flex items-center my-3" style={{ gap: 72 }}>
-                <div className="relative flex-shrink-0" style={{ width: 160, height: 160 }}>
-                  <DonutChart data={ATTENDANCE_DATA.map(d => ({ value: d.value, color: d.color, name: d.name }))} size={160} innerRadius={48} outerRadius={72} startAngle={90} />
-                  <div style={{ position: "absolute", left: 85, top: 88, transform: "translate(-50%, -50%)", pointerEvents: "none", display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
-                    <span style={{ fontSize: 22, fontWeight: 700, lineHeight: 1, color: C.tertiary }}>64.8%</span>
-                    <span style={{ fontSize: 9, lineHeight: 1, color: C.tertiary400 }}>Present</span>
-                  </div>
-                </div>
-                <div className="flex-1 min-w-0 space-y-0">
-                  {ATTENDANCE_DATA.map(d => (
-                    <div key={d.name} className="flex items-center gap-2.5 py-2.5 border-b border-border last:border-0">
-                      <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: d.color }} />
-                      <span className="text-[12px] flex-1 min-w-0 truncate" style={{ color: C.tertiary }}>{d.name}</span>
-                      <span className="text-[13px] font-semibold flex-shrink-0" style={{ color: C.tertiary }}>{d.value}</span>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full min-w-[40px] text-center flex-shrink-0"
-                        style={{ background: d.color + "1a", color: d.color }}>
-                        {Math.round(d.value / ATTENDANCE_TOTAL * 100)}%
-                      </span>
+              {(() => {
+                const attendance = attendanceData(attendPeriod);
+                return (
+                  <>
+                    {/* Section 1: donut + legend */}
+                    <div className="flex items-center my-3" style={{ gap: donutGap }}>
+                      <div className="relative flex-shrink-0" style={{ width: donutSize, height: donutSize }}>
+                        <DonutChart data={attendance.slices} size={donutSize} innerRadius={donutSize * 0.3} outerRadius={donutSize * 0.45} startAngle={90} valueLabel="employee-days" />
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 pointer-events-none">
+                          <span className="text-[22px] font-bold leading-none" style={{ color: C.tertiary }}>{attendance.slices[0].percent}%</span>
+                          <span className="text-[12px] leading-none" style={{ color: C.tertiary400 }}>Present</span>
+                        </div>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        {attendance.slices.map(item => sliceRow(item))}
+                        <div className="pt-2 text-[12px] leading-tight" style={{ color: C.tertiary400 }}>{attendance.expected.toLocaleString()} employee-days expected</div>
+                      </div>
                     </div>
-                  ))}
-                </div>
-              </div>
-              {/* Section 2: supporting metrics */}
-              <div className="mt-3 border-t border-border">
-                <div className="grid grid-cols-2 gap-0">
-                  {[
-                    { label: "Total Man Hours",           value: "1,278,849" },
-                    { label: "Average Hours Per Day",      value: "64.8%"     },
-                    { label: "Average Hours For Lateness", value: "1,278,849" },
-                    { label: "Staff Late This Month",      value: "1,278,849" },
-                  ].map((stat, i) => (
-                    <div key={stat.label}
-                      className="py-3 pr-4"
-                      style={{ borderBottom: i < 2 ? "1px solid var(--border)" : "none" }}>
-                      <div className="text-[10px] mb-0.5" style={{ color: C.tertiary400 }}>{stat.label}</div>
-                      <div className="text-[13px] font-semibold" style={{ color: C.tertiary }}>{stat.value}</div>
+                    {/* Section 2: supporting metrics */}
+                    <div className="mt-3 border-t border-border">
+                      <div className="grid grid-cols-2 gap-0">
+                        {attendance.metrics.map((stat, i) => (
+                          <div key={stat.label} className="py-3 pr-4" style={{ borderBottom: i < 2 ? "1px solid var(--border)" : "none" }}>
+                            <div className="text-[11px] mb-0.5" style={{ color: C.tertiary400 }}>{stat.label}</div>
+                            <div className="text-[14px] font-semibold" style={{ color: C.tertiary }}>{stat.value}</div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  ))}
-                </div>
-              </div>
+                  </>
+                );
+              })()}
             </>
           )}
         </Card>
@@ -3521,10 +3516,10 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
           {/* Card header: title + period filter + tabs */}
           <div className="flex-shrink-0">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-[13px] font-semibold" style={{ color: C.tertiary }}>Workforce Demographics</span>
+              <span className="text-[14px] font-semibold" style={{ color: C.tertiary }}>Workforce Demographics</span>
               <div className="relative" ref={demoFilterRef}>
                 <button onClick={() => setDemoFilterOpen(o => !o)}
-                  className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-lg border border-border transition-colors"
+                  className="flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-lg border border-border transition-colors"
                   style={{ color: C.tertiary, background: demoFilterOpen ? C.purple100 : C.tertiary50, borderColor: demoFilterOpen ? C.purple200 : undefined }}>
                   {demoPeriodLabel}
                   <ChevronDown size={10} style={{ color: C.tertiary400, transform: demoFilterOpen ? "rotate(180deg)" : "none", transition: "transform 0.2s" }} />
@@ -3541,7 +3536,7 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
             <div className="flex border-b border-border -mx-4 px-4">
               {(["gender", "age", "location", "employment"] as const).map(k => (
                 <button key={k} onClick={() => setDemoFilter(k)}
-                  className="text-[11px] font-medium pb-2.5 pr-4 -mb-px border-b-2 transition-colors whitespace-nowrap"
+                  className="text-[12px] font-medium pb-2.5 pr-4 -mb-px border-b-2 transition-colors whitespace-nowrap"
                   style={{
                     borderBottomColor: demoFilter === k ? C.magenta : "transparent",
                     color: demoFilter === k ? C.magenta : C.tertiary400,
@@ -3555,47 +3550,30 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
             <EmptyCard icon={Users} title="No demographic data" body="Employee demographic breakdowns will appear once employees are added." />
           ) : (
             <>
-              {/* Body — centered vertically in available space */}
-              <div className="flex-1 flex items-center">
-                <div className="flex items-center w-full" style={{ gap: 72 }}>
-                  <div className="relative flex-shrink-0" style={{ width: 160, height: 160 }}>
-                    <DonutChart data={DEMO_DATA_MAP[demoFilter].map(d => ({ value: d.value, color: d.color, name: d.name }))} size={160} innerRadius={48} outerRadius={72} />
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 pointer-events-none" style={{ paddingLeft: 4, paddingTop: 8 }}>
-                      {(DEMO_DATA_MAP[demoFilter][0] as any).count != null ? (
-                        <>
-                          <div className="text-[26px] font-bold leading-none" style={{ color: C.tertiary }}>76</div>
-                          <div className="text-[11px] leading-none text-center" style={{ color: C.tertiary400 }}>Total</div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="text-[26px] font-bold leading-none" style={{ color: C.tertiary }}>{DEMO_DATA_MAP[demoFilter][0].value}%</div>
-                          <div className="text-[11px] leading-none text-center" style={{ color: C.tertiary400 }}>{DEMO_DATA_MAP[demoFilter][0].name}</div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex-1 min-w-0 space-y-0">
-                    {DEMO_DATA_MAP[demoFilter].map(d => (
-                      <div key={d.name} className="flex items-center gap-2.5 py-2.5 border-b border-border last:border-0">
-                        <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: d.color }} />
-                        <span className="text-[12px] flex-1 min-w-0 truncate" style={{ color: C.tertiary }}>{d.name}</span>
-                        {demoFilter === "gender" && (d as any).count != null ? (
-                          <div className="flex items-center gap-1.5 flex-shrink-0">
-                            <span className="text-[13px] font-semibold" style={{ color: C.tertiary }}>{(d as any).count}</span>
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full" style={{ background: d.color + "1a", color: d.color }}>{d.value}%</span>
+              {(() => {
+                const demo = demographicData(demoPeriod, demoFilter);
+                return (
+                  <>
+                    {/* Body — centered vertically in available space */}
+                    <div className="flex-1 flex items-center py-2">
+                      <div className="flex items-center w-full" style={{ gap: donutGap }}>
+                        <div className="relative flex-shrink-0" style={{ width: donutSize, height: donutSize }}>
+                          <DonutChart data={demo.slices} size={donutSize} innerRadius={donutSize * 0.3} outerRadius={donutSize * 0.45} valueLabel="employees" />
+                          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 pointer-events-none">
+                            <div className="text-[26px] font-bold leading-none" style={{ color: C.tertiary }}>{demo.total}</div>
+                            <div className="text-[12px] leading-none text-center" style={{ color: C.tertiary400 }}>Total</div>
                           </div>
-                        ) : (
-                          <span className="text-[13px] font-semibold flex-shrink-0" style={{ color: C.tertiary }}>{d.value}%</span>
-                        )}
+                        </div>
+                        <div className="flex-1 min-w-0">{demo.slices.map(item => sliceRow(item))}</div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              {/* Footer — pinned to bottom, visually separated */}
-              <div className="pt-3 border-t border-border flex-shrink-0">
-                <span className="text-[11px]" style={{ color: C.tertiary400 }}>248 employees across 12 departments and 6 locations</span>
-              </div>
+                    </div>
+                    {/* Footer — pinned to bottom, visually separated */}
+                    <div className="pt-3 border-t border-border flex-shrink-0">
+                      <span className="text-[12px]" style={{ color: C.tertiary400 }}>{demo.total} employees across {demo.departments} departments and {demo.locations} locations</span>
+                    </div>
+                  </>
+                );
+              })()}
             </>
           )}
         </Card>
@@ -3611,24 +3589,36 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
             <div className="flex gap-0 flex-1 items-center">
               {/* Left — summary panel */}
               <div className="flex flex-col items-center justify-center pr-4 flex-shrink-0" style={{ minWidth: 72 }}>
-                <div className="text-[42px] font-bold leading-none" style={{ color: C.tertiary }}>9</div>
-                <div className="text-[10px] font-medium text-center mt-1.5 leading-tight" style={{ color: C.tertiary400 }}>Awaiting<br />Actions</div>
+                <div className="text-[42px] font-bold leading-none" style={{ color: C.tertiary }}>{APPROVAL_TOTAL}</div>
+                <div className="text-[11px] font-medium text-center mt-1.5 leading-tight" style={{ color: C.tertiary400 }}>Awaiting<br />Actions</div>
               </div>
               {/* Vertical divider */}
               <div className="w-px self-stretch flex-shrink-0" style={{ background: "var(--border)" }} />
               {/* Right — approval list */}
               <div className="flex-1 min-w-0 pl-4">
-                {ADMIN_PENDING_APPROVALS.map((item, idx) => (
-                  <div key={item.type}
-                    className={`flex items-center gap-2.5 py-2.5 ${idx < ADMIN_PENDING_APPROVALS.length - 1 ? "border-b border-border" : ""}`}>
-                    <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: item.iconBg }}>
-                      <item.icon size={13} style={{ color: item.iconFg }} />
-                    </div>
-                    <span className="text-[11px] font-medium flex-1 min-w-0 truncate" style={{ color: C.tertiary }}>{item.type}</span>
-                    <span className="text-[15px] font-bold flex-shrink-0" style={{ color: C.tertiary }}>{item.count}</span>
-                    <ChevronRight size={12} className="flex-shrink-0" style={{ color: C.tertiary300 }} />
-                  </div>
-                ))}
+                {APPROVAL_GROUPS.map((item, idx) => {
+                  const style = {
+                    "Leave Requests":     { icon: Calendar,      bg: S.warning50,  fg: S.warning },
+                    "Transfer Requests":  { icon: ArrowLeftRight, bg: S.info50,    fg: S.info },
+                    "Promotion Requests": { icon: Award,         bg: C.purple100,  fg: C.purple },
+                    "Payroll Changes":    { icon: Banknote,      bg: S.success50,  fg: S.success },
+                    "Exit Requests":      { icon: LogOut,        bg: S.error50,    fg: S.error },
+                    "Requisitions":       { icon: FileText,      bg: C.tertiary100, fg: C.tertiary400 },
+                  }[item.type];
+                  const row = (
+                    <>
+                      <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: style.bg }}>
+                        <style.icon size={13} style={{ color: style.fg }} />
+                      </div>
+                      <span className="text-[12px] font-medium flex-1 min-w-0 text-left leading-tight" style={{ color: C.tertiary }}>{item.type}</span>
+                      <span className="text-[15px] font-bold flex-shrink-0" style={{ color: C.tertiary }}>{item.count}</span>
+                    </>
+                  );
+                  const rowClass = `flex w-full items-center gap-2 py-2 ${idx < APPROVAL_GROUPS.length - 1 ? "border-b border-border" : ""}`;
+                  return item.type === "Transfer Requests"
+                    ? <button key={item.type} type="button" className={rowClass} onClick={() => onOpen("transfers")} aria-label={`Open ${item.count} transfer requests`}>{row}</button>
+                    : <div key={item.type} className={rowClass}>{row}</div>;
+                })}
               </div>
             </div>
           )}
@@ -3641,12 +3631,12 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
           <SecHead title="Quick Actions" />
           <div className="grid grid-cols-3 gap-2">
             {ADMIN_QUICK_ACTIONS.slice(0, 6).map(action => (
-              <button key={action.label} onClick={() => toast(action.toast, { duration: 2000 })}
+              <button key={action.label} onClick={() => runQuickAction(action)}
                 className="flex flex-col items-center gap-1.5 px-2 py-3 rounded-xl transition-colors hover:bg-muted text-center">
                 <div className="w-9 h-9 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: C.purple100 }}>
                   <action.icon size={16} style={{ color: C.purpleIcon }} />
                 </div>
-                <span className="text-[10px] font-medium leading-tight" style={{ color: C.tertiary }}>{action.label}</span>
+                <span className="text-[11px] font-medium leading-tight" style={{ color: C.tertiary }}>{action.label}</span>
               </button>
             ))}
           </div>
@@ -3661,7 +3651,7 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
           <div className="flex border-b border-border mb-3 -mx-4 px-4">
             {(["Birthdays", "Events", "Anniversaries", "Holidays"] as const).map(t => (
               <button key={t} onClick={() => setTeamTab(t)}
-                className="text-[11px] font-medium pb-2.5 pr-4 -mb-px border-b-2 transition-colors whitespace-nowrap"
+                className="text-[12px] font-medium pb-2.5 pr-4 -mb-px border-b-2 transition-colors whitespace-nowrap"
                 style={{
                   borderBottomColor: teamTab === t ? C.magenta : "transparent",
                   color: teamTab === t ? C.magenta : C.tertiary400,
@@ -3676,21 +3666,15 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
             <div className="space-y-0 flex-1">
               {teamTab === "Birthdays" && (
                 <>
-                  {[
-                    { name: "Amaka Eze",    role: "Eng. Manager",    date: "Jul 18", daysAway: 28 },
-                    { name: "Daniel Eze",   role: "Data Analyst",    date: "Jul 22", daysAway: 32 },
-                    { name: "Sarah Mensah", role: "Product Manager", date: "Aug 3",  daysAway: 44 },
-                    { name: "Tolu Fashola", role: "Marketing Lead",  date: "Aug 15", daysAway: 56 },
-                    { name: "Chidi Nwosu",  role: "DevOps Engineer", date: "Aug 28", daysAway: 69 },
-                  ].map(b => (
-                    <div key={b.name} className="flex items-center gap-3 py-2.5 border-b border-border last:border-0">
-                      <Av name={b.name} color={ADMIN_EMPLOYEES.find(e => e.name === b.name)?.color ?? C.purple} size="md" />
+                  {upcomingBirthdays(5).map(({ employee, date }) => (
+                    <div key={employee.id} className="flex items-center gap-3 py-2.5 border-b border-border last:border-0">
+                      <EmployeeAvatar name={fullName(employee)} className="size-8" />
                       <div className="flex-1 min-w-0">
-                        <div className="text-[12px] font-semibold truncate" style={{ color: C.tertiary }}>{b.name}</div>
-                        <div className="text-[10px]" style={{ color: C.tertiary400 }}>{b.role} · {b.date}</div>
+                        <div className="text-[13px] font-semibold truncate" style={{ color: C.tertiary }}>{fullName(employee)}</div>
+                        <div className="text-[11px] truncate" style={{ color: C.tertiary400 }}>{employee.jobRole} · {formatDate(date).split(",")[0]}</div>
                       </div>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: C.magenta100, color: C.magenta }}>
-                        in {b.daysAway}d
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: C.magenta100, color: C.magenta }}>
+                        {daysBetween(TODAY, date) === 0 ? "today" : `in ${daysBetween(TODAY, date)}d`}
                       </span>
                     </div>
                   ))}
@@ -3699,19 +3683,19 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
               {teamTab === "Events" && (
                 <>
                   {[
-                    { title: "Q2 Town Hall",           date: "Jun 25", time: "10:00 AM", dept: "All Staff"  },
-                    { title: "Design Workshop",         date: "Jun 27", time: "2:00 PM",  dept: "Design"     },
-                    { title: "Quarterly Board Review",  date: "Jun 30", time: "9:00 AM",  dept: "Leadership" },
-                    { title: "Engineering Sync",        date: "Jul 3",  time: "11:00 AM", dept: "Engineering"},
-                    { title: "HR Policy Briefing",      date: "Jul 7",  time: "3:00 PM",  dept: "All Staff"  },
+                    { title: "Q4 Town Hall",            date: "Nov 27", time: "10:00 AM", dept: "All Staff"  },
+                    { title: "Design Workshop",         date: "Dec 1",  time: "2:00 PM",  dept: "Product & Technology" },
+                    { title: "Quarterly Board Review",  date: "Dec 4",  time: "9:00 AM",  dept: "Leadership" },
+                    { title: "Engineering Sync",        date: "Dec 8",  time: "11:00 AM", dept: "Engineering"},
+                    { title: "HR Policy Briefing",      date: "Dec 11", time: "3:00 PM",  dept: "All Staff"  },
                   ].map(ev => (
                     <div key={ev.title} className="flex items-center gap-3 py-2.5 border-b border-border last:border-0">
                       <div className="w-9 h-9 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: C.purple100 }}>
                         <Calendar size={14} style={{ color: C.purpleIcon }} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-[12px] font-semibold truncate" style={{ color: C.tertiary }}>{ev.title}</div>
-                        <div className="text-[10px]" style={{ color: C.tertiary400 }}>{ev.date} · {ev.time} · {ev.dept}</div>
+                        <div className="text-[13px] font-semibold truncate" style={{ color: C.tertiary }}>{ev.title}</div>
+                        <div className="text-[11px]" style={{ color: C.tertiary400 }}>{ev.date} · {ev.time} · {ev.dept}</div>
                       </div>
                     </div>
                   ))}
@@ -3719,42 +3703,30 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
               )}
               {teamTab === "Anniversaries" && (
                 <>
-                  {[
-                    { name: "Emeka Peters",  role: "Data Analyst",      years: 3, date: "Jun 22" },
-                    { name: "Grace Okafor",  role: "Frontend Engineer",  years: 5, date: "Jun 30" },
-                    { name: "James Obi",     role: "Backend Engineer",   years: 2, date: "Jul 10" },
-                    { name: "Natalie Cooper", role: "UI Designer",       years: 4, date: "Jul 19" },
-                    { name: "Tunde Balogun", role: "DevOps Engineer",    years: 1, date: "Aug 2"  },
-                  ].map(a => (
-                    <div key={a.name} className="flex items-center gap-3 py-2.5 border-b border-border last:border-0">
-                      <Av name={a.name} color={ADMIN_EMPLOYEES.find(e => e.name === a.name)?.color ?? C.purple} size="md" />
+                  {upcomingAnniversaries(5).map(({ employee, date, years }) => (
+                    <div key={employee.id} className="flex items-center gap-3 py-2.5 border-b border-border last:border-0">
+                      <EmployeeAvatar name={fullName(employee)} className="size-8" />
                       <div className="flex-1 min-w-0">
-                        <div className="text-[12px] font-semibold truncate" style={{ color: C.tertiary }}>{a.name}</div>
-                        <div className="text-[10px]" style={{ color: C.tertiary400 }}>{a.role} · {a.date}</div>
+                        <div className="text-[13px] font-semibold truncate" style={{ color: C.tertiary }}>{fullName(employee)}</div>
+                        <div className="text-[11px] truncate" style={{ color: C.tertiary400 }}>{employee.jobRole} · {formatDate(date).split(",")[0]}</div>
                       </div>
-                      <span className="text-[11px] font-bold flex-shrink-0" style={{ color: C.tertiary }}>{a.years} yrs 🎉</span>
+                      <span className="text-[12px] font-bold flex-shrink-0" style={{ color: C.tertiary }}>{years} {years === 1 ? "yr" : "yrs"} 🎉</span>
                     </div>
                   ))}
                 </>
               )}
               {teamTab === "Holidays" && (
                 <>
-                  {[
-                    { name: "Eid el-Kabir",     date: "Jun 28–29",   type: "Federal" },
-                    { name: "Independence Day",  date: "Oct 1",       type: "Federal" },
-                    { name: "Christmas Day",     date: "Dec 25",      type: "Federal" },
-                    { name: "New Year's Day",    date: "Jan 1, 2026", type: "Federal" },
-                    { name: "Democracy Day",     date: "Jun 12",      type: "Federal" },
-                  ].map(h => (
-                    <div key={h.name} className="flex items-center gap-3 py-2.5 border-b border-border last:border-0">
+                  {PUBLIC_HOLIDAYS.filter(holiday => holiday.date >= TODAY).slice(0, 5).map(holiday => (
+                    <div key={holiday.date} className="flex items-center gap-3 py-2.5 border-b border-border last:border-0">
                       <div className="w-9 h-9 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: C.purple100 }}>
                         <Star size={14} style={{ color: C.purpleIcon }} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-[12px] font-semibold truncate" style={{ color: C.tertiary }}>{h.name}</div>
-                        <div className="text-[10px]" style={{ color: C.tertiary400 }}>{h.date}</div>
+                        <div className="text-[13px] font-semibold truncate" style={{ color: C.tertiary }}>{holiday.name}</div>
+                        <div className="text-[11px]" style={{ color: C.tertiary400 }}>{formatDate(holiday.date)}</div>
                       </div>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded-full font-medium flex-shrink-0" style={{ background: C.purple100, color: C.purpleIcon }}>{h.type}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full font-medium flex-shrink-0" style={{ background: C.purple100, color: C.purpleIcon }}>Public</span>
                     </div>
                   ))}
                 </>
@@ -3769,11 +3741,11 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
         <Card className="flex flex-col h-full">
           {/* Header */}
           <div className="flex items-center justify-between mb-4">
-            <span className="text-[13px] font-semibold" style={{ color: C.tertiary }}>Leave Summary</span>
+            <span className="text-[14px] font-semibold" style={{ color: C.tertiary }}>Leave Summary</span>
             <div className="relative" ref={leaveFilterRef}>
               <button
                 onClick={() => setLeaveFilterOpen(o => !o)}
-                className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-lg border border-border transition-colors"
+                className="flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-lg border border-border transition-colors"
                 style={{ color: C.tertiary, background: leaveFilterOpen ? C.purple100 : C.tertiary50, borderColor: leaveFilterOpen ? C.purple200 : undefined }}>
                 {leavePeriodLabel}
                 <ChevronDown size={10} style={{ color: C.tertiary400, transform: leaveFilterOpen ? "rotate(180deg)" : "none", transition: "transform 0.2s" }} />
@@ -3793,33 +3765,21 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
               <EmptyCard icon={Calendar} title="No leave data" body="Leave requests and summaries will appear once employees start using the system." />
             </div>
           ) : (() => {
-            const leaveDonut = [
-              { name: "Leave Taken",     value: 48, color: C.purpleAccent },
-              { name: "On Leave",        value: 24, color: C.magenta     },
-              { name: "Pending Request", value: 10, color: C.purple300   },
-              { name: "Upcoming Leave",  value: 17, color: C.tertiary300 },
-            ];
+            const leaveDonut = leaveData(leavePeriod);
+            const leaveTotal = leaveDonut.reduce((sum, item) => sum + item.value, 0);
             return (
               <div className="flex-1 flex items-center">
-                <div className="flex items-center w-full" style={{ gap: 72 }}>
+                <div className="flex items-center w-full" style={{ gap: donutGap }}>
                   {/* Donut */}
-                  <div className="relative flex-shrink-0" style={{ width: 160, height: 160 }}>
-                    <DonutChart data={leaveDonut.map(d => ({ value: d.value, color: d.color, name: d.name }))} size={160} innerRadius={48} outerRadius={72} />
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 pointer-events-none" style={{ paddingLeft: 8 }}>
-                      <div className="text-[26px] font-bold leading-none" style={{ color: C.tertiary }}>48</div>
-                      <div className="text-[11px] leading-none text-center" style={{ color: C.tertiary400 }}>Leave Taken</div>
+                  <div className="relative flex-shrink-0" style={{ width: donutSize, height: donutSize }}>
+                    <DonutChart data={leaveDonut} size={donutSize} innerRadius={donutSize * 0.3} outerRadius={donutSize * 0.45} valueLabel="leave records" />
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 pointer-events-none">
+                      <div className="text-[26px] font-bold leading-none" style={{ color: C.tertiary }}>{leaveTotal}</div>
+                      <div className="text-[12px] leading-none text-center" style={{ color: C.tertiary400 }}>Records</div>
                     </div>
                   </div>
                   {/* Legend */}
-                  <div className="flex-1 min-w-0 space-y-0">
-                    {leaveDonut.map(d => (
-                      <div key={d.name} className="flex items-center gap-2.5 py-2.5 border-b border-border last:border-0">
-                        <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: d.color }} />
-                        <span className="text-[12px] flex-1 min-w-0 truncate" style={{ color: C.tertiary }}>{d.name}</span>
-                        <span className="text-[13px] font-semibold flex-shrink-0" style={{ color: C.tertiary }}>{d.value}</span>
-                      </div>
-                    ))}
-                  </div>
+                  <div className="flex-1 min-w-0">{leaveDonut.map(item => sliceRow(item))}</div>
                 </div>
               </div>
             );
@@ -3835,10 +3795,10 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
             <div className="w-10 h-10 rounded-2xl flex items-center justify-center mb-2.5 flex-shrink-0" style={{ background: C.purple100 }}>
               <Plus size={18} style={{ color: C.purpleIcon }} />
             </div>
-            <div className="text-[12px] font-semibold mb-1" style={{ color: C.tertiary }}>Personalise your dashboard</div>
-            <div className="text-[10px] leading-relaxed mb-4 max-w-[200px]" style={{ color: C.tertiary }}>Add modules to display the tools and insights most relevant to your team.</div>
+            <div className="text-[13px] font-semibold mb-1" style={{ color: C.tertiary }}>Personalise your dashboard</div>
+            <div className="text-[11px] leading-relaxed mb-4 max-w-[200px]" style={{ color: C.tertiary }}>Add modules to display the tools and insights most relevant to your team.</div>
             <button onClick={() => setIsManageOpen(true)}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[11px] font-semibold text-white"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-semibold text-white"
               style={{ background: C.purple }}>
               Browse Modules <ArrowRight size={11} />
             </button>
@@ -3849,17 +3809,17 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
       // ── Employee Directory (additional — requires employee module) ──────────────
       case "employee-directory": return (
         <Card className="flex flex-col h-full">
-          <SecHead title="Employee Directory" link="View All" />
-          <div className="space-y-2 flex-1 overflow-hidden">
-            {ADMIN_EMPLOYEES.slice(0, 6).map(emp => (
-              <div key={emp.name} className="flex items-center gap-2.5 py-1 border-b border-border last:border-0">
-                <Av name={emp.name} color={emp.color} size="sm" />
+          <SecHead title="Employee Directory" link="View All" onLink={() => onOpen("all-employees")} />
+          <div className="space-y-2 flex-1">
+            {DIRECTORY_PREVIEW.map(emp => (
+              <div key={emp.id} className="flex items-center gap-2.5 py-1 border-b border-border last:border-0">
+                <EmployeeAvatar name={fullName(emp)} className="size-8" />
                 <div className="flex-1 min-w-0">
-                  <div className="text-[12px] font-semibold truncate" style={{ color: C.tertiary }}>{emp.name}</div>
-                  <div className="text-[10px] truncate" style={{ color: C.tertiary300 }}>{emp.role}</div>
+                  <div className="text-[13px] font-semibold truncate" style={{ color: C.tertiary }} title={fullName(emp)}>{fullName(emp)}</div>
+                  <div className="text-[11px] leading-tight" style={{ color: C.tertiary400 }}>{emp.jobRole}</div>
                 </div>
-                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md flex-shrink-0"
-                  style={{ background: C.purple100, color: C.purple }}>{emp.dept}</span>
+                <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md flex-shrink-0 max-w-[45%] truncate" title={emp.department}
+                  style={{ background: C.purple100, color: C.purple }}>{emp.department}</span>
               </div>
             ))}
           </div>
@@ -3880,8 +3840,8 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
                     <IconComp size={13} style={{ color: ann.iconFg }} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-[11px] font-semibold leading-snug" style={{ color: C.tertiary }}>{ann.title}</div>
-                    <div className="text-[10px] mt-0.5" style={{ color: C.tertiary300 }}>{ann.date}</div>
+                    <div className="text-[12px] font-semibold leading-snug" style={{ color: C.tertiary }}>{ann.title}</div>
+                    <div className="text-[11px] mt-0.5" style={{ color: C.tertiary300 }}>{ann.date}</div>
                   </div>
                 </div>
               );
@@ -3894,30 +3854,33 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
       case "employees-on-leave": return (
         <Card className="flex flex-col h-full">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-[13px] font-semibold" style={{ color: C.tertiary }}>Employees on Leave</span>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full"
-              style={{ background: S.warning50, color: S.warning }}>{ON_LEAVE.length} on leave</span>
+            <span className="text-[14px] font-semibold" style={{ color: C.tertiary }}>Employees on Leave</span>
+            <span className="text-[12px] font-bold px-2 py-0.5 rounded-full"
+              style={{ background: S.warning50, color: S.warning }}>{CURRENTLY_ON_LEAVE.length} on leave</span>
           </div>
-          <div className="space-y-2 flex-1 overflow-hidden">
-            {ON_LEAVE.map(emp => (
-              <div key={emp.name} className="flex items-center gap-2.5 py-1 border-b border-border last:border-0">
-                <Av name={emp.name} color={emp.color} size="sm" />
+          <div className="space-y-2 flex-1">
+            {CURRENTLY_ON_LEAVE.slice(0, 5).map(({ employee, leave }) => (
+              <div key={employee.id} className="flex items-center gap-2.5 py-1 border-b border-border last:border-0">
+                <EmployeeAvatar name={fullName(employee)} className="size-8" />
                 <div className="flex-1 min-w-0">
-                  <div className="text-[11px] font-semibold truncate" style={{ color: C.tertiary }}>{emp.name}</div>
-                  <div className="text-[10px] truncate" style={{ color: C.tertiary300 }}>{emp.role} · {emp.dept}</div>
+                  <div className="text-[12px] font-semibold truncate" style={{ color: C.tertiary }} title={fullName(employee)}>{fullName(employee)}</div>
+                  <div className="text-[11px] truncate" style={{ color: C.tertiary400 }} title={`${leave.type} · ${employee.department}`}>{leave.type} · {employee.department}</div>
                 </div>
-                <div className="text-right flex-shrink-0">
-                  <div className="text-[10px] font-medium" style={{ color: C.tertiary300 }}>{emp.from} – {emp.to}</div>
-                </div>
+                <div className="text-[11px] font-medium flex-shrink-0" style={{ color: C.tertiary400 }}>until {formatDate(leave.end).split(",")[0]}</div>
               </div>
             ))}
+            {CURRENTLY_ON_LEAVE.length > 5 && (
+              <HoverTip content={CURRENTLY_ON_LEAVE.slice(5).map(({ employee, leave }) => <span key={employee.id} className="block">{fullName(employee)} · until {formatDate(leave.end).split(",")[0]}</span>)}>
+                <button type="button" className="text-[12px] font-medium" style={{ color: C.magenta }}>{CURRENTLY_ON_LEAVE.length - 5} more on leave</button>
+              </HoverTip>
+            )}
           </div>
         </Card>
       );
 
       // ── Performance Summary (additional — requires performance module) ───────────
       case "performance-summary": {
-        const perf = PERF_DATA[scenario];
+        const perf = scenario === 1 ? PERFORMANCE : null;
         if (!perf) return (
           <Card className="flex flex-col h-full">
             <SecHead title="Performance Summary" />
@@ -3929,28 +3892,28 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
             <SecHead title="Performance Summary" />
             <div className="space-y-3 flex-1">
               <div className="px-3 py-2 rounded-xl" style={{ background: C.purple100 }}>
-                <div className="text-[10px] font-bold uppercase tracking-wider mb-0.5" style={{ color: C.purpleAccent }}>{perf.stage}</div>
-                <div className="text-[10px]" style={{ color: C.tertiary300 }}>Due {perf.reviewDue} · {perf.timeLeft}</div>
+                <div className="text-[11px] font-bold uppercase tracking-wider mb-0.5" style={{ color: C.purpleAccent }}>{perf.stage}</div>
+                <div className="text-[11px]" style={{ color: C.tertiary300 }}>Due {perf.due} · {daysBetween(TODAY, "2026-12-15")} days left</div>
               </div>
               <div className="grid grid-cols-4 gap-2">
                 {[
-                  { label: "Total", val: perf.totalGoals, color: C.tertiary },
+                  { label: "Total", val: perf.total, color: C.tertiary },
                   { label: "On Track", val: perf.onTrack, color: S.success },
                   { label: "Behind", val: perf.behind, color: S.error },
-                  { label: "Done", val: perf.completed, color: C.purpleAccent },
+                  { label: "Done", val: perf.done, color: C.purpleAccent },
                 ].map(s => (
                   <div key={s.label} className="rounded-xl py-2 px-1 text-center border border-border">
                     <div className="text-[15px] font-bold" style={{ color: s.color }}>{s.val}</div>
-                    <div className="text-[9px]" style={{ color: C.tertiary300 }}>{s.label}</div>
+                    <div className="text-[10px]" style={{ color: C.tertiary300 }}>{s.label}</div>
                   </div>
                 ))}
               </div>
               <div className="space-y-2">
-                {perf.goals.map(g => (
+                {perf.departments.map(g => (
                   <div key={g.label}>
                     <div className="flex justify-between items-center mb-1">
-                      <span className="text-[11px] font-medium" style={{ color: C.tertiary }}>{g.label}</span>
-                      <span className="text-[10px] font-bold" style={{ color: g.color }}>{g.pct}%</span>
+                      <span className="text-[12px] font-medium" style={{ color: C.tertiary }}>{g.label}</span>
+                      <span className="text-[11px] font-bold" style={{ color: C.tertiary }}>{g.pct}%</span>
                     </div>
                     <div className="h-1.5 rounded-full" style={{ background: C.tertiary100 }}>
                       <div className="h-1.5 rounded-full transition-all" style={{ width: `${g.pct}%`, background: g.color }} />
@@ -3965,7 +3928,7 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
 
       // ── Learning Summary (additional — requires learning module) ─────────────────
       case "learning-summary": {
-        const courses = LEARNING_DATA[scenario];
+        const courses = scenario === 1 ? LEARNING : null;
         if (!courses) return (
           <Card className="flex flex-col h-full">
             <SecHead title="Learning Summary" />
@@ -3979,8 +3942,8 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
               {courses.map(c => (
                 <div key={c.title} className="border border-border rounded-xl p-2.5">
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[11px] font-semibold truncate flex-1 pr-2" style={{ color: C.tertiary }}>{c.title}</span>
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md flex-shrink-0"
+                    <span className="text-[12px] font-semibold truncate flex-1 pr-2" style={{ color: C.tertiary }}>{c.title}</span>
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md flex-shrink-0"
                       style={{
                         background: c.status === "Completed" ? S.success50 : c.status === "In Progress" ? C.purple100 : C.tertiary100,
                         color: c.status === "Completed" ? S.success : c.status === "In Progress" ? C.purpleAccent : C.tertiary300,
@@ -3990,8 +3953,9 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
                     <div className="h-1.5 flex-1 rounded-full" style={{ background: C.tertiary100 }}>
                       <div className="h-1.5 rounded-full" style={{ width: `${c.progress}%`, background: c.progress === 100 ? S.success : C.purple }} />
                     </div>
-                    <span className="text-[10px] font-bold flex-shrink-0" style={{ color: C.tertiary300 }}>{c.progress}%</span>
+                    <span className="text-[11px] font-bold flex-shrink-0" style={{ color: C.tertiary300 }}>{c.progress}%</span>
                   </div>
+                  <div className="mt-1 text-[11px]" style={{ color: C.tertiary400 }}>{c.completed} of {c.enrolled} completed</div>
                 </div>
               ))}
             </div>
@@ -4001,7 +3965,7 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
 
       // ── eNPS Overview (additional — requires enps module) ────────────────────────
       case "enps-card": {
-        const enps = ENPS_DATA[scenario];
+        const enps = scenario === 1 ? ENPS : null;
         if (!enps) return (
           <Card className="flex flex-col h-full">
             <SecHead title="eNPS Overview" />
@@ -4010,13 +3974,14 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
         );
         return (
           <Card className="flex flex-col h-full items-center justify-center text-center">
-            <div className="text-[12px] font-semibold mb-3" style={{ color: C.tertiary }}>eNPS Overview</div>
+            <div className="text-[13px] font-semibold mb-3" style={{ color: C.tertiary }}>eNPS Overview</div>
             <div className="w-20 h-20 rounded-full flex flex-col items-center justify-center mb-3"
               style={{ background: `linear-gradient(135deg, ${C.purple}, ${C.magenta})` }}>
               <span className="text-[26px] font-black text-white leading-none">{enps.score}</span>
             </div>
-            <div className="text-[12px] font-bold mb-1" style={{ color: C.purpleAccent }}>{enps.category}</div>
-            <div className="text-[11px] px-2 py-0.5 rounded-full" style={{ background: S.success50, color: S.success }}>{enps.trend}</div>
+            <div className="text-[13px] font-bold mb-1" style={{ color: C.purpleAccent }}>{enps.category}</div>
+            <div className="text-[12px] px-2 py-0.5 rounded-full" style={{ background: enps.change < 0 ? S.warning50 : S.success50, color: enps.change < 0 ? S.warning : S.success }}>{enps.change === 0 ? "Unchanged" : signed(enps.change)} vs last quarter</div>
+            <div className="mt-2 text-[11px] leading-relaxed" style={{ color: C.tertiary400 }}>{enps.promoters} promoters · {enps.passives} passives · {enps.detractors} detractors<br />{enps.responses} of {enps.invited} responded</div>
           </Card>
         );
       }
@@ -4118,7 +4083,7 @@ function Dashboard({ scenario, plan, viewMode, tourEditMode = false, onScenarioC
   // ── Row renderer (tablet + mobile) ───────────────────────────────────────────
   const renderRow = (rowCards: string[], gridClass: string, rowStartIdx: number) => (
     <div className={`grid ${gridClass} gap-4`}>
-      {rowCards.map((id: string, localIdx: number) => renderCardCell(id, rowStartIdx + localIdx))}
+      {rowCards.map((id: string, localIdx: number) => renderCardCell(id, rowStartIdx + localIdx, id === "kpi-overview" ? { gridColumn: "1 / -1" } : undefined))}
     </div>
   );
 
@@ -5015,7 +4980,10 @@ function DashboardHeader({ scenario, plan, viewMode, activeModule, tourStep, onT
     `}</style>
     <header id="admin-tour-workspace" className="border-b relative"
       style={{ background: "var(--c-white)", borderColor: "var(--c-border-solid)", flexShrink: 0, zIndex: 30, boxShadow: "0px 1px 4px rgba(68,15,124,0.07)", borderRadius: isConstrained ? "16px 16px 0 0" : 0 }}>
-      <div className="h-[54px] flex items-center px-4 gap-2">
+      <div className={`h-[54px] flex items-center gap-2 ${isMobile ? "px-2" : "px-4"}`}>
+
+        {isConstrained && <BackButton />}
+
 
         {/* Logo — active organisation */}
         {(() => {
@@ -5024,13 +4992,13 @@ function DashboardHeader({ scenario, plan, viewMode, activeModule, tourStep, onT
           if (isNotchHR) {
             return (
               <div className="flex items-center flex-shrink-0 mr-1">
-                <img src={imgLogo} alt="NotchHR" className="h-[28px] w-auto max-w-[140px] pointer-events-none" style={{ objectFit: "contain", objectPosition: "left", display: "block", filter: isDark ? "brightness(0) invert(1)" : undefined }} />
+                <img src={imgLogo} alt="NotchHR" className={`${isMobile ? "h-[18px]" : "h-[28px]"} w-auto max-w-[140px] pointer-events-none`} style={{ objectFit: "contain", objectPosition: "left", display: "block", filter: isDark ? "brightness(0) invert(1)" : undefined }} />
               </div>
             );
           }
           return (
             <div className="flex items-center gap-2.5 flex-shrink-0 mr-1">
-              <img src={activeOrg.logo} alt={activeOrg.name} className="h-[28px] w-auto max-w-[120px] pointer-events-none flex-shrink-0" style={{ objectFit: "contain", display: "block" }} />
+              <img src={activeOrg.logo} alt={activeOrg.name} className={`${isMobile ? "h-[18px] max-w-[64px]" : "h-[28px] max-w-[120px]"} w-auto pointer-events-none flex-shrink-0`} style={{ objectFit: "contain", display: "block" }} />
               {!isMobile && (
                 <div className="flex flex-col">
                   <p className="text-[11px] font-bold leading-[13px]" style={{ color: C.purpleAccent }}>Admin Workspace</p>
@@ -5046,7 +5014,8 @@ function DashboardHeader({ scenario, plan, viewMode, activeModule, tourStep, onT
 
         {/* Search bar — click to open panel */}
         {!isMobile && (
-          <div className="flex-1 flex justify-center px-3">
+          <div className="relative flex-1 flex justify-center px-3">
+            {!isConstrained && <BackButton showLabel className="absolute left-3 top-1/2 -translate-y-1/2" />}
             <button onClick={() => toggle("search")}
               className={`relative flex h-[38px] w-full max-w-[420px] items-center justify-between border px-[14px] transition-all ${
                 activePanel === "search" ? "rounded-b-full rounded-t-none" : "rounded-full"
@@ -5209,7 +5178,7 @@ function DashboardHeader({ scenario, plan, viewMode, activeModule, tourStep, onT
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
                       {TOUR_STEPS.map((_, i) => (
-                        <button key={i} onClick={() => setTourStep(i)}
+                        <button key={i} onClick={() => onTourStep(i)}
                           style={{ width: i === tourStep ? 20 : 6, height: 6, borderRadius: 3, background: i === tourStep ? step.color : C.purple200, transition: "all 0.25s ease" }} />
                       ))}
                     </div>
@@ -5565,10 +5534,20 @@ function NotchHRRewind({ isDark, externalOpen, onExternalClose }: { isDark: bool
   );
 }
 
-type AppView = "dashboard" | "module" | "subscription" | "employee" | "all-employees" | "employee-profile" | "add-employee" | "department" | "department-details" | "all-departments" | "add-department" | "branch" | "branch-details" | "business-unit" | "business-unit-details" | "division" | "division-details" | "teams" | "team-details" | "bonuses" | "deductions" | "tax-reliefs" | "benefits" | "cadre" | "transfer" | "ia" | "ia1" | "ia-actual" | "docs" | "sitemap2";
+type AppView = "dashboard" | "module" | "subscription" | "employee" | "all-employees" | "employee-profile" | "employee-manage" | "add-employee" | "department" | "department-details" | "department-manage" | "all-departments" | "add-department" | "branch" | "branch-details" | "branch-manage" | "business-unit" | "business-unit-details" | "division" | "division-details" | "teams" | "team-details" | "bonuses" | "deductions" | "tax-reliefs" | "benefits" | "cadre" | "transfer" | "ia" | "ia1" | "ia-actual" | "docs" | "sitemap2";
+
+// Manage Employees pages sit under the record they manage.
+const manageRecordId = (path: string, base: string) => {
+  const match = path.match(new RegExp(`^/${base}/([^/]+)/manage(?:-employees)?/?$`));
+  return match ? decodeURIComponent(match[1]) : "";
+};
 
 function viewFromPath(path: string): AppView {
   if (path === "/") return "employee";
+  if (path.startsWith("/dashboard")) return "dashboard";
+  if (manageRecordId(path, "all-employees")) return "employee-manage";
+  if (manageRecordId(path, "departments")) return "department-manage";
+  if (manageRecordId(path, "branches")) return "branch-manage";
   if (path.startsWith("/subscription")) return "subscription";
   if (path.startsWith("/all-employees/")) return "employee-profile";
   if (path.startsWith("/all-employees")) return "all-employees";
@@ -5608,13 +5587,16 @@ const VIEW_PATHS: Record<AppView, string> = {
   subscription: "/subscription",
   "all-employees": "/all-employees",
   "employee-profile": "/all-employees",
+  "employee-manage": "/all-employees",
   "add-employee": "/employees/new",
   department: "/department",
   "department-details": "/departments",
+  "department-manage": "/departments",
   "all-departments": "/departments",
   "add-department": "/departments/new",
   branch: "/branches",
   "branch-details": "/branches",
+  "branch-manage": "/branches",
   "business-unit": "/business-units",
   "business-unit-details": "/business-units",
   division: "/divisions",
@@ -5653,19 +5635,19 @@ function AppInner() {
     return moduleId && MODULE_DISPLAY[moduleId] ? moduleId : "dashboard";
   });
   const [profileEmployeeId, setProfileEmployeeId] = useState<number>(() => {
-    const match = window.location.pathname.match(/^\/all-employees\/(\d+)\/?$/);
+    const match = window.location.pathname.match(/^\/all-employees\/(\d+)(?:\/manage)?\/?$/);
     return match ? Number(match[1]) : 1;
   });
   const [profileBackStack, setProfileBackStack] = useState<Array<{ view: AppView; employeeId?: number }>>([]);
-  const [selectedDepartmentId, setSelectedDepartmentId] = useState(() => window.location.pathname.startsWith("/departments/") && !window.location.pathname.startsWith("/departments/new") ? decodeURIComponent(window.location.pathname.slice("/departments/".length)) : "");
-  const [selectedBranchId, setSelectedBranchId] = useState(() => window.location.pathname.startsWith("/branches/") ? decodeURIComponent(window.location.pathname.slice("/branches/".length)) : "");
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState(() => window.location.pathname.startsWith("/departments/") && !window.location.pathname.startsWith("/departments/new") ? decodeURIComponent(window.location.pathname.split("/")[2]) : "");
+  const [selectedBranchId, setSelectedBranchId] = useState(() => window.location.pathname.startsWith("/branches/") ? decodeURIComponent(window.location.pathname.split("/")[2]) : "");
   const [selectedBusinessUnitId, setSelectedBusinessUnitId] = useState(() => window.location.pathname.startsWith("/business-units/") ? decodeURIComponent(window.location.pathname.slice("/business-units/".length)) : "");
   const [selectedDivisionId, setSelectedDivisionId] = useState(() => window.location.pathname.startsWith("/divisions/") ? decodeURIComponent(window.location.pathname.slice("/divisions/".length)) : "");
   const [selectedTeamId, setSelectedTeamId] = useState(() => window.location.pathname.startsWith("/teams/") ? decodeURIComponent(window.location.pathname.slice("/teams/".length)) : "");
   const [addDepartmentReturnView, setAddDepartmentReturnView] = useState<"department" | "all-departments">("department");
   const [departments, setDepartments] = useState<DepartmentRecord[]>(() => {
     try {
-      const stored = sessionStorage.getItem("notchhr-departments-prototype-v2");
+      const stored = sessionStorage.getItem("notchhr-departments-prototype-v3");
       if (!stored) return DEFAULT_DEPARTMENTS;
       const parsed = JSON.parse(stored);
       return Array.isArray(parsed) ? parsed : DEFAULT_DEPARTMENTS;
@@ -5675,7 +5657,7 @@ function AppInner() {
   });
   const [branches, setBranches] = useState<BranchRecord[]>(() => {
     try {
-      const stored = sessionStorage.getItem("notchhr-branches-prototype-v1");
+      const stored = sessionStorage.getItem("notchhr-branches-prototype-v2");
       if (!stored) return DEFAULT_BRANCHES;
       const parsed = JSON.parse(stored);
       return Array.isArray(parsed) ? parsed : DEFAULT_BRANCHES;
@@ -5685,7 +5667,7 @@ function AppInner() {
   });
   const [businessUnits, setBusinessUnits] = useState<BusinessUnitRecord[]>(() => {
     try {
-      const stored = sessionStorage.getItem("notchhr-business-units-prototype-v1");
+      const stored = sessionStorage.getItem("notchhr-business-units-prototype-v2");
       if (!stored) return DEFAULT_BUSINESS_UNITS;
       const parsed = JSON.parse(stored);
       return Array.isArray(parsed) ? parsed : DEFAULT_BUSINESS_UNITS;
@@ -5695,7 +5677,7 @@ function AppInner() {
   });
   const [divisions, setDivisions] = useState<DivisionRecord[]>(() => {
     try {
-      const stored = sessionStorage.getItem("notchhr-divisions-prototype-v1");
+      const stored = sessionStorage.getItem("notchhr-divisions-prototype-v2");
       if (!stored) return DEFAULT_DIVISIONS;
       const parsed = JSON.parse(stored);
       return Array.isArray(parsed) ? parsed : DEFAULT_DIVISIONS;
@@ -5705,7 +5687,7 @@ function AppInner() {
   });
   const [teams, setTeams] = useState<TeamRecord[]>(() => {
     try {
-      const stored = sessionStorage.getItem("notchhr-teams-prototype-v1");
+      const stored = sessionStorage.getItem("notchhr-teams-prototype-v2");
       if (!stored) return DEFAULT_TEAMS;
       const parsed = JSON.parse(stored);
       return Array.isArray(parsed) ? parsed : DEFAULT_TEAMS;
@@ -5752,19 +5734,19 @@ function AppInner() {
   };
 
   useEffect(() => {
-    sessionStorage.setItem("notchhr-departments-prototype-v2", JSON.stringify(departments));
+    sessionStorage.setItem("notchhr-departments-prototype-v3", JSON.stringify(departments));
   }, [departments]);
   useEffect(() => {
-    sessionStorage.setItem("notchhr-branches-prototype-v1", JSON.stringify(branches));
+    sessionStorage.setItem("notchhr-branches-prototype-v2", JSON.stringify(branches));
   }, [branches]);
   useEffect(() => {
-    sessionStorage.setItem("notchhr-business-units-prototype-v1", JSON.stringify(businessUnits));
+    sessionStorage.setItem("notchhr-business-units-prototype-v2", JSON.stringify(businessUnits));
   }, [businessUnits]);
   useEffect(() => {
-    sessionStorage.setItem("notchhr-divisions-prototype-v1", JSON.stringify(divisions));
+    sessionStorage.setItem("notchhr-divisions-prototype-v2", JSON.stringify(divisions));
   }, [divisions]);
   useEffect(() => {
-    sessionStorage.setItem("notchhr-teams-prototype-v1", JSON.stringify(teams));
+    sessionStorage.setItem("notchhr-teams-prototype-v2", JSON.stringify(teams));
   }, [teams]);
   useEffect(() => {
     sessionStorage.setItem("notchhr-cadres-prototype-v1", JSON.stringify(cadres));
@@ -5801,7 +5783,7 @@ function AppInner() {
     } else {
       const normalizedName = reference.name.trim().replace(/\s+/g, " ").toLowerCase();
       const normalizedEmail = reference.email?.trim().toLowerCase();
-      const directoryEmployee = EMPLOYEES.find(employee =>
+      const directoryEmployee = ALL_EMPLOYEES.find(employee =>
         (normalizedEmail && employee.email.toLowerCase() === normalizedEmail)
         || `${employee.firstName} ${employee.lastName}`.toLowerCase() === normalizedName
       );
@@ -5813,6 +5795,13 @@ function AppInner() {
     }]);
     setProfileEmployeeId(id);
     setAppView("employee-profile");
+  };
+
+  // Manage Employees pages are pushed onto browser history, so Back returns to the record.
+  const openManagePage = (path: string) => navigate(path, { state: { openedInApp: true } });
+  const closeManagePage = (recordPath: string) => {
+    if (location.state?.openedInApp) navigate(-1);
+    else navigate(recordPath, { replace: true });
   };
 
   const closeEmployeeProfile = () => {
@@ -5869,11 +5858,19 @@ function AppInner() {
   const [tourCompleted, setTourCompleted] = useState(false);
   const completeTour = () => { setTourStep(null); setTourCompleted(true); };
 
+  useBackHistoryFloor(isAuthRoute);
+
   // ── URL ↔ appView sync ──────────────────────────────────────────────────
   useEffect(() => {
     const base = appView === "module" ? `/${selectedModule}` : VIEW_PATHS[appView] ?? "/dashboard";
     const fullPath = appView === "employee-profile"
       ? `${base}/${profileEmployeeId}`
+      : appView === "employee-manage"
+        ? `${base}/${profileEmployeeId}/manage`
+      : appView === "department-manage"
+        ? `${base}/${encodeURIComponent(selectedDepartmentId)}/manage-employees`
+      : appView === "branch-manage"
+        ? `${base}/${encodeURIComponent(selectedBranchId)}/manage-employees`
       : appView === "department-details"
         ? `${base}/${encodeURIComponent(selectedDepartmentId)}`
         : appView === "branch-details"
@@ -5888,7 +5885,14 @@ function AppInner() {
     const isRootPreviewLanding =
       startedAtRoot && location.pathname === "/" && appView === "employee";
     if (!isAuthRoute && !isRootPreviewLanding && location.pathname !== fullPath) {
-      navigate(fullPath, { replace: true });
+      // Moving to another page adds a history entry so Back can return here.
+      // Addresses that only redirect to their proper path are replaced instead.
+      const currentBase = VIEW_PATHS[viewFromPath(location.pathname)];
+      const isPage = (startedAtRoot && location.pathname === "/")
+        || viewFromPath(location.pathname) === "module"
+        || location.pathname === currentBase
+        || location.pathname.startsWith(`${currentBase}/`);
+      navigate(fullPath, { replace: !isPage });
     }
   }, [appView, selectedModule, profileEmployeeId, selectedDepartmentId, selectedBranchId, selectedBusinessUnitId, selectedDivisionId, selectedTeamId, isAuthRoute, startedAtRoot]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -5918,8 +5922,10 @@ function AppInner() {
       const teamId = decodeURIComponent(location.pathname.slice("/teams/".length));
       if (teamId !== selectedTeamId) setSelectedTeamId(teamId);
     }
-    if (derived === "employee-profile") {
-      const employeeId = Number(location.pathname.slice("/all-employees/".length));
+    if (derived === "department-manage") setSelectedDepartmentId(manageRecordId(location.pathname, "departments"));
+    if (derived === "branch-manage") setSelectedBranchId(manageRecordId(location.pathname, "branches"));
+    if (derived === "employee-profile" || derived === "employee-manage") {
+      const employeeId = Number(location.pathname.split("/")[2]);
       if (Number.isFinite(employeeId) && employeeId > 0 && employeeId !== profileEmployeeId) {
         setProfileEmployeeId(employeeId);
       }
@@ -6020,7 +6026,7 @@ function AppInner() {
       {/* ── Preview Frame ────────────────────────────────────────────────────── */}
       <div className="flex-1 flex justify-center items-start overflow-hidden" style={{ padding: isConstrained ? "20px 20px 0" : "0" }}>
         <div style={frameStyle} className={isDark ? "dark" : ""}>
-          <DashboardHeader scenario={scenario} plan={plan} viewMode={viewMode} activeModule={appView === "employee" || appView === "all-employees" || appView === "employee-profile" || appView === "add-employee" || appView === "department" || appView === "department-details" || appView === "all-departments" || appView === "add-department" || appView === "branch" || appView === "branch-details" || appView === "business-unit" || appView === "business-unit-details" || appView === "division" || appView === "division-details" || appView === "teams" || appView === "team-details" || appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre" || appView === "transfer" ? "employee" : appView === "module" ? selectedModule : appView === "dashboard" ? "dashboard" : appView} tourStep={tourStep} onTourStep={setTourStep} onTourComplete={completeTour} tourCompleted={tourCompleted} activeOrgId={activeOrgId} onLogout={() => { setAuthInitialStep("login"); logout(); setActiveOrgId("notchhr-000"); navigate("/auth/login"); }} onSwitchOrg={setPendingOrg} onStartTour={() => { setAppView("dashboard"); setTourStep(0); }} onPlanChange={setPlan} walletState={walletState} attendanceState={attendanceState} isDark={isDark} onToggleDark={() => setIsDark(d => !d)} onManageSub={() => setAppView("subscription")} onNavigate={mod => {
+          <DashboardHeader scenario={scenario} plan={plan} viewMode={viewMode} activeModule={appView === "employee" || appView === "all-employees" || appView === "employee-profile" || appView === "employee-manage" || appView === "add-employee" || appView === "department" || appView === "department-details" || appView === "department-manage" || appView === "all-departments" || appView === "add-department" || appView === "branch" || appView === "branch-details" || appView === "branch-manage" || appView === "business-unit" || appView === "business-unit-details" || appView === "division" || appView === "division-details" || appView === "teams" || appView === "team-details" || appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre" || appView === "transfer" ? "employee" : appView === "module" ? selectedModule : appView === "dashboard" ? "dashboard" : appView} tourStep={tourStep} onTourStep={setTourStep} onTourComplete={completeTour} tourCompleted={tourCompleted} activeOrgId={activeOrgId} onLogout={() => { setAuthInitialStep("login"); logout(); setActiveOrgId("notchhr-000"); navigate("/auth/login"); }} onSwitchOrg={setPendingOrg} onStartTour={() => { setAppView("dashboard"); setTourStep(0); }} onPlanChange={setPlan} walletState={walletState} attendanceState={attendanceState} isDark={isDark} onToggleDark={() => setIsDark(d => !d)} onManageSub={() => setAppView("subscription")} onNavigate={mod => {
             if (mod === "employee") setAppView("employee");
             else if (mod === "dashboard") setAppView("dashboard");
             else {
@@ -6056,10 +6062,10 @@ function AppInner() {
                   </div>
                 </div>
               </div>
-            ) : appView === "all-employees" || appView === "employee-profile" || appView === "add-employee" || appView === "department" || appView === "department-details" || appView === "all-departments" || appView === "add-department" || appView === "branch" || appView === "branch-details" || appView === "business-unit" || appView === "business-unit-details" || appView === "division" || appView === "division-details" || appView === "teams" || appView === "team-details" || appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre" || appView === "transfer" || appView === "employee" ? (
+            ) : appView === "all-employees" || appView === "employee-profile" || appView === "employee-manage" || appView === "add-employee" || appView === "department" || appView === "department-details" || appView === "department-manage" || appView === "all-departments" || appView === "add-department" || appView === "branch" || appView === "branch-details" || appView === "branch-manage" || appView === "business-unit" || appView === "business-unit-details" || appView === "division" || appView === "division-details" || appView === "teams" || appView === "team-details" || appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre" || appView === "transfer" || appView === "employee" ? (
               <EmployeeNavigationShell
                 preference={employeeNavigation}
-                activeItem={appView === "employee" ? "dashboard" : appView === "add-employee" ? "add-employee" : appView === "department" || appView === "department-details" || appView === "all-departments" || appView === "add-department" ? "department" : appView === "branch" || appView === "branch-details" ? "branch" : appView === "business-unit" || appView === "business-unit-details" ? "business-unit" : appView === "division" || appView === "division-details" ? "division" : appView === "teams" || appView === "team-details" ? "setup-teams" : appView === "bonuses" ? "bonuses" : appView === "deductions" ? "deductions" : appView === "tax-reliefs" ? "tax-reliefs" : appView === "benefits" ? "benefits" : appView === "cadre" ? "cadre" : appView === "transfer" ? "transfer" : "all-employees"}
+                activeItem={appView === "employee" ? "dashboard" : appView === "add-employee" ? "add-employee" : appView === "department" || appView === "department-details" || appView === "department-manage" || appView === "all-departments" || appView === "add-department" ? "department" : appView === "branch" || appView === "branch-details" || appView === "branch-manage" ? "branch" : appView === "business-unit" || appView === "business-unit-details" ? "business-unit" : appView === "division" || appView === "division-details" ? "division" : appView === "teams" || appView === "team-details" ? "setup-teams" : appView === "bonuses" ? "bonuses" : appView === "deductions" ? "deductions" : appView === "tax-reliefs" ? "tax-reliefs" : appView === "benefits" ? "benefits" : appView === "cadre" ? "cadre" : appView === "transfer" ? "transfer" : "all-employees"}
                 viewMode={viewMode}
                 onNavigate={navigateEmployeeItem}
               >
@@ -6075,9 +6081,12 @@ function AppInner() {
                       setAppView("add-employee");
                     }}
                   />
-                ) : appView === "employee-profile" ? (
+                ) : appView === "employee-profile" || appView === "employee-manage" ? (
                   <EmployeeProfilePage
                     key={profileEmployeeId}
+                    managing={appView === "employee-manage"}
+                    onManage={() => openManagePage(`/all-employees/${profileEmployeeId}/manage`)}
+                    onCloseManage={() => closeManagePage(`/all-employees/${profileEmployeeId}`)}
                     viewMode={viewMode}
                     employeeId={profileEmployeeId}
                     onViewEmployee={openEmployeeProfile}
@@ -6122,6 +6131,17 @@ function AppInner() {
                     navigationControl={<EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} />}
                     horizontalNavigation={employeeNavigation === "horizontal" ? <EmployeeHorizontalNavigation activeItem="department" onNavigate={navigateEmployeeItem} /> : null}
                     onViewEmployee={openEmployeeProfile}
+                    onManageEmployees={() => openManagePage(`/departments/${encodeURIComponent(selectedDepartmentId)}/manage-employees`)}
+                  />
+                ) : appView === "department-manage" ? (
+                  <DepartmentManageEmployeesPage
+                    departmentId={selectedDepartmentId}
+                    departments={departments}
+                    onChange={setDepartments}
+                    onBack={() => closeManagePage(`/departments/${encodeURIComponent(selectedDepartmentId)}`)}
+                    viewMode={viewMode}
+                    navigationControl={<EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} />}
+                    horizontalNavigation={employeeNavigation === "horizontal" ? <EmployeeHorizontalNavigation activeItem="department" onNavigate={navigateEmployeeItem} /> : null}
                   />
                 ) : appView === "all-departments" ? (
                   <AllDepartmentsPage
@@ -6170,6 +6190,17 @@ function AppInner() {
                     navigationControl={<EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} />}
                     horizontalNavigation={employeeNavigation === "horizontal" ? <EmployeeHorizontalNavigation activeItem="branch" onNavigate={navigateEmployeeItem} /> : null}
                     onViewEmployee={openEmployeeProfile}
+                    onManageEmployees={() => openManagePage(`/branches/${encodeURIComponent(selectedBranchId)}/manage-employees`)}
+                  />
+                ) : appView === "branch-manage" ? (
+                  <BranchManageEmployeesPage
+                    branchId={selectedBranchId}
+                    branches={branches}
+                    onChange={setBranches}
+                    onBack={() => closeManagePage(`/branches/${encodeURIComponent(selectedBranchId)}`)}
+                    viewMode={viewMode}
+                    navigationControl={<EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} />}
+                    horizontalNavigation={employeeNavigation === "horizontal" ? <EmployeeHorizontalNavigation activeItem="branch" onNavigate={navigateEmployeeItem} /> : null}
                   />
                 ) : appView === "business-unit" ? (
                   <BusinessUnitPage
@@ -6345,7 +6376,14 @@ function AppInner() {
                 )}
               </EmployeeNavigationShell>
             ) : (
-              <Dashboard scenario={scenario} plan={plan} viewMode={viewMode} tourEditMode={tourStep === 3} onScenarioChange={setScenario} walletState={walletState} walletProgress={walletProgress} generatedWallets={generatedWallets} walletGenerating={walletGenerating} lastUsedWalletId={lastUsedWalletId} onGenerateWallet={generateWallet} onWalletUsed={setLastUsedWalletId} attendanceState={attendanceState} setAttendanceState={setAttendanceState} isDark={isDark} />
+              <Dashboard onOpen={target => {
+                if (target === "add-employee" || target === "bulk-upload") {
+                  setBulkEmployeeUploadMode(target === "bulk-upload");
+                  setAppView("add-employee");
+                } else if (target === "add-department") openAddDepartment("department");
+                else if (target === "transfers") setAppView("transfer");
+                else setAppView("all-employees");
+              }} scenario={scenario} plan={plan} viewMode={viewMode} tourEditMode={tourStep === 3} onScenarioChange={setScenario} walletState={walletState} walletProgress={walletProgress} generatedWallets={generatedWallets} walletGenerating={walletGenerating} lastUsedWalletId={lastUsedWalletId} onGenerateWallet={generateWallet} onWalletUsed={setLastUsedWalletId} attendanceState={attendanceState} setAttendanceState={setAttendanceState} isDark={isDark} />
             )}
           </main>
         </div>
@@ -6373,7 +6411,7 @@ function AppInner() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
       <AuthProvider>
         <AppInner />
       </AuthProvider>

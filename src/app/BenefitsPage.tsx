@@ -34,6 +34,7 @@ import {
 import { toast } from "./lib/toast";
 import { C, type ViewMode } from "./tokens";
 import { SpreadsheetUploadDialog } from "./SpreadsheetUploadDialog";
+import { EMPLOYEES, fullName } from "./workforce";
 import {
   StructureOverviewOverall,
   StructureOverviewStrength,
@@ -51,11 +52,11 @@ type BenefitRecord = {
   amountEarned: string;
 };
 
-export const BENEFIT_RECORDS: BenefitRecord[] = [
-  { id: 1, employeeName: "Simeon Oyebola Oye", department: "No department", benefitCount: 1, amountEarned: "Investment Banker" },
-  { id: 2, employeeName: "Omidiora Grace", department: "Simeon Circus", benefitCount: 1, amountEarned: "40,000" },
-  { id: 3, employeeName: "Employee record with no name supplied", department: "No department", benefitCount: 1, amountEarned: "3,000" },
-];
+const naira = (amount: number) => (Math.round(amount / 1000) * 1000).toLocaleString("en-NG");
+
+export const BENEFIT_RECORDS: BenefitRecord[] = EMPLOYEES.filter(employee => employee.category === "Fulltime").filter((_, index) => index % 18 === 8).slice(0, 8).map((employee, index) => ({
+  id: index + 1, employeeName: fullName(employee), department: employee.department, benefitCount: 1 + (index % 3), amountEarned: naira(employee.annualPay * 0.06),
+}));
 
 function UploadBenefitsDialog({
   open,

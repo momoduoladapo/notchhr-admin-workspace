@@ -47,7 +47,10 @@ import {
 } from "./components/ui/select";
 import { Textarea } from "./components/ui/textarea";
 import { EmployeeAvatar } from "./components/EmployeeAvatar";
-import { EMPLOYEES } from "./AllEmployeesPage";
+import { CADRE_NAMES, EMPLOYEES, employeeById, formatDate, leaveOn, onboardingStage, TODAY } from "./workforce";
+import { NOT_RECORDED, UNCLASSIFIED, employmentTypeOf } from "./employmentType";
+import { ManageEmployeesLayout } from "./ManageEmployeesPage";
+import { toast } from "./lib/toast";
 import {
   readEmployeeProfileReference,
   type EmployeeProfileReference,
@@ -71,10 +74,23 @@ type Biodata = {
 type Competency = { id: number; competency: string; proficiency: string; experience: string };
 type Academic = { id: number; institution: string; qualification: string; course: string; year: string };
 type Work = { id: number; organisation: string; jobRole: string; period: string; supplied?: boolean };
-type EditorKind = "biodata" | "competency" | "academic" | "work";
+type EditorKind = "competency" | "academic" | "work";
 type EditorState = { kind: EditorKind; index?: number } | null;
 type DeleteState = { kind: "competency" | "academic" | "work"; index: number; label: string } | null;
 type ActionItem = { label: string; icon: React.ElementType; onSelect: () => void; danger?: boolean };
+// Add Employee collects salary, tax and pension details for Fulltime
+// employees only, so those sections are not shown for Outsourced employees.
+const FULLTIME_ONLY_TABS: readonly CompensationTab[] = ["salary", "tax", "pension", "taxRelief"];
+const COMPENSATION_TABS: ReadonlyArray<{ value: CompensationTab; label: string }> = [
+  { value: "salary", label: "Salary" },
+  { value: "tax", label: "Tax" },
+  { value: "pension", label: "Pension" },
+  { value: "loans", label: "Loans" },
+  { value: "benefits", label: "Benefits" },
+  { value: "bonuses", label: "Bonuses" },
+  { value: "deductions", label: "Deductions" },
+  { value: "taxRelief", label: "Tax Relief" },
+];
 type CompensationTab = "salary" | "tax" | "pension" | "loans" | "benefits" | "bonuses" | "deductions" | "taxRelief";
 type LoanRecord = ProfileLoan;
 type SalaryConfiguration = {
@@ -121,11 +137,7 @@ const SOCIAL_PROFILES: ReadonlyArray<{ field: SocialField; label: string; icon: 
   { field: "x", label: "X", icon: AtSign },
 ];
 
-const LEAVE_BALANCES = [
-  { type: "Annual Leave", used: 7, total: 20, color: C.magenta },
-  { type: "Sick Leave", used: 2, total: 10, color: C.purple },
-  { type: "Maternity Leave", used: 0, total: 90, color: S.success },
-];
+const LEAVE_COLORS = [C.magenta, C.purple, S.success];
 
 function isSafeSocialUrl(value: string) {
   if (!value.trim()) return false;
@@ -391,7 +403,7 @@ function AttendanceBarChart({ values }: { values: readonly number[] }) {
   );
 }
 
-function AnnualLeaveChart() {
+function AnnualLeaveChart({ balances }: { balances: ReadonlyArray<{ type: string; used: number; total: number }> }) {
   const leaveDays = 20;
   const daysInYear = 365;
   const leaveAngle = (leaveDays / daysInYear) * 360;
@@ -431,7 +443,8 @@ function AnnualLeaveChart() {
         </div>
       </div>
       <div className="grid gap-3 border-t border-border pt-4">
-        {LEAVE_BALANCES.map(item => {
+        {balances.map((balance, index) => {
+          const item = { ...balance, color: LEAVE_COLORS[index % LEAVE_COLORS.length] };
           const remaining = item.total - item.used;
           const usedPercentage = item.total === 0 ? 0 : (item.used / item.total) * 100;
           return (
@@ -456,13 +469,65 @@ function AnnualLeaveChart() {
   );
 }
 
-export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMode = "desktop", navigationControl, horizontalNavigation }: { employeeId: number; onBack: () => void; onViewEmployee?: (employee: EmployeeProfileReference) => void; viewMode?: ViewMode; navigationControl?: React.ReactNode; horizontalNavigation?: React.ReactNode }) {
+function ManageBiodataForm({ biodata, employment, viewMode, onCancel, onSave }: {
+  biodata: Biodata;
+  employment: ReadonlyArray<readonly [string, string]>;
+  viewMode: ViewMode;
+  onCancel: () => void;
+  onSave: (biodata: Biodata) => void;
+}) {
+  const [draft, setDraft] = useState<Biodata>(biodata);
+  const update = (field: keyof Biodata, value: string) => setDraft(current => ({ ...current, [field]: value }));
+  const fieldGrid = viewMode === "mobile" ? "grid-cols-1" : "grid-cols-2";
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={event => {
+        event.preventDefault();
+        onSave(draft);
+      }}
+    >
+      <Card>
+        <SectionHead title="Employment Information" />
+        <div className={`grid gap-x-6 ${fieldGrid}`}>
+          {employment.map(([label, value]) => <ProfileField key={label} label={label} value={value} />)}
+        </div>
+      </Card>
+      <Card>
+        <SectionHead title="Employee Biodata" />
+        <div className={`grid gap-3 ${fieldGrid}`}>
+          {(["phone", "email", "birthday", "address", "gender"] as const).map(field => (
+            <label key={field} className="grid gap-1 text-[10px] font-semibold capitalize">{field}<Input required value={draft[field]} onChange={event => update(field, event.target.value)} /></label>
+          ))}
+        </div>
+      </Card>
+      <Card>
+        <SectionHead title="Social Profiles" />
+        <div className={`grid gap-3 ${fieldGrid}`}>
+          {SOCIAL_PROFILES.map(({ field, label }) => (
+            <label key={field} className="grid gap-1 text-[10px] font-semibold">
+              {label}
+              <Input type="url" value={draft[field]} onChange={event => update(field, event.target.value)} placeholder={`https://${field === "x" ? "x.com" : `${field}.com`}/profile`} />
+            </label>
+          ))}
+        </div>
+      </Card>
+      <div className="flex justify-end gap-2 rounded-2xl border border-border p-3" style={{ background: C.white }}>
+        <Button type="button" variant="outline" size="sm" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" size="sm">Save Changes</Button>
+      </div>
+    </form>
+  );
+}
+
+export function EmployeeProfilePage({ employeeId, managing = false, onManage, onCloseManage, onBack, onViewEmployee, viewMode = "desktop", navigationControl, horizontalNavigation }: { employeeId: number; managing?: boolean; onManage: () => void; onCloseManage: () => void; onBack: () => void; onViewEmployee?: (employee: EmployeeProfileReference) => void; viewMode?: ViewMode; navigationControl?: React.ReactNode; horizontalNavigation?: React.ReactNode }) {
   const [profileMode, setProfileMode] = useState<"hr" | "manager">("hr");
   const [leaveTablePage, setLeaveTablePage] = useState(1);
   const [trainingTablePage, setTrainingTablePage] = useState(1);
   const storedReference = readEmployeeProfileReference(employeeId);
   const referenceNames = storedReference?.name.trim().split(/\s+/) ?? [];
-  const employee = EMPLOYEES.find(item => item.id === employeeId) ?? {
+  const record = employeeById(employeeId);
+  const employee = record ?? {
     id: employeeId,
     firstName: referenceNames[0] || "Employee",
     lastName: referenceNames.slice(1).join(" "),
@@ -487,6 +552,11 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
   };
   const employeeName = `${employee.firstName} ${employee.lastName}`;
   const isPrimaryFixture = employee.id === 1;
+  const workArrangement = record?.workArrangement ?? NOT_RECORDED;
+  const employmentType = employmentTypeOf(employee.category);
+  const employmentTypeText = employmentType === UNCLASSIFIED && employee.category ? `${UNCLASSIFIED} (recorded as ${employee.category})` : employmentType;
+  const isOutsourced = employmentType === "Outsourced";
+  const compensationTabs = COMPENSATION_TABS.filter(tab => !isOutsourced || !FULLTIME_ONLY_TABS.includes(tab.value));
   const profileData = useMemo(() => createEmployeeProfileData(employee), [employee.id]);
   const profileActivities = isPrimaryFixture ? EMPLOYEE_ACTIVITIES : [
     ["Directory record", `Employee record created ${employee.createdAt}`],
@@ -503,7 +573,7 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
   const [deleteState, setDeleteState] = useState<DeleteState>(null);
   const [detail, setDetail] = useState<{ title: string; rows: [string, string][] } | null>(null);
   const [taxTab, setTaxTab] = useState<"tax" | "pension">("tax");
-  const [compensationTab, setCompensationTab] = useState<CompensationTab>("salary");
+  const [compensationTab, setCompensationTab] = useState<CompensationTab>(isOutsourced ? "loans" : "salary");
   const [taxHistoryOpen, setTaxHistoryOpen] = useState(false);
   const [historyView, setHistoryView] = useState(false);
   const [attendancePeriod, setAttendancePeriod] = useState<"week" | "month" | "year">("week");
@@ -518,15 +588,15 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
   const [disciplineDetail, setDisciplineDetail] = useState<{ type: string; reference: string; issued: string; category: string; penalty: string; description: string } | null>(null);
   const [quickPanel, setQuickPanel] = useState<"goals" | "assessment" | "documents" | "license" | "team" | "cadre" | "promotion" | "bonus" | "deduction" | "taxRelief" | "benefits" | null>(null);
   const [employeeAction, setEmployeeAction] = useState<"confirm" | "terminate" | null>(null);
-  const [confirmationStatus, setConfirmationStatus] = useState("Unconfirmed");
+  const [confirmationStatus, setConfirmationStatus] = useState(profileData.probation === "Confirmed" ? "Confirmed" : profileData.probation === "Not applicable" ? "Not applicable" : "Unconfirmed");
   const [workStatus, setWorkStatus] = useState(employee.status === "Active Employee" ? "Available" : "Unavailable");
   const [, setEmploymentStatus] = useState(employee.terminationStatus);
   const [licenseAssigned, setLicenseAssigned] = useState(false);
   const [inviteSent, setInviteSent] = useState(false);
   const [currentCadre, setCurrentCadre] = useState(employee.cadre || "No Cadre");
-  const [suggestedCadre, setSuggestedCadre] = useState(isPrimaryFixture ? "No Suggestion" : `Level ${2 + (employee.id % 5)}`);
-  const [cadreSelection, setCadreSelection] = useState("Level 1");
-  const [promotionSelection, setPromotionSelection] = useState("Level 2");
+  const [suggestedCadre, setSuggestedCadre] = useState(profileData.suggestedCadre);
+  const [cadreSelection, setCadreSelection] = useState(CADRE_NAMES.includes(employee.cadre) ? employee.cadre : CADRE_NAMES[CADRE_NAMES.length - 1]);
+  const [promotionSelection, setPromotionSelection] = useState(CADRE_NAMES.includes(profileData.suggestedCadre) ? profileData.suggestedCadre : CADRE_NAMES[0]);
   const [salaryActionStatus, setSalaryActionStatus] = useState<Record<string, string>>({});
   const [visibleSalaryFields, setVisibleSalaryFields] = useState({ monthly: false, gross: false });
   const [salarySetupOpen, setSalarySetupOpen] = useState(false);
@@ -558,14 +628,9 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
   const [chatRecipient, setChatRecipient] = useState<{ name: string; role: string } | null>(null);
   const [conversations, setConversations] = useState<Record<string, ChatMessage[]>>({});
   const [messageDraft, setMessageDraft] = useState("");
-  const [manager, setManager] = useState<RelationshipEmployee | null>({
-    id: -1,
-    name: profileData.manager.name,
-    role: profileData.manager.role,
-    department: profileData.manager.department,
-  });
+  const [manager, setManager] = useState<RelationshipEmployee | null>(profileData.manager && { id: -1, ...profileData.manager });
   const [subordinates, setSubordinates] = useState<RelationshipEmployee[]>(
-    profileData.subordinates.map((item, index) => ({ id: -(index + 2), name: item.name, role: item.role, department: "Operations" }))
+    profileData.subordinates.map((item, index) => ({ id: -(index + 2), ...item }))
   );
   const [teamAction, setTeamAction] = useState<TeamAction>(null);
   const [selectedManagerId, setSelectedManagerId] = useState("");
@@ -576,7 +641,6 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
   const [viewingLoan, setViewingLoan] = useState<LoanRecord | null>(null);
 
   const openEditor = (kind: EditorKind, index?: number) => {
-    if (kind === "biodata") setDraft({ ...biodata });
     if (kind === "competency") setDraft(index === undefined ? { competency: "", proficiency: "Intermediate", experience: "" } : { ...competencies[index] } as unknown as Record<string, string>);
     if (kind === "academic") setDraft(index === undefined ? { institution: "", qualification: "", course: "", year: "" } : { ...academics[index] } as unknown as Record<string, string>);
     if (kind === "work") setDraft(index === undefined ? { organisation: "", jobRole: "", period: "" } : { ...workHistory[index] } as unknown as Record<string, string>);
@@ -586,7 +650,6 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
   const saveEditor = (event: FormEvent) => {
     event.preventDefault();
     if (!editor) return;
-    if (editor.kind === "biodata") setBiodata(draft as Biodata);
     if (editor.kind === "competency") {
       const item = { id: editor.index === undefined ? Date.now() : competencies[editor.index].id, competency: draft.competency, proficiency: draft.proficiency, experience: draft.experience };
       setCompetencies(current => editor.index === undefined ? [...current, item] : current.map((entry, index) => index === editor.index ? item : entry));
@@ -733,17 +796,17 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
         { employee: employeeName, programme: "Leadership Essentials", requested: "Jan 08, 2026", trainingDate: "Jan 22, 2026", hours: 6, status: "Completed" },
         { employee: "Amina Bello", programme: "Data Protection", requested: "Jan 14, 2026", trainingDate: "Feb 03, 2026", hours: 4, status: "Completed" },
         { employee: "David Okafor", programme: "Advanced Excel", requested: "Feb 01, 2026", trainingDate: "Mar 18, 2026", hours: 8, status: "Approved" },
-        { employee: "Kemi Adeyemi", programme: "People Management", requested: "Feb 11, 2026", trainingDate: "Apr 09, 2026", hours: 6, status: "Approved" },
-        { employee: "Tunde Balogun", programme: "Workplace Safety", requested: "Mar 03, 2026", trainingDate: "Pending", hours: 3, status: "Pending" },
+        { employee: "Mariam Adeyemi", programme: "People Management", requested: "Feb 11, 2026", trainingDate: "Apr 09, 2026", hours: 6, status: "Approved" },
+        { employee: "Tolu Johnson", programme: "Workplace Safety", requested: "Mar 03, 2026", trainingDate: "Pending", hours: 3, status: "Pending" },
         { employee: "Grace Okafor", programme: "Customer Experience", requested: "Mar 12, 2026", trainingDate: "Pending", hours: 5, status: "Pending" },
-        { employee: "Ahmad Adeniji", programme: "Risk Awareness", requested: "Jan 20, 2026", trainingDate: "Feb 14, 2026", hours: 3, status: "Not Taken" },
-        { employee: "Eyimofe Adeniji", programme: "Inclusive Leadership", requested: "Feb 22, 2026", trainingDate: "Mar 21, 2026", hours: 5, status: "Not Taken" },
+        { employee: "Ahmad Bako", programme: "Risk Awareness", requested: "Jan 20, 2026", trainingDate: "Feb 14, 2026", hours: 3, status: "Not Taken" },
+        { employee: "Eyimofe Dada", programme: "Inclusive Leadership", requested: "Feb 22, 2026", trainingDate: "Mar 21, 2026", hours: 5, status: "Not Taken" },
       ]
     : [
         { employee: employeeName, programme: "Business Communication", requested: "Feb 05, 2025", trainingDate: "Feb 20, 2025", hours: 4, status: "Completed" },
-        { employee: "Chika Oseni", programme: "Cloud Fundamentals", requested: "Mar 11, 2025", trainingDate: "Apr 04, 2025", hours: 8, status: "Completed" },
-        { employee: "Sarah NewOrg", programme: "Project Planning", requested: "Apr 18, 2025", trainingDate: "May 09, 2025", hours: 6, status: "Approved" },
-        { employee: "Idris Adeniji", programme: "Digital Marketing", requested: "May 02, 2025", trainingDate: "Pending", hours: 5, status: "Pending" },
+        { employee: "Chika Onwudi", programme: "Cloud Fundamentals", requested: "Mar 11, 2025", trainingDate: "Apr 04, 2025", hours: 8, status: "Completed" },
+        { employee: "Sarah Nwachukwu", programme: "Project Planning", requested: "Apr 18, 2025", trainingDate: "May 09, 2025", hours: 6, status: "Approved" },
+        { employee: "Idris Lawal", programme: "Digital Marketing", requested: "May 02, 2025", trainingDate: "Pending", hours: 5, status: "Pending" },
         { employee: "Amina Bello", programme: "Information Security", requested: "May 17, 2025", trainingDate: "Jun 07, 2025", hours: 4, status: "Not Taken" },
       ];
   const displayedCompletedTrainings = trainingRecords.filter(item => item.status === "Completed").length;
@@ -794,6 +857,7 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
     (total, key) => total + (Number(salaryDraft[key as keyof Pick<SalaryDraft, "basic" | "housing" | "transport" | "other">]) || 0),
     0,
   );
+  const visibleDeductions = profileData.deductions.filter(item => !isOutsourced || item.type !== "Pension Contribution");
   const profileDiscipline = [...profileData.discipline, ...profileData.grievances];
   const filteredDiscipline = profileDiscipline.filter(item => Object.values(item).join(" ").toLowerCase().includes(disciplineSearch.toLowerCase()));
   const disciplinePages = Math.max(1, Math.ceil(filteredDiscipline.length / 2));
@@ -862,6 +926,52 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
     </div>
   );
 
+  // Rendered in place of the profile so unsaved in-session profile changes are kept.
+  if (managing) {
+    return (
+      <ManageEmployeesLayout
+        backLabel={employeeName}
+        title="Manage Employees"
+        description={`Update the biodata held for ${employeeName}.`}
+        onBack={onCloseManage}
+        viewMode={viewMode}
+        navigationControl={navigationControl}
+        horizontalNavigation={horizontalNavigation}
+      >
+        <ManageBiodataForm
+          biodata={biodata}
+          employment={[
+            ["Employment Type", employmentTypeText],
+            ["Work Arrangement", workArrangement],
+            ["Staff ID", employee.staffId || "No Staff ID"],
+            ["Job Role", employee.jobRole || "No job role"],
+            ["Department", employee.department || "No Department"],
+            ["Branch", employee.branch || "No Branch"],
+            ["Cadre", currentCadre],
+            ["Date Joined", employee.createdAt],
+            ...(record ? [
+              ["Division", record.division],
+              ["Business Unit", record.businessUnit],
+              ["Reports To", manager?.name ?? "Not assigned"],
+              ["Onboarding", onboardingStage(record)],
+              ["Probation", profileData.probation],
+              ["Contract End", record.contractEnd ? formatDate(record.contractEnd) : "Not applicable"],
+              ["Documents", record.missingDocuments.length ? `Missing: ${record.missingDocuments.join(", ")}` : record.documentStatus],
+              ["Leave Status", leaveOn(record, TODAY) ? `On ${leaveOn(record, TODAY)!.type} until ${formatDate(leaveOn(record, TODAY)!.end)}` : "Not on leave"],
+            ] as const : []),
+          ]}
+          viewMode={viewMode}
+          onCancel={onCloseManage}
+          onSave={next => {
+            setBiodata(next);
+            toast.success("Employee biodata updated.");
+            onCloseManage();
+          }}
+        />
+      </ManageEmployeesLayout>
+    );
+  }
+
   return (
     <div className="h-full overflow-y-auto" style={{ background: C.bg }}>
       <div className={`${viewMode === "mobile" ? "px-3" : "px-6"} py-2`} style={{ background: C.white, borderBottom: "1px solid var(--c-border-solid)" }}>
@@ -926,6 +1036,12 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
               <span className="text-[10px] font-semibold" style={{ color: C.tertiary300 }}>STAFF ID</span>
               <span className="text-right text-[10px] font-medium" style={{ color: C.tertiary800 }}>{employee.staffId || "No Staff ID"}</span>
             </div>
+            {record && ([["Division", record.division], ["Documents", record.documentStatus]] as const).map(([label, value]) => (
+              <div key={label} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="text-[10px] font-semibold" style={{ color: C.tertiary300 }}>{label}</span>
+                <span className="text-right text-[10px] font-medium" style={{ color: C.tertiary800 }}>{value}</span>
+              </div>
+            ))}
             <div className="py-3">
               <span className="mb-2 block text-[10px] font-semibold" style={{ color: C.tertiary300 }}>Manager</span>
               {manager ? (
@@ -965,7 +1081,6 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
             action={<ActionDropdown
               label="Profile actions"
               items={[
-                { label: "Manage Profile", icon: Edit3, onSelect: () => openEditor("biodata") },
                 { label: "Confirm Employee", icon: UserCheck, onSelect: () => setEmployeeAction("confirm") },
                 { label: "Terminate Employee", icon: UserX, danger: true, onSelect: () => setEmployeeAction("terminate") },
               ]}
@@ -973,6 +1088,12 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
           />
           {activeTab === "biodata" && (
             <div className="mt-2">
+              <div className="flex items-center justify-between gap-3 pb-1">
+                <span className="text-[9px] font-semibold" style={{ color: C.tertiary300 }}>Personal and employment details</span>
+                <Button type="button" size="sm" className="h-7 text-[9px]" onClick={onManage}><Edit3 /> Manage Employees</Button>
+              </div>
+              <ProfileField label="Employment Type" value={employmentTypeText} />
+              <ProfileField label="Work Arrangement" value={workArrangement} />
               <ProfileField label="Phone" value={biodata.phone} />
               <ProfileField label="Birthday" value={biodata.birthday} />
               <ProfileField label="Email" value={biodata.email} />
@@ -1043,17 +1164,18 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
               </span>
             </div>
           </div>
+          {profileSubordinates.length === 0 && <p className="py-2 text-[10px]" style={{ color: C.tertiary400 }}>{employee.firstName} has no direct reports.</p>}
           <div className={`grid gap-x-3 ${viewMode === "mobile" ? "grid-cols-1" : "grid-cols-2"}`}>
-            {visibleSubordinates.map(({ name, role }) => (
+            {visibleSubordinates.map(({ name, role, department }) => (
               <div
                 key={name}
                 role="link"
                 tabIndex={0}
-                onClick={() => onViewEmployee?.({ name, jobRole: role, department: "Operations" })}
+                onClick={() => onViewEmployee?.({ name, jobRole: role, department })}
                 onKeyDown={event => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
-                    onViewEmployee?.({ name, jobRole: role, department: "Operations" });
+                    onViewEmployee?.({ name, jobRole: role, department });
                   }
                 }}
                 className="flex min-w-0 cursor-pointer items-center gap-2 border-b border-border py-2.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -1120,16 +1242,7 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
             {profileMode === "hr" && <Card className="h-full min-w-0">
               <SectionHead title="Compensation & Benefits" />
               <TabHeader
-                tabs={[
-                  { value: "salary", label: "Salary" },
-                  { value: "tax", label: "Tax" },
-                  { value: "pension", label: "Pension" },
-                  { value: "loans", label: "Loans" },
-                  { value: "benefits", label: "Benefits" },
-                  { value: "bonuses", label: "Bonuses" },
-                  { value: "deductions", label: "Deductions" },
-                  { value: "taxRelief", label: "Tax Relief" },
-                ]}
+                tabs={compensationTabs}
                 value={compensationTab}
                 onChange={tab => {
                   const nextTab = tab as CompensationTab;
@@ -1186,7 +1299,7 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
               )}
               {compensationTab === "benefits" && <DataTable fullWidth columns={["Reference Number", "Benefit", "Amount", "Date", "Status"]} rows={profileData.benefits.map(item => [item.reference, item.name, formatNaira(item.amount), item.date, <Status key={item.reference} value={item.status} />])} />}
               {compensationTab === "bonuses" && <DataTable fullWidth columns={["Reference Number", "Bonus", "Amount", "Date", "Status"]} rows={profileData.bonuses.map(item => [item.reference, item.type, formatNaira(item.amount), item.date, <Status key={item.reference} value={item.status} />])} />}
-              {compensationTab === "deductions" && <DataTable fitContainer allowWidthToggle={false} columns={["Reference Number", "Deduction", "Amount", "Date", "Status"]} rows={profileData.deductions.map(item => [item.reference, item.type, formatNaira(item.amount), item.date, <Status key={item.reference} value={item.status} />])} />}
+              {compensationTab === "deductions" && <DataTable fitContainer allowWidthToggle={false} columns={["Reference Number", "Deduction", "Amount", "Date", "Status"]} rows={visibleDeductions.map(item => [item.reference, item.type, formatNaira(item.amount), item.date, <Status key={item.reference} value={item.status} />])} />}
               {compensationTab === "taxRelief" && <DataTable fullWidth columns={["Relief Type", "Amount", "Status"]} rows={profileData.taxReliefs.map(item => [item.type, formatNaira(item.amount), <Status key={item.type} value={item.status} />])} />}
             </Card>}
             <Card className="h-full min-w-0">
@@ -1257,7 +1370,7 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
               </Card>
               <Card>
                 <SectionHead title="Leave" action={<ActionDropdown label="Leave actions" items={[{ label: "View Leave History", icon: Eye, onSelect: () => setLeaveHistoryOpen(true) }]} />} />
-                <AnnualLeaveChart />
+                <AnnualLeaveChart balances={profileData.leaveBalances} />
                 <div className="mt-4">
                   <DataTable fitContainer allowWidthToggle={false} columns={["Leave Type", "Start", "End", "Days", "Status"]} rows={pagedLeaves.map(item => [item.type, item.start, item.end, item.days, <Status key={`${item.type}-${item.start}`} value={item.status} />])} />
                   <TablePagination page={safeLeaveTablePage} pages={leaveTablePages} onChange={setLeaveTablePage} label="Leave records" />
@@ -1291,26 +1404,41 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
                     />
                   </div>
                 </div>
-                <div className="divide-y divide-border">
+                <h3 className="mb-1 text-[9px] font-semibold" style={{ color: C.tertiary400 }}>Request summary</h3>
+                <ul className="divide-y divide-border">
                   {trainingProgress.map(item => (
-                    <div key={item.label} className="flex items-center justify-between gap-3 py-2">
+                    <li key={item.label} className="flex items-center justify-between gap-3 py-2">
                       <div className="min-w-0">
                         <div className="truncate text-[10px] font-semibold">{item.label}</div>
                         <div className="truncate text-[8px]" style={{ color: C.tertiary400 }}>{item.detail}</div>
                       </div>
                       <strong className="text-[12px]" style={{ color: C.tertiary400 }}>{item.count}</strong>
-                    </div>
+                    </li>
                   ))}
-                </div>
-                <div className="mt-3">
-                  <DataTable fitContainer allowWidthToggle={false} columns={["Employee", "Programme", "Request Date", "Training Date", "Hours", "Status"]} rows={pagedTrainings.map(item => [
-                    item.employee,
-                    <Button key={`${item.employee}-${item.programme}-details`} type="button" variant="link" className="h-auto justify-start p-0 text-left text-[10px]" onClick={() => setTrainingDetail({ training: item.programme, date: item.trainingDate, duration: item.hours, status: item.status })}>{item.programme}</Button>,
-                    item.requested,
-                    item.trainingDate,
-                    item.hours,
-                    <Status key={`${item.employee}-${item.programme}`} value={item.status} />,
-                  ])} />
+                </ul>
+                <div className="mt-3 border-t border-border pt-3">
+                  <h3 className="mb-1 text-[9px] font-semibold" style={{ color: C.tertiary400 }}>Training records</h3>
+                  <ul className="divide-y divide-border">
+                    {pagedTrainings.map(item => (
+                      <li key={`${item.employee}-${item.programme}`} className="py-2.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <Button type="button" variant="link" className="h-auto justify-start whitespace-normal p-0 text-left text-[11px] font-semibold" onClick={() => setTrainingDetail({ training: item.programme, date: item.trainingDate, duration: item.hours, status: item.status })}>{item.programme}</Button>
+                            <div className="truncate text-[9px]" style={{ color: C.tertiary400 }}>{item.employee}</div>
+                          </div>
+                          <span className="flex-shrink-0"><Status value={item.status} /></span>
+                        </div>
+                        <dl className="mt-1.5 grid grid-cols-[1fr_1fr_auto] gap-x-3">
+                          {[["Requested", item.requested], ["Training date", item.trainingDate], ["Hours", String(item.hours)]].map(([label, value]) => (
+                            <div key={label} className="min-w-0">
+                              <dt className="text-[8px]" style={{ color: C.tertiary300 }}>{label}</dt>
+                              <dd className="text-[9px] font-medium" style={{ color: C.tertiary800 }}>{value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </li>
+                    ))}
+                  </ul>
                   <TablePagination page={safeTrainingTablePage} pages={trainingTablePages} onChange={setTrainingTablePage} label="Training records" />
                 </div>
               </Card>
@@ -1326,24 +1454,8 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
       </main>
 
       {editor && (
-        <Modal title={`${editor.index === undefined ? "Add" : "Edit"} ${editor.kind === "biodata" ? "Employee Biodata" : editor.kind.charAt(0).toUpperCase() + editor.kind.slice(1)}`} onClose={() => setEditor(null)}>
+        <Modal title={`${editor.index === undefined ? "Add" : "Edit"} ${editor.kind.charAt(0).toUpperCase() + editor.kind.slice(1)}`} onClose={() => setEditor(null)}>
           <form className="grid gap-3" onSubmit={saveEditor}>
-            {editor.kind === "biodata" && <>
-              {(["phone", "email", "birthday", "address", "gender"] as const).map(field => <label key={field} className="grid gap-1 text-[10px] font-semibold capitalize">{field}<Input required value={draft[field] ?? ""} onChange={event => setDraft(current => ({ ...current, [field]: event.target.value }))} /></label>)}
-              <div className="mt-1 grid gap-3 sm:grid-cols-2">
-                {SOCIAL_PROFILES.map(({ field, label }) => (
-                  <label key={field} className="grid gap-1 text-[10px] font-semibold">
-                    {label}
-                    <Input
-                      type="url"
-                      value={draft[field] ?? ""}
-                      onChange={event => setDraft(current => ({ ...current, [field]: event.target.value }))}
-                      placeholder={`https://${field === "x" ? "x.com" : `${field}.com`}/profile`}
-                    />
-                  </label>
-                ))}
-              </div>
-            </>}
             {editor.kind === "competency" && <><label className="grid gap-1 text-[10px] font-semibold">Competency<Input required value={draft.competency ?? ""} onChange={event => setDraft(current => ({ ...current, competency: event.target.value }))} /></label><label className="grid gap-1 text-[10px] font-semibold">Proficiency<Select value={draft.proficiency ?? "Intermediate"} onValueChange={value => setDraft(current => ({ ...current, proficiency: value }))}><SelectTrigger className="bg-white"><SelectValue /></SelectTrigger><SelectContent className="bg-white font-['Poppins']">{["Beginner", "Intermediate", "Advanced", "Expert"].map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></label><label className="grid gap-1 text-[10px] font-semibold">Experience<Input required value={draft.experience ?? ""} onChange={event => setDraft(current => ({ ...current, experience: event.target.value }))} placeholder="e.g. 3 years" /></label></>}
             {editor.kind === "academic" && <>{(["institution", "qualification", "course", "year"] as const).map(field => <label key={field} className="grid gap-1 text-[10px] font-semibold capitalize">{field}<Input required value={draft[field] ?? ""} onChange={event => setDraft(current => ({ ...current, [field]: event.target.value }))} /></label>)}</>}
             {editor.kind === "work" && <>{(["organisation", "jobRole", "period"] as const).map(field => <label key={field} className="grid gap-1 text-[10px] font-semibold">{field === "jobRole" ? "Job Role" : field.charAt(0).toUpperCase() + field.slice(1)}<Input required value={draft[field] ?? ""} onChange={event => setDraft(current => ({ ...current, [field]: event.target.value }))} /></label>)}</>}
@@ -1660,7 +1772,7 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
         <Modal title="Manage Current Cadre" onClose={() => setQuickPanel(null)} width={480}>
           <InfoRow label="Current Cadre" value={currentCadre} />
           <label className="mt-4 grid gap-1 text-[10px] font-semibold">Select Cadre
-            <Select value={cadreSelection} onValueChange={setCadreSelection}><SelectTrigger className="bg-white"><SelectValue /></SelectTrigger><SelectContent className="bg-white font-['Poppins']">{["Level 1", "Level 2", "Level 3", "Senior Associate"].map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
+            <Select value={cadreSelection} onValueChange={setCadreSelection}><SelectTrigger className="bg-white"><SelectValue /></SelectTrigger><SelectContent className="bg-white font-['Poppins']">{CADRE_NAMES.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
           </label>
           <div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => setQuickPanel(null)}>Cancel</Button><Button onClick={() => { setCurrentCadre(cadreSelection); setQuickPanel(null); }}>Save Cadre</Button></div>
         </Modal>
@@ -1670,7 +1782,7 @@ export function EmployeeProfilePage({ employeeId, onBack, onViewEmployee, viewMo
           <InfoRow label="Current Cadre" value={currentCadre} />
           <InfoRow label="Suggested Cadre" value={suggestedCadre} />
           <label className="mt-4 grid gap-1 text-[10px] font-semibold">Promotion Cadre
-            <Select value={promotionSelection} onValueChange={setPromotionSelection}><SelectTrigger className="bg-white"><SelectValue /></SelectTrigger><SelectContent className="bg-white font-['Poppins']">{["Level 2", "Level 3", "Senior Associate", "Team Lead"].map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
+            <Select value={promotionSelection} onValueChange={setPromotionSelection}><SelectTrigger className="bg-white"><SelectValue /></SelectTrigger><SelectContent className="bg-white font-['Poppins']">{CADRE_NAMES.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
           </label>
           <div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => setQuickPanel(null)}>Cancel</Button><Button onClick={() => { setCurrentCadre(promotionSelection); setSuggestedCadre("No Suggestion"); setQuickPanel(null); }}>Promote</Button></div>
         </Modal>

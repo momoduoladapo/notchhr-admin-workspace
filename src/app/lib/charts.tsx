@@ -17,6 +17,7 @@ interface DonutChartProps {
   outerRadius?: number;
   startAngle?: number; // degrees, 90 = top
   gap?: number;        // degrees gap between slices
+  valueLabel?: string; // enables segment tooltips, e.g. "employees"
 }
 
 export function DonutChart({
@@ -26,7 +27,9 @@ export function DonutChart({
   outerRadius,
   startAngle = 90,
   gap = 0,
+  valueLabel,
 }: DonutChartProps) {
+  const [hover, setHover] = useState<{ index: number; x: number; y: number } | null>(null);
   const cx = size / 2;
   const cy = size / 2;
   const r  = outerRadius ?? size * 0.45;
@@ -40,7 +43,7 @@ export function DonutChart({
 
   const gapRad = (gap * Math.PI) / 180;
   let angle = -startAngle * (Math.PI / 180);
-  const arcs: { d: string; color: string }[] = [];
+  const arcs: { d: string; color: string; slice: DonutSlice; mid: { x: number; y: number } }[] = [];
 
   for (const slice of data) {
     const sweep = (slice.value / total) * (2 * Math.PI) - gapRad;
@@ -53,6 +56,8 @@ export function DonutChart({
     const p4 = toXY(angle, ri);
     arcs.push({
       color: slice.color,
+      slice,
+      mid: toXY(angle + sweep / 2, (r + ri) / 2),
       d: [
         `M ${p1.x} ${p1.y}`,
         `A ${r} ${r} 0 ${large} 1 ${p2.x} ${p2.y}`,
@@ -64,12 +69,63 @@ export function DonutChart({
     angle = end + gapRad;
   }
 
+  if (!valueLabel) {
+    return (
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ display: "block" }}>
+        {arcs.map((arc, i) => (
+          <path key={i} d={arc.d} fill={arc.color} />
+        ))}
+      </svg>
+    );
+  }
+
+  const hovered = hover ? arcs[hover.index] : undefined;
+  const percentOf = (value: number) => ((value / total) * 100).toFixed(1);
+
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ display: "block" }}>
-      {arcs.map((arc, i) => (
-        <path key={i} d={arc.d} fill={arc.color} />
-      ))}
-    </svg>
+    <div className="relative" style={{ width: size, height: size }} onMouseLeave={() => setHover(null)}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ display: "block" }}>
+        {arcs.map((arc, i) => (
+          <path
+            key={i}
+            d={arc.d}
+            fill={arc.color}
+            tabIndex={0}
+            role="img"
+            aria-label={`${arc.slice.name}: ${arc.slice.value.toLocaleString()} ${valueLabel}, ${percentOf(arc.slice.value)}% of total`}
+            style={{ outline: "none", transition: "opacity 150ms", opacity: hovered && hover?.index !== i ? 0.45 : 1 }}
+            onMouseMove={event => {
+              const bounds = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
+              if (bounds) setHover({ index: i, x: event.clientX - bounds.left, y: event.clientY - bounds.top });
+            }}
+            onMouseLeave={() => setHover(null)}
+            onFocus={() => setHover({ index: i, ...arc.mid })}
+            onBlur={() => setHover(null)}
+          />
+        ))}
+      </svg>
+      {hover && hovered && (
+        <div
+          className="pointer-events-none absolute z-20 rounded-lg border border-border px-2.5 py-2 shadow-lg"
+          style={{
+            left: hover.x,
+            top: hover.y,
+            transform: "translate(-30%, calc(-100% - 10px))",
+            background: "var(--popover)",
+            color: "var(--c-tertiary)",
+            fontFamily: "Poppins, sans-serif",
+            whiteSpace: "nowrap",
+          }}
+        >
+          <div className="flex items-center gap-1.5 text-[10px]" style={{ color: "var(--c-tertiary400)" }}>
+            <span className="size-1.5 rounded-full" style={{ background: hovered.color }} />
+            {hovered.slice.name}
+          </div>
+          <div className="mt-0.5 text-[12px] font-bold">{hovered.slice.value.toLocaleString()} {valueLabel}</div>
+          <div className="text-[10px]" style={{ color: "var(--c-tertiary400)" }}>{percentOf(hovered.slice.value)}% of {total.toLocaleString()}</div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -96,11 +152,29 @@ interface SimpleAreaChartProps {
   interactive?: boolean;
   tickColor?: string;
   gridColor?: string;
+  valueLabel?: string; // unit shown after the hovered value
 }
 
 const VW = 300; // virtual width — SVG viewBox unit
 
-function smoothPath(points: Array<{ x: number; y: number }>) {
+// Axis labels sit outside the stretched SVG so the type keeps its shape. The
+// first and last labels are pulled inside the chart edges.
+function AxisLabels({ labels, color, left = 0 }: { labels: string[]; color: string; left?: number }) {
+  const step = Math.max(1, Math.ceil(labels.length / 7));
+  const shown = labels.map((label, index) => ({ label, index })).filter(({ index }) => index % step === 0 && (index === 0 || labels.length - 1 - index >= step) || index === labels.length - 1);
+  return (
+    <div className="relative h-4" style={{ marginLeft: left }}>
+      {shown.map(({ label, index }) => {
+        const position = labels.length < 2 ? 50 : (index / (labels.length - 1)) * 100;
+        const shift = labels.length < 2 ? -50 : index === 0 ? 0 : index === labels.length - 1 ? -100 : -50;
+        return <span key={index} className="absolute top-0.5 whitespace-nowrap text-[10px] leading-none" style={{ left: `${position}%`, transform: `translateX(${shift}%)`, color, fontFamily: "Poppins, sans-serif" }}>{label}</span>;
+      })}
+    </div>
+  );
+}
+
+// `floorY` stops the curve overshooting below the baseline, e.g. under zero.
+function smoothPath(points: Array<{ x: number; y: number }>, floorY = Infinity) {
   return points.reduce((path, point, index) => {
     if (index === 0) return `M ${point.x.toFixed(1)} ${point.y.toFixed(1)}`;
 
@@ -108,9 +182,9 @@ function smoothPath(points: Array<{ x: number; y: number }>) {
     const beforePrevious = points[Math.max(0, index - 2)];
     const next = points[Math.min(points.length - 1, index + 1)];
     const control1X = previous.x + (point.x - beforePrevious.x) / 6;
-    const control1Y = previous.y + (point.y - beforePrevious.y) / 6;
+    const control1Y = Math.min(floorY, previous.y + (point.y - beforePrevious.y) / 6);
     const control2X = point.x - (next.x - previous.x) / 6;
-    const control2Y = point.y - (next.y - previous.y) / 6;
+    const control2Y = Math.min(floorY, point.y - (next.y - previous.y) / 6);
 
     return `${path} C ${control1X.toFixed(1)} ${control1Y.toFixed(1)} ${control2X.toFixed(1)} ${control2Y.toFixed(1)} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`;
   }, "");
@@ -132,6 +206,7 @@ export function SimpleAreaChart({
   interactive = false,
   tickColor = "var(--c-tertiary300)",
   gridColor = "var(--c-border-solid)",
+  valueLabel,
 }: SimpleAreaChartProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -142,15 +217,19 @@ export function SimpleAreaChart({
   const range  = maxV - minV || 1;
 
   const padT = 6;
-  const padB = showXAxis ? 18 : 4;
-  const padL = showYAxis ? 28 : 4;
+  const padB = 4;
+  const padL = 4;
+  const axisGutter = showYAxis ? 30 : 0;
   const padR = 4;
-  const H = height;
+  const H = showXAxis ? height - 16 : height;
   const chartW = VW  - padL - padR;
   const chartH = H   - padT - padB;
 
   const px = (i: number) => padL + (i / (data.length - 1 || 1)) * chartW;
-  const py = (v: number) => padT + chartH - ((v - minV) / range) * chartH;
+  // A flat non-zero series sits mid-chart so it does not read as zero.
+  const py = (v: number) => maxV === minV && maxV !== 0
+    ? padT + chartH / 2
+    : padT + chartH - ((v - minV) / range) * chartH;
 
   const pts  = data.map((d, i) => ({ x: px(i), y: py(Number(d[dataKey]) || 0) }));
   const line = smoothPath(pts);
@@ -170,14 +249,13 @@ export function SimpleAreaChart({
     <div className="relative w-full min-w-0 overflow-hidden">
       <svg
         ref={svgRef}
-        width="100%"
         height={H}
         viewBox={`0 0 ${VW} ${H}`}
         preserveAspectRatio="none"
         style={{
           display: "block",
-          width: "100%",
-          maxWidth: "100%",
+          width: `calc(100% - ${axisGutter}px)`,
+          marginLeft: axisGutter,
           minWidth: 0,
           cursor: interactive ? "crosshair" : "default",
         }}
@@ -227,20 +305,11 @@ export function SimpleAreaChart({
             />
           </>
         )}
-        {showXAxis && labels.map((label, i) => {
-          if (data.length > 8 && i % 2 !== 0) return null;
-          return (
-            <text key={i} x={px(i)} y={H - 3} textAnchor="middle" fontSize={7} fill={tickColor} fontFamily="Poppins,sans-serif">
-              {label}
-            </text>
-          );
-        })}
-        {showYAxis && yTicks.map((v, i) => (
-          <text key={i} x={padL - 3} y={py(v) + 3} textAnchor="end" fontSize={7} fill={tickColor} fontFamily="Poppins,sans-serif">
-            {v}
-          </text>
-        ))}
       </svg>
+      {showYAxis && yTicks.map((v, i) => (
+        <span key={i} className="absolute left-0 text-[10px] leading-none" style={{ top: py(v), transform: "translateY(-50%)", color: tickColor, fontFamily: "Poppins, sans-serif" }}>{v}</span>
+      ))}
+      {showXAxis && <AxisLabels labels={labels} color={tickColor} left={axisGutter} />}
       {hoverIndex !== null && (
         <div
           className="pointer-events-none absolute top-2 z-10 rounded-lg border border-border px-2.5 py-2 shadow-lg"
@@ -253,10 +322,10 @@ export function SimpleAreaChart({
             whiteSpace: "nowrap",
           }}
         >
-          <div className="text-[9px]" style={{ color: "var(--c-tertiary400)" }}>
+          <div className="text-[10px]" style={{ color: "var(--c-tertiary400)" }}>
             {labels[hoverIndex] ?? `Point ${hoverIndex + 1}`}
           </div>
-          <div className="mt-0.5 text-[11px] font-bold">{data[hoverIndex][dataKey]}</div>
+          <div className="mt-0.5 text-[12px] font-bold">{valueLabel ? `${Number(data[hoverIndex][dataKey]).toLocaleString()} ${valueLabel}` : data[hoverIndex][dataKey]}</div>
         </div>
       )}
     </div>
@@ -267,6 +336,7 @@ export function SimpleAreaChart({
 
 interface MultiSeries {
   key: string;
+  label?: string; // tooltip name; defaults to the key
   stroke: string;
   fill: string;
   fillOpacity?: number;
@@ -304,9 +374,9 @@ export function MultiAreaChart({
   const maxV      = Math.max(...allValues, 1);
   const range     = maxV - minV || 1;
 
-  const H = height;
+  const H = showXAxis ? height - 16 : height;
   const padT = 4;
-  const padB = showXAxis ? 18 : 4;
+  const padB = 4;
   const padL = 4;
   const padR = 4;
   const chartW = VW  - padL - padR;
@@ -357,7 +427,7 @@ export function MultiAreaChart({
           return <line key={t} x1={padL} y1={y} x2={VW - padR} y2={y} stroke={gridColor} strokeWidth={0.5} strokeDasharray="4 3" />;
         })}
         {seriesPoints.map(s => {
-          const line = smoothPath(s.points);
+          const line = smoothPath(s.points, padT + chartH);
           const area = `${line} L ${s.points[s.points.length - 1].x.toFixed(1)} ${(padT + chartH).toFixed(1)} L ${s.points[0].x.toFixed(1)} ${(padT + chartH).toFixed(1)} Z`;
           return (
             <g key={s.key}>
@@ -404,15 +474,8 @@ export function MultiAreaChart({
             ))}
           </>
         )}
-        {showXAxis && labels.map((label, i) => {
-          if (data.length > 8 && i % 2 !== 0) return null;
-          return (
-            <text key={i} x={px(i)} y={H - 3} textAnchor="middle" fontSize={7} fill={tickColor} fontFamily="Poppins,sans-serif">
-              {label}
-            </text>
-          );
-        })}
       </svg>
+      {showXAxis && <AxisLabels labels={labels} color={tickColor} />}
       {hoverIndex !== null && (
         <div
           className="pointer-events-none absolute top-2 z-10 rounded-lg border border-border px-2.5 py-2 shadow-lg"
@@ -425,14 +488,14 @@ export function MultiAreaChart({
             whiteSpace: "nowrap",
           }}
         >
-          <div className="mb-1 text-[9px]" style={{ color: "var(--c-tertiary400)" }}>
+          <div className="mb-1 text-[10px]" style={{ color: "var(--c-tertiary400)" }}>
             {labels[hoverIndex] ?? `Point ${hoverIndex + 1}`}
           </div>
           {series.map(s => (
-            <div key={s.key} className="flex items-center justify-between gap-4 text-[10px]">
+            <div key={s.key} className="flex items-center justify-between gap-4 text-[11px]">
               <span className="flex items-center gap-1.5 capitalize">
                 <span className="size-1.5 rounded-full" style={{ background: s.stroke }} />
-                {s.key}
+                {s.label ?? s.key}
               </span>
               <strong>{data[hoverIndex][s.key]}</strong>
             </div>

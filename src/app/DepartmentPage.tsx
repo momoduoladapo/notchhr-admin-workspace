@@ -12,6 +12,7 @@ import { C, S, type ViewMode } from "./tokens";
 import type { DepartmentRecord } from "./departments";
 import { StructureRecentCard, StructureRecentGrid, StructureRecentSection } from "./StructureOverviewSections";
 import { EMPLOYEES } from "./AllEmployeesPage";
+import { EmployeeAssignmentPage } from "./ManageEmployeesPage";
 import type { EmployeeProfileReference } from "./employeeProfileNavigation";
 import { toast } from "./lib/toast";
 
@@ -288,9 +289,14 @@ export function DepartmentPage({
       <Dialog open={Boolean(assigningDepartment)} onOpenChange={open => { if (!open) setAssigningDepartment(null); }}>
         <DialogContent className="bg-white font-['Poppins'] sm:max-w-md">
           <DialogHeader><DialogTitle>Add Employee</DialogTitle><DialogDescription>Add one employee to {assigningDepartment?.name} using realistic prototype data.</DialogDescription></DialogHeader>
-          <div className="rounded-xl border border-border p-3 text-[11px]">Amina Bello · Product Operations Specialist</div>
+          <div className="rounded-xl border border-border p-3 text-[11px]">Amina Bello · {EMPLOYEES.find(employee => employee.firstName === "Amina" && employee.lastName === "Bello")?.jobRole}</div>
           <DialogFooter><Button type="button" variant="outline" onClick={() => setAssigningDepartment(null)}>Cancel</Button><Button type="button" onClick={() => {
-            if (assigningDepartment) onChange(departments.map(item => item.id === assigningDepartment.id ? { ...item, employeeCount: (item.employeeCount ?? 0) + 1 } : item));
+            // Moving one person between departments keeps the overall headcount unchanged.
+            const amina = EMPLOYEES.find(employee => employee.firstName === "Amina" && employee.lastName === "Bello");
+            if (assigningDepartment && amina) onChange(departments.map(item => {
+              const others = getDepartmentEmployeeIds(item).filter(id => id !== amina.id);
+              return departmentWithEmployees(item, item.id === assigningDepartment.id ? [...others, amina.id] : others);
+            }));
             setAssigningDepartment(null);
           }}>Add Employee</Button></DialogFooter>
         </DialogContent>
@@ -311,78 +317,56 @@ export function DepartmentPage({
 type DepartmentEmployee = (typeof EMPLOYEES)[number];
 
 function getDepartmentEmployeeIds(department: DepartmentRecord) {
-  if (department.employeeIds?.length) return department.employeeIds;
-  const exactMatches = EMPLOYEES
-    .filter(employee => employee.department.toLowerCase() === department.name.toLowerCase())
-    .map(employee => employee.id);
-  const targetCount = Math.max(exactMatches.length, Math.min(department.employeeCount ?? 0, EMPLOYEES.length));
-  if (exactMatches.length >= targetCount) return exactMatches;
-  const start = [...department.id].reduce((total, character) => total + character.charCodeAt(0), 0) % EMPLOYEES.length;
-  const fallback = Array.from({ length: targetCount }, (_, index) => EMPLOYEES[(start + index) % EMPLOYEES.length].id);
-  return [...new Set([...exactMatches, ...fallback])].slice(0, targetCount);
+  return department.employeeIds ?? EMPLOYEES.filter(employee => employee.department.toLowerCase() === department.name.toLowerCase()).map(employee => employee.id);
 }
 
-function DepartmentEmployeesDialog({
-  department,
-  onOpenChange,
-  onSave,
-}: {
-  department: DepartmentRecord | null;
-  onOpenChange: (open: boolean) => void;
-  onSave: (employeeIds: number[]) => void;
+const departmentWithEmployees = (department: DepartmentRecord, employeeIds: number[]): DepartmentRecord => {
+  const uniqueIds = [...new Set(employeeIds)];
+  return { ...department, employeeIds: uniqueIds, employeeCount: uniqueIds.length };
+};
+
+export function DepartmentManageEmployeesPage({ departmentId, departments, onChange, onBack, ...layout }: {
+  departmentId: string;
+  departments: DepartmentRecord[];
+  onChange: (departments: DepartmentRecord[]) => void;
+  onBack: () => void;
+  viewMode?: ViewMode;
+  navigationControl?: React.ReactNode;
+  horizontalNavigation?: React.ReactNode;
 }) {
-  const [search, setSearch] = useState("");
-  const [selectedIds, setSelectedIds] = useState<number[] | null>(null);
-  const open = Boolean(department);
-  const currentIds = department ? getDepartmentEmployeeIds(department) : [];
-  const effectiveIds = selectedIds ?? currentIds;
-  const filtered = EMPLOYEES.filter(employee => {
-    const query = search.toLowerCase();
-    return `${employee.firstName} ${employee.lastName}`.toLowerCase().includes(query)
-      || employee.email.toLowerCase().includes(query)
-      || employee.jobRole.toLowerCase().includes(query);
-  });
-  const toggle = (employeeId: number) => {
-    const base = selectedIds ?? currentIds;
-    setSelectedIds(base.includes(employeeId) ? base.filter(id => id !== employeeId) : [...base, employeeId]);
-  };
+  const department = departments.find(item => item.id === departmentId);
+  if (!department) return <DepartmentNotFound onBack={onBack} />;
   return (
-    <Dialog open={open} onOpenChange={nextOpen => {
-      if (!nextOpen) {
-        setSearch("");
-        setSelectedIds(null);
-      }
-      onOpenChange(nextOpen);
-    }}>
-      <DialogContent className="bg-white font-['Poppins'] sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Manage Employees</DialogTitle>
-          <DialogDescription>Choose employees assigned to {department?.name}.</DialogDescription>
-        </DialogHeader>
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2" style={{ color: C.tertiary400 }} />
-          <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search employees by name, email or role" className="pl-9" />
-        </div>
-        <div className="grid max-h-72 gap-1 overflow-y-auto rounded-xl border border-border p-2">
-          {filtered.map(employee => {
-            const selected = effectiveIds.includes(employee.id);
-            return (
-              <Button key={employee.id} type="button" variant="ghost" className="h-auto justify-start gap-3 px-2 py-2 text-left" onClick={() => toggle(employee.id)}>
-                <Checkbox checked={selected} aria-label={`Select ${employee.firstName} ${employee.lastName}`} />
-                <span className="min-w-0 flex-1">
-                  <strong className="block truncate text-[11px]">{employee.firstName} {employee.lastName}</strong>
-                  <span className="block truncate text-[9px]" style={{ color: C.tertiary400 }}>{employee.email} · {employee.jobRole || "No job role"}</span>
-                </span>
-              </Button>
-            );
-          })}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button type="button" onClick={() => { onSave(effectiveIds); onOpenChange(false); }}>Save Assignments</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <EmployeeAssignmentPage
+      key={department.id}
+      unitName={department.name}
+      unitKind="department"
+      employees={EMPLOYEES.map(employee => ({
+        id: employee.id,
+        name: `${employee.firstName} ${employee.lastName}`,
+        detail: `${employee.email} · ${employee.jobRole || "No job role"}`,
+      }))}
+      initialIds={getDepartmentEmployeeIds(department)}
+      saveLabel="Save Assignments"
+      onSave={employeeIds => {
+        onChange(departments.map(item => item.id === department.id ? departmentWithEmployees(item, employeeIds) : item));
+        toast.success("Department employees updated.");
+        onBack();
+      }}
+      onBack={onBack}
+      {...layout}
+    />
+  );
+}
+
+function DepartmentNotFound({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="flex h-full items-center justify-center font-['Poppins']">
+      <div className="text-center">
+        <div className="text-sm font-semibold">Department not found</div>
+        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onBack}>Back to Departments</Button>
+      </div>
+    </div>
   );
 }
 
@@ -444,6 +428,7 @@ export function DepartmentDetailsPage({
   navigationControl,
   horizontalNavigation,
   onViewEmployee,
+  onManageEmployees,
 }: {
   departmentId: string;
   departments: DepartmentRecord[];
@@ -453,23 +438,14 @@ export function DepartmentDetailsPage({
   navigationControl?: React.ReactNode;
   horizontalNavigation?: React.ReactNode;
   onViewEmployee?: (employee: EmployeeProfileReference) => void;
+  onManageEmployees: () => void;
 }) {
   const department = departments.find(item => item.id === departmentId);
   const [search, setSearch] = useState("");
-  const [addingEmployees, setAddingEmployees] = useState(false);
   const [removingEmployee, setRemovingEmployee] = useState<DepartmentEmployee | null>(null);
   const [transferringEmployee, setTransferringEmployee] = useState<DepartmentEmployee | null>(null);
   const isMobile = viewMode === "mobile";
-  if (!department) {
-    return (
-      <div className="flex h-full items-center justify-center font-['Poppins']">
-        <div className="text-center">
-          <div className="text-sm font-semibold">Department not found</div>
-          <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onBack}>Back to Departments</Button>
-        </div>
-      </div>
-    );
-  }
+  if (!department) return <DepartmentNotFound onBack={onBack} />;
   const employeeIds = getDepartmentEmployeeIds(department);
   const employees = employeeIds
     .map(id => EMPLOYEES.find(employee => employee.id === id))
@@ -481,9 +457,7 @@ export function DepartmentDetailsPage({
       || employee.jobRole.toLowerCase().includes(query);
   });
   const updateDepartmentEmployees = (nextEmployeeIds: number[]) => {
-    onChange(departments.map(item => item.id === department.id
-      ? { ...item, employeeIds: [...new Set(nextEmployeeIds)], employeeCount: nextEmployeeIds.length }
-      : item));
+    onChange(departments.map(item => item.id === department.id ? departmentWithEmployees(item, nextEmployeeIds) : item));
   };
   const dateAdded = department.createdAt
     ? new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(new Date(department.createdAt))
@@ -508,7 +482,7 @@ export function DepartmentDetailsPage({
               <span>HOD: {department.manager ?? "Not assigned"}</span>
             </div>
           </div>
-          <Button type="button" size="sm" onClick={() => setAddingEmployees(true)}><UserPlus /> Manage Employees</Button>
+          <Button type="button" size="sm" onClick={onManageEmployees}><UserPlus /> Manage Employees</Button>
         </div>
 
         <section className="overflow-hidden rounded-2xl border border-border" style={{ background: C.white }}>
@@ -566,7 +540,6 @@ export function DepartmentDetailsPage({
         </section>
       </div>
 
-      <DepartmentEmployeesDialog department={addingEmployees ? department : null} onOpenChange={setAddingEmployees} onSave={updateDepartmentEmployees} />
       <AlertDialog open={Boolean(removingEmployee)} onOpenChange={open => { if (!open) setRemovingEmployee(null); }}>
         <AlertDialogContent className="bg-white font-['Poppins']">
           <AlertDialogHeader>

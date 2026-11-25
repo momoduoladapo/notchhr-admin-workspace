@@ -478,7 +478,7 @@ export function EmployeeTransferPage({
 }) {
   const [records, setRecords] = useState<TransferRecord[]>(() => {
     try {
-      const stored = sessionStorage.getItem("notchhr-transfers-prototype-v1");
+      const stored = sessionStorage.getItem("notchhr-transfers-prototype-v2");
       if (!stored) return DEFAULT_TRANSFERS;
       const parsed = JSON.parse(stored);
       return Array.isArray(parsed) ? parsed : DEFAULT_TRANSFERS;
@@ -496,7 +496,7 @@ export function EmployeeTransferPage({
   const pageSize = 4;
 
   useEffect(() => {
-    sessionStorage.setItem("notchhr-transfers-prototype-v1", JSON.stringify(records));
+    sessionStorage.setItem("notchhr-transfers-prototype-v2", JSON.stringify(records));
   }, [records]);
 
   const summary = {

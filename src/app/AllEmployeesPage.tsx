@@ -12,7 +12,9 @@ import { TableSkeleton } from "@/components/ui/LoadingSkeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Button } from "./components/ui/button";
 import { Checkbox } from "./components/ui/checkbox";
-import { EmployeeAvatar, employeePhoto } from "./components/EmployeeAvatar";
+import { EmployeeAvatar } from "./components/EmployeeAvatar";
+import { EMPLOYEES, FORMER_EMPLOYEES, type Employee } from "./workforce";
+import { categoryLabel, employmentTypeOf } from "./employmentType";
 import {
   Select,
   SelectContent,
@@ -22,166 +24,7 @@ import {
 } from "./components/ui/select";
 
 // ─── Dataset ──────────────────────────────────────────────────────────────────
-const BASE_EMPLOYEES = [
-  {
-    id: 1,  firstName: "Esther",  lastName: "Sos",
-    email: "kentjohn165+1@gmail.com",      type: "clocked",
-    jobRole: "", team: "",
-    cadre: "",                  state: "",        country: "Nigeria",
-    status: "Active Employee",         terminationStatus: "Active",
-    department: "No Department",              branch: "No Branch",
-    annualSalary: "",         category: "",          createdAt: "Feb 3, 2025",
-    profile: 100, salary: "*************", staffId: "No Staff ID",
-    avatar: employeePhoto("Esther Sos"),
-  },
-  {
-    id: 2,  firstName: "Chika",    lastName: "Oseni",
-    email: "ooseni@atb.tech",          type: "clocked",
-    jobRole: "Back-end Developer",     team: "",
-    cadre: "",                         state: "",             country: "",
-    status: "Active Employee",         terminationStatus: "Active",
-    department: "MOBILE",              branch: "eeffff",
-    annualSalary: "₦3,600,000.00",     category: "",          createdAt: "Apr 25, 2023",
-    profile: 100, salary: "***************", staffId: "LAC/2025",
-    avatar: employeePhoto("Chika Oseni"),
-  },
-  {
-    id: 3,  firstName: "Sarah",    lastName: "NewOrg",
-    email: "sarah@myxalary.com",       type: "clocked",
-    jobRole: "",                       team: "",
-    cadre: "consultant 1",             state: "",             country: "",
-    status: "Inactive Employee",       terminationStatus: "Terminated",
-    department: "MOBILE",              branch: "IKOYI BRANCH",
-    annualSalary: "",                  category: "",          createdAt: "May 8, 2023",
-    profile: 93,  salary: "*********",     staffId: "Testfghj",
-    avatar: employeePhoto("Sarah NewOrg"),
-  },
-  {
-    id: 4,  firstName: "Idris",    lastName: "Adeniji",
-    email: "soyebola@atb.tech",        type: "clocked",
-    jobRole: "Marketing Executive",    team: "",
-    cadre: "",                         state: "Lagos",        country: "Norway",
-    status: "Inactive Employee",       terminationStatus: "Terminated",
-    department: "INTELLECTUAL P",      branch: "IKOYI BRANCH",
-    annualSalary: "₦3,600,000.00",     category: "",          createdAt: "May 15, 2023",
-    profile: 100, salary: "***************", staffId: "1",
-    avatar: employeePhoto("Idris Adeniji"),
-  },
-  {
-    id: 5,  firstName: "Ahmad",    lastName: "Adeniji",
-    email: "idrisade@atbtechsoft.com", type: "clocked",
-    jobRole: "Quality Manager",        team: "TEST TEAM 2026",
-    cadre: "consultant 1",             state: "Lagos",        country: "Norway",
-    status: "Active Employee",         terminationStatus: "Active",
-    department: "SpaceX",              branch: "HYBRID",
-    annualSalary: "₦7,200.00",         category: "",          createdAt: "May 15, 2023",
-    profile: 100, salary: "***********", staffId: "2",
-    avatar: employeePhoto("Ahmad Adeniji"),
-  },
-  {
-    id: 6,  firstName: "Eyimofe",  lastName: "Adeniji",
-    email: "bayp@gmail.com",           type: "clocked",
-    jobRole: "",                       team: "FOOD PRODUCTION TEAM",
-    cadre: "SUPREME",                  state: "Lagos",        country: "Norway",
-    status: "Active Employee",         terminationStatus: "Active",
-    department: "Simeon Group",        branch: "No Branch",
-    annualSalary: "₦7,200.00",         category: "",          createdAt: "May 15, 2023",
-    profile: 100, salary: "***********", staffId: "3",
-    avatar: employeePhoto("Eyimofe Adeniji"),
-  },
-  {
-    id: 7,  firstName: "Kenny",    lastName: "Adeniji",
-    email: "deniji@atbtechsoft.com",   type: "clocked",
-    jobRole: "Marketing Executive",    team: "Night Shift",
-    cadre: "",                         state: "Lagos",        country: "Norway",
-    status: "Active Employee",         terminationStatus: "Active",
-    department: "MOBILE",              branch: "Adenuga Simeon Billionaire ti",
-    annualSalary: "₦12,004,800.00",    category: "",          createdAt: "May 15, 2023",
-    profile: 100, salary: "****************", staffId: "4",
-    avatar: employeePhoto("Kenny Adeniji"),
-  },
-  {
-    id: 8,  firstName: "Victoria", lastName: "Adeniji",
-    email: "ooseni@atbtechsoft.com",   type: "clocked",
-    jobRole: "",                       team: "Night Shift",
-    cadre: "Bill.",                    state: "Lagos",        country: "Norway",
-    status: "Active Employee",         terminationStatus: "Active",
-    department: "SALES",               branch: "IKOYI BRANCH",
-    annualSalary: "₦7,200.00",         category: "",          createdAt: "May 15, 2023",
-    profile: 100, salary: "***********", staffId: "5",
-    avatar: employeePhoto("Victoria Adeniji"),
-  },
-  {
-    id: 9,  firstName: "Folashade",lastName: "Adeniji",
-    email: "ooseni+2@atbtechsoft.com", type: "clocked",
-    jobRole: "QA Engineer",            team: "Night Shift",
-    cadre: "consultant 1",             state: "Lagos",        country: "Norway",
-    status: "Active Employee",         terminationStatus: "Active",
-    department: "SALES",               branch: "IKOYI BRANCH",
-    annualSalary: "₦7,200.00",         category: "",          createdAt: "May 15, 2023",
-    profile: 100, salary: "***********", staffId: "6",
-    avatar: employeePhoto("Folashade Adeniji"),
-  },
-  {
-    id: 10, firstName: "PETER",    lastName: "PETER",
-    email: "soyebola+009@atb.tech",    type: "clocked",
-    jobRole: "Budget Analyst",         team: "",
-    cadre: "MFONMA",                   state: "",             country: "",
-    status: "Inactive Employee",       terminationStatus: "Terminated",
-    department: "Cinematography",      branch: "SpaceY",
-    annualSalary: "₦1,000,000.00",     category: "",          createdAt: "Jun 1, 2023",
-    profile: 100, salary: "**************", staffId: "TEST1234",
-    avatar: employeePhoto("PETER PETER"),
-  },
-];
-export type Employee = typeof BASE_EMPLOYEES[0] & { gender: string };
-
-const GENERATED_FIRST_NAMES = ["Amina", "Chinedu", "Tolu", "Mariam", "Daniel", "Ifeoma", "Samuel", "Zainab", "David", "Grace", "Emeka", "Fatima"];
-const GENERATED_LAST_NAMES = ["Adeyemi", "Okafor", "Bello", "Eze", "Johnson", "Olawale", "Ibrahim", "Nwosu", "Adebayo", "Danladi"];
-const GENERATED_DEPARTMENTS = ["Engineering", "Finance", "People and Culture", "Sales", "Marketing", "Operations", "Customer Support", "Legal"];
-const GENERATED_BRANCHES = ["Head Office", "IKOYI BRANCH", "ABUJA", "Port Harcourt", "HYBRID"];
-const GENERATED_ROLES = ["Software Engineer", "HR Associate", "Accountant", "Sales Executive", "Product Designer", "Operations Analyst", "Customer Success Officer", "Legal Associate"];
-const GENERATED_TEAMS = ["Core Platform", "Growth Team", "People Operations", "Finance Operations", "Customer Experience"];
-
-const GENERATED_EMPLOYEES: Employee[] = Array.from({ length: 240 }, (_, index) => {
-  const sequence = index + 11;
-  const firstName = GENERATED_FIRST_NAMES[index % GENERATED_FIRST_NAMES.length];
-  const lastName = GENERATED_LAST_NAMES[Math.floor(index / GENERATED_FIRST_NAMES.length) % GENERATED_LAST_NAMES.length];
-  const active = index % 5 !== 0;
-  const profile = index % 4 === 0 ? 92 : 100;
-
-  return {
-    id: sequence,
-    firstName,
-    lastName,
-    email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}${sequence}@notchhr.demo`,
-    type: index % 7 === 0 ? "remote" : "clocked",
-    jobRole: GENERATED_ROLES[index % GENERATED_ROLES.length],
-    team: GENERATED_TEAMS[index % GENERATED_TEAMS.length],
-    cadre: `Level ${(index % 6) + 1}`,
-    state: index % 3 === 0 ? "Abuja" : "Lagos",
-    country: "Nigeria",
-    status: active ? "Active Employee" : "Inactive Employee",
-    terminationStatus: active ? "Active" : "Terminated",
-    department: GENERATED_DEPARTMENTS[index % GENERATED_DEPARTMENTS.length],
-    branch: GENERATED_BRANCHES[index % GENERATED_BRANCHES.length],
-    annualSalary: `₦${(1_800_000 + (index % 12) * 350_000).toLocaleString()}.00`,
-    category: index % 2 === 0 ? "Full Time" : "Contract",
-    gender: index % 3 === 0 ? "Male" : index % 3 === 1 ? "Female" : "Not specified",
-    createdAt: `Jun ${(index % 28) + 1}, 2025`,
-    profile,
-    salary: "***************",
-    staffId: `NTH/${String(sequence).padStart(4, "0")}`,
-    avatar: employeePhoto(`${firstName} ${lastName}`),
-  };
-});
-
-const BASE_EMPLOYEES_WITH_GENDER: Employee[] = BASE_EMPLOYEES.map((employee, index) => ({
-  ...employee,
-  gender: index % 3 === 0 ? "Female" : index % 3 === 1 ? "Male" : "Not specified",
-}));
-
-export const EMPLOYEES: Employee[] = [...BASE_EMPLOYEES_WITH_GENDER, ...GENERATED_EMPLOYEES];
+export { EMPLOYEES, type Employee } from "./workforce";
 
 // ─── xlsx base64 (real OOXML zip) ─────────────────────────────────────────────
 const XLSX_B64 = "UEsDBBQAAAAAAAAAAADZsRmVvAIAALwCAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbDw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IlVURi04IiBzdGFuZGFsb25lPSJ5ZXMiPz4KPFR5cGVzIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5vcGVueG1sZm9ybWF0cy5vcmcvcGFja2FnZS8yMDA2L2NvbnRlbnQtdHlwZXMiPgo8RGVmYXVsdCBFeHRlbnNpb249InJlbHMiIENvbnRlbnRUeXBlPSJhcHBsaWNhdGlvbi92bmQub3BlbnhtbGZvcm1hdHMtcGFja2FnZS5yZWxhdGlvbnNoaXBzK3htbCIvPgo8RGVmYXVsdCBFeHRlbnNpb249InhtbCIgQ29udGVudFR5cGU9ImFwcGxpY2F0aW9uL3htbCIvPgo8T3ZlcnJpZGUgUGFydE5hbWU9Ii94bC93b3JrYm9vay54bWwiIENvbnRlbnRUeXBlPSJhcHBsaWNhdGlvbi92bmQub3BlbnhtbGZvcm1hdHMtb2ZmaWNlZG9jdW1lbnQuc3ByZWFkc2hlZXRtbC5zaGVldC5tYWluK3htbCIvPgo8T3ZlcnJpZGUgUGFydE5hbWU9Ii94bC93b3Jrc2hlZXRzL3NoZWV0MS54bWwiIENvbnRlbnRUeXBlPSJhcHBsaWNhdGlvbi92bmQub3BlbnhtbGZvcm1hdHMtb2ZmaWNlZG9jdW1lbnQuc3ByZWFkc2hlZXRtbC53b3Jrc2hlZXQreG1sIi8+CjxPdmVycmlkZSBQYXJ0TmFtZT0iL3hsL3NoYXJlZFN0cmluZ3MueG1sIiBDb250ZW50VHlwZT0iYXBwbGljYXRpb24vdm5kLm9wZW54bWxmb3JtYXRzLW9mZmljZWRvY3VtZW50LnNwcmVhZHNoZWV0bWwuc2hhcmVkU3RyaW5ncyt4bWwiLz4KPC9UeXBlcz5QSwMEFAAAAAAAAAAAAH5vwIUqAQAAKgEAAAsAAABfcmVscy8ucmVsczw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IlVURi04IiBzdGFuZGFsb25lPSJ5ZXMiPz4KPFJlbGF0aW9uc2hpcHMgeG1sbnM9Imh0dHA6Ly9zY2hlbWFzLm9wZW54bWxmb3JtYXRzLm9yZy9wYWNrYWdlLzIwMDYvcmVsYXRpb25zaGlwcyI+CjxSZWxhdGlvbnNoaXAgSWQ9InJJZDEiIFR5cGU9Imh0dHA6Ly9zY2hlbWFzLm9wZW54bWxmb3JtYXRzLm9yZy9vZmZpY2VEb2N1bWVudC8yMDA2L3JlbGF0aW9uc2hpcHMvb2ZmaWNlRG9jdW1lbnQiIFRhcmdldD0ieGwvd29ya2Jvb2sueG1sIi8+CjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAAAAAAF2R7QMnAQAAJwEAAA8AAAB4bC93b3JrYm9vay54bWw8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCIgc3RhbmRhbG9uZT0ieWVzIj8+Cjx3b3JrYm9vayB4bWxucz0iaHR0cDovL3NjaGVtYXMub3BlbnhtbGZvcm1hdHMub3JnL3NwcmVhZHNoZWV0bWwvMjAwNi9tYWluIiB4bWxuczpyPSJodHRwOi8vc2NoZW1hcy5vcGVueG1sZm9ybWF0cy5vcmcvb2ZmaWNlRG9jdW1lbnQvMjAwNi9yZWxhdGlvbnNoaXBzIj4KPHNoZWV0cz48c2hlZXQgbmFtZT0iU2FsYXJ5IFRlbXBsYXRlIiBzaGVldElkPSIxIiByOmlkPSJySWQxIi8+PC9zaGVldHM+Cjwvd29ya2Jvb2s+UEsDBBQAAAAAAAAAAAAv048puQEAALkBAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHM8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCIgc3RhbmRhbG9uZT0ieWVzIj8+CjxSZWxhdGlvbnNoaXBzIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5vcGVueG1sZm9ybWF0cy5vcmcvcGFja2FnZS8yMDA2L3JlbGF0aW9uc2hpcHMiPgo8UmVsYXRpb25zaGlwIElkPSJySWQxIiBUeXBlPSJodHRwOi8vc2NoZW1hcy5vcGVueG1sZm9ybWF0cy5vcmcvb2ZmaWNlRG9jdW1lbnQvMjAwNi9yZWxhdGlvbnNoaXBzL3dvcmtzaGVldCIgVGFyZ2V0PSJ3b3Jrc2hlZXRzL3NoZWV0MS54bWwiLz4KPFJlbGF0aW9uc2hpcCBJZD0icklkMiIgVHlwZT0iaHR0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";
@@ -519,7 +362,10 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
     window.addEventListener("mouseup", onUp);
   };
 
-  const filtered = EMPLOYEES.filter(e => {
+  // The directory lists current employees. Choosing a leaver status (for example
+  // Resigned) under Termination Status lists former employees instead.
+  const directory = FORMER_EMPLOYEES.some(e => e.terminationStatus === employeeFilters.terminationStatus) ? FORMER_EMPLOYEES : EMPLOYEES;
+  const filtered = directory.filter(e => {
     const q = search.toLowerCase();
     const matchQ = !q
       || e.firstName.toLowerCase().includes(q)
@@ -537,7 +383,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
   });
   const employeeFilterOptions = EMPLOYEE_FILTER_META.reduce((options, { key }) => ({
     ...options,
-    [key]: [...new Set(EMPLOYEES.map(employee => employee[key as keyof typeof employee]).filter(Boolean).map(String))].sort(),
+    [key]: [...new Set((key === "terminationStatus" ? [...EMPLOYEES, ...FORMER_EMPLOYEES] : EMPLOYEES).map(employee => employee[key as keyof typeof employee]).filter(Boolean).map(String))].sort(),
   }), {} as Record<EmployeeFilterKey, string[]>);
   const activeEmployeeFilterCount = EMPLOYEE_FILTER_META.filter(({ key }) => employeeFilters[key] !== "All").length;
 
@@ -749,7 +595,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                 </SelectTrigger>
                 <SelectContent className="font-['Poppins']">
                   <SelectItem value="All">All {label}</SelectItem>
-                  {employeeFilterOptions[key].map(option => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                  {employeeFilterOptions[key].map(option => <SelectItem key={option} value={option}>{key === "category" ? categoryLabel(option) : option}</SelectItem>)}
                 </SelectContent>
               </Select>
               ))}
@@ -804,9 +650,9 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
               const compactHeaders = [
                 { key: "firstName", label: "Employee", width: "20%" },
                 { key: "email", label: "Email", width: "20%" },
-                { key: "department", label: "Department", width: "12%" },
                 { key: "jobRole", label: "Job Title", width: "14%" },
-                { key: "type", label: "Employment Type", width: "11%" },
+                { key: "category", label: "Employment Type", width: "11%" },
+                { key: "department", label: "Department", width: "12%" },
                 { key: "branch", label: "Work Location", width: "11%" },
                 { key: "status", label: "Status", width: "8%" },
                 { key: "actions", label: "Actions", width: "4%" },
@@ -900,15 +746,15 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                                 </div>
                               </td>
                               <td className="px-3 py-2.5 text-[10px]">
-                                <div className="truncate" style={{ color: C.tertiary }} title={emp.department || "—"}><Cell value={emp.department} /></div>
-                              </td>
-                              <td className="px-3 py-2.5 text-[10px]">
                                 <div className="truncate" style={{ color: C.tertiary }} title={emp.jobRole || "—"}><Cell value={emp.jobRole} /></div>
                               </td>
                               <td className="px-3 py-2.5" onClick={event => event.stopPropagation()}>
-                                <span className="inline-flex max-w-full px-2 py-0.5 rounded-md text-[9px] font-semibold truncate" style={{ background: C.purple100, color: C.purple }} title={emp.type}>
-                                  {emp.type}
+                                <span className="inline-flex max-w-full px-2 py-0.5 rounded-md text-[9px] font-semibold truncate" style={{ background: C.purple100, color: C.purple }} title={emp.category ? `Recorded category: ${emp.category}` : "No category recorded"}>
+                                  {employmentTypeOf(emp.category)}
                                 </span>
+                              </td>
+                              <td className="px-3 py-2.5 text-[10px]">
+                                <div className="truncate" style={{ color: C.tertiary }} title={emp.department || "—"}><Cell value={emp.department} /></div>
                               </td>
                               <td className="px-3 py-2.5 text-[10px]">
                                 <div className="truncate" style={{ color: C.tertiary }} title={emp.branch || emp.state || "—"}>
@@ -992,12 +838,12 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
               { key: "jobRole", width: 176 },
               { key: "team", width: 120 },
               { key: "cadre", width: 88 },
+              { key: "department", width: 126 },
+              { key: "branch", width: 118 },
               { key: "state", width: 72 },
               { key: "country", width: 80 },
               { key: "status", width: 112 },
               { key: "terminationStatus", width: 94 },
-              { key: "department", width: 126 },
-              { key: "branch", width: 118 },
               { key: "annualSalary", width: 108 },
               { key: "category", width: 78 },
               { key: "staffId", width: 94 },
@@ -1040,12 +886,12 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                           { k: "jobRole",      label: "Job Role"      },
                           { k: "team",         label: "Team"          },
                           { k: "cadre",        label: "Cadre"         },
+                          { k: "department",   label: "Department"    },
+                          { k: "branch",       label: "Branch"        },
                           { k: "state",        label: "State"         },
                           { k: "country",      label: "Country"       },
                           { k: "status",       label: "Status"        },
                           { k: "terminationStatus", label: "Termination" },
-                          { k: "department",   label: "Department"    },
-                          { k: "branch",       label: "Branch"        },
                           { k: "annualSalary", label: "Annual Salary" },
                           { k: "category",     label: "Category"      },
                           { k: "staffId",      label: "Employee ID"   },
@@ -1116,14 +962,14 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                             <td className={`${pad} text-[11px]`} style={{ color: C.tertiary, ...trunc }} title={emp.jobRole || "—"}><Cell value={emp.jobRole} /></td>
                             <td className={`${pad} text-[11px]`} style={trunc} title={emp.team || "—"}><Cell value={emp.team} /></td>
                             <td className={`${pad} text-[11px]`} style={trunc} title={emp.cadre || "—"}><Cell value={emp.cadre} /></td>
+                            <td className={`${pad} text-[11px]`} style={trunc} title={emp.department || "—"}><Cell value={emp.department} /></td>
+                            <td className={`${pad} text-[11px]`} style={trunc} title={emp.branch || "—"}><Cell value={emp.branch} /></td>
                             <td className={`${pad} text-[11px]`} style={trunc} title={emp.state || "—"}><Cell value={emp.state} /></td>
                             <td className={`${pad} text-[11px]`} style={trunc} title={emp.country || "—"}><Cell value={emp.country} /></td>
                             <td className={`${pad}`} style={trunc}><StatusBadge status={emp.status} /></td>
                             <td className={`${pad}`} style={trunc}><TermBadge status={emp.terminationStatus} /></td>
-                            <td className={`${pad} text-[11px]`} style={trunc} title={emp.department || "—"}><Cell value={emp.department} /></td>
-                            <td className={`${pad} text-[11px]`} style={trunc} title={emp.branch || "—"}><Cell value={emp.branch} /></td>
                             <td className={`${pad} text-[11px] font-medium`} style={{ color: C.tertiary, ...trunc }} title={emp.annualSalary || "—"}><Cell value={emp.annualSalary} /></td>
-                            <td className={`${pad} text-[11px]`} style={trunc} title={emp.category || "—"}><Cell value={emp.category} /></td>
+                            <td className={`${pad} text-[11px]`} style={trunc} title={categoryLabel(emp.category) || "—"}><Cell value={categoryLabel(emp.category)} /></td>
                             <td className={`${pad} text-[11px]`} style={{ color: C.tertiary, ...trunc }}>{emp.staffId}</td>
                             <td className={`${pad} text-[11px]`} style={{ color: C.tertiary400, ...trunc }}>{emp.createdAt}</td>
 
@@ -1274,7 +1120,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                         <div className="px-4 py-3 flex flex-col gap-2">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[9px] font-semibold uppercase tracking-wide flex-shrink-0" style={{ color: C.tertiary300 }}>Monthly Salary</span>
-                            <span className="text-[10px] font-mono tracking-widest" style={{ color: C.tertiary300 }}>{emp.salary}</span>
+                            <span className="text-[10px] font-mono tracking-widest" style={{ color: C.tertiary300 }}>{emp.salary || "Vendor-paid"}</span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[9px] font-semibold uppercase tracking-wide flex-shrink-0" style={{ color: C.tertiary300 }}>Staff ID</span>

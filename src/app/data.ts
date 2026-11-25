@@ -167,75 +167,10 @@ export const ORG_ACCOUNTS: OrgAccount[] = [
 ];
 
 // ─── Admin dashboard data ─────────────────────────────────────────────────────
-export const ADMIN_KPI_STATS = [
-  { label: "Total Employees",   value: "248", trend: "+12.5%", compare: "vs last month", status: "Growing",       trendUp: true,  statusType: "success" },
-  { label: "Active Employees",  value: "231", trend: "+8.3%",  compare: "vs last month", status: "Monitor Closely", trendUp: true, statusType: "warning" },
-  { label: "Total Departments", value: "12",  trend: "+2",     compare: "this quarter",  status: "Stable",        trendUp: true,  statusType: "neutral" },
-  { label: "New Hires",         value: "18",  trend: "+6",     compare: "vs last month", status: "Ahead of Plan", trendUp: true,  statusType: "info"    },
-  { label: "Exits",             value: "5",   trend: "-2",     compare: "vs last month", status: "Attrition Risk", trendUp: false, statusType: "danger"  },
-];
 
-export const GROWTH_DATA_FULL = [
-  { month: "Jul 25", employees: 178 }, { month: "Aug 25", employees: 185 },
-  { month: "Sep 25", employees: 190 }, { month: "Oct 25", employees: 196 },
-  { month: "Nov 25", employees: 201 }, { month: "Dec 25", employees: 204 },
-  { month: "Jan 26", employees: 198 }, { month: "Feb 26", employees: 205 },
-  { month: "Mar 26", employees: 211 }, { month: "Apr 26", employees: 220 },
-  { month: "May 26", employees: 238 }, { month: "Jun 26", employees: 248 },
-  { month: "Jul 26", employees: 254 },
-];
-export const GROWTH_DATA = GROWTH_DATA_FULL.slice(-6);
-
-export const DEPT_DATA = [
-  { name: "Engineering",      value: 12, color: C.purple      },
-  { name: "Sales & Marketing",value: 22, color: C.magenta     },
-  { name: "Finance",          value: 12, color: C.purple300   },
-  { name: "HR",               value: 12, color: C.tertiary400 },
-  { name: "Operations",       value: 7,  color: C.tertiary    },
-  { name: "Others",           value: 7,  color: C.purple200   },
-];
-export const DEPT_TOTAL = 72;
-
-export const ATTENDANCE_DATA = [
-  { name: "Present",   value: 193, color: "#22c55e" },
-  { name: "Late",      value: 25,  color: "#f59e0b" },
-  { name: "Very Late", value: 8,   color: "#d97706" },
-  { name: "Absent",    value: 13,  color: "#ef4444" },
-];
-export const ATTENDANCE_TOTAL = 239;
-
-export const LEAVE_DATA_ADMIN = [
-  { name: "Annual",    value: 42, color: C.purple      },
-  { name: "Sick",      value: 18, color: C.magenta     },
-  { name: "Maternity", value: 8,  color: C.purple300   },
-  { name: "Unpaid",    value: 5,  color: C.tertiary300 },
-];
-
-export const DEMO_DATA_MAP: Record<string, Array<{ name: string; value: number; color: string }>> = {
-  gender:     [{ name: "Female", value: 70, count: 50, color: C.magenta }, { name: "Male", value: 30, count: 26, color: C.purple }],
-  age:        [{ name: "18–25", value: 25, count: 50, pct: 70, color: C.purple }, { name: "26–34", value: 25, count: 26, pct: 30, color: C.magenta }, { name: "36–45", value: 25, count: 26, pct: 30, color: C.purple300 }, { name: "46+", value: 25, count: 26, pct: 30, color: C.tertiary400 }],
-  location:   [{ name: "Lagos", value: 34, count: 50, pct: 70, color: C.purple }, { name: "Abuja", value: 33, count: 26, pct: 30, color: C.magenta }, { name: "Remote", value: 33, count: 26, pct: 30, color: C.purple300 }],
-  employment: [{ name: "Full-Time", value: 34, count: 50, pct: 70, color: C.purple }, { name: "Contract", value: 33, count: 26, pct: 30, color: C.magenta }, { name: "Intern", value: 33, count: 26, pct: 30, color: C.purple300 }],
-};
 export const DEMO_CATEGORY_LABELS: Record<string, string> = {
   gender: "Gender", age: "Age", location: "Location", employment: "Employment",
 };
-
-export const ADMIN_PENDING_APPROVALS = [
-  { type: "Promotion Requests", count: 4, time: "8 hours ago", icon: Award,    iconBg: C.purple100, iconFg: C.purple  },
-  { type: "Payroll Change",     count: 2, time: "8 hours ago", icon: Banknote, iconBg: S.success50, iconFg: S.success },
-  { type: "Exit Requests",      count: 1, time: "8 hours ago", icon: LogOut,   iconBg: S.error50,   iconFg: S.error   },
-  { type: "Requisition",        count: 1, time: "8 hours ago", icon: FileText, iconBg: S.info50,    iconFg: S.info    },
-];
-
-export const APPROVAL_FREQ_DATA = [
-  { month: "J", requests: 6, approvals: 5 }, { month: "A", requests: 7, approvals: 6 },
-  { month: "S", requests: 7, approvals: 7 }, { month: "O", requests: 7, approvals: 6 },
-  { month: "N", requests: 7, approvals: 7 }, { month: "D", requests: 7, approvals: 6 },
-  { month: "J", requests: 7, approvals: 7 }, { month: "F", requests: 7, approvals: 7 },
-  { month: "M", requests: 8, approvals: 7 }, { month: "A", requests: 8, approvals: 8 },
-  { month: "M", requests: 9, approvals: 8 }, { month: "J", requests: 9, approvals: 8 },
-];
 
 export const ADMIN_QUICK_ACTIONS = [
   { label: "Add Employee",      icon: UserPlus,   toast: "Opening Add Employee…"  },
@@ -283,29 +218,16 @@ export const ONBOARDING_STEPS = [
   { label: "Pending Invitations",   done: false, pct: 0   },
 ];
 
-export const ADMIN_EMPLOYEES = [
-  { name: "Shola Adeleke",  role: "Product Designer",  dept: "Design",      color: C.magenta    },
-  { name: "John Adewale",   role: "Frontend Engineer", dept: "Engineering", color: C.purple     },
-  { name: "Grace Okafor",   role: "HR Analyst",        dept: "HR & Admin",  color: C.tertiary400},
-  { name: "Natalie Cooper", role: "UI Designer",       dept: "Design",      color: C.purple300  },
-  { name: "James Obi",      role: "Backend Engineer",  dept: "Engineering", color: C.purple     },
-  { name: "Sarah Mensah",   role: "Product Manager",   dept: "Product",     color: C.magenta    },
-  { name: "Emeka Peters",   role: "Data Analyst",      dept: "Engineering", color: C.tertiary   },
-  { name: "Amaka Eze",      role: "Eng. Manager",      dept: "Engineering", color: C.purple     },
-  { name: "Daniel Eze",     role: "DevOps Engineer",   dept: "Engineering", color: C.purple800  },
-  { name: "Tolu Fashola",   role: "Marketing Lead",    dept: "Marketing",   color: C.magenta800 },
-];
-
 // ─── Employee scenario data ───────────────────────────────────────────────────
 export type AnnouncementIcon = "Users" | "FileText" | "MessageCircle" | "Heart" | "Star" | "Bell" | "Calendar" | "Laptop" | "Briefcase" | "Award" | "Info" | "CheckSquare";
 export const ANNOUNCEMENTS: Record<ScenarioId, Array<{ title: string; date: string; icon: AnnouncementIcon; iconBg: string; iconFg: string }>> = {
   1: [
-    { title: "New HR Manager Joins the Team",          date: "June 19, 2025", icon: "Users",         iconBg: C.purple100,  iconFg: C.purple  },
-    { title: "Office Policy Update for All Employees", date: "June 18, 2025", icon: "FileText",      iconBg: S.info50,     iconFg: S.info    },
-    { title: "Q&A Session on Workplace Policy",        date: "June 15, 2025", icon: "MessageCircle", iconBg: C.magenta100, iconFg: C.magenta },
-    { title: "Staff Welfare Initiative Launched",      date: "June 12, 2025", icon: "Heart",         iconBg: S.success50,  iconFg: S.success },
-    { title: "Annual Company Retreat — Save the Date", date: "June 10, 2025", icon: "Award",         iconBg: C.magenta100, iconFg: C.magenta },
-    { title: "Health & Wellness Week — Aug 18 to 22",  date: "Aug 8, 2025",   icon: "Heart",         iconBg: S.success50,  iconFg: S.success },
+    { title: "New HR Manager Joins the Team",          date: "November 24, 2026", icon: "Users",         iconBg: C.purple100,  iconFg: C.purple  },
+    { title: "Office Policy Update for All Employees", date: "November 20, 2026", icon: "FileText",      iconBg: S.info50,     iconFg: S.info    },
+    { title: "Q&A Session on Workplace Policy",        date: "November 16, 2026", icon: "MessageCircle", iconBg: C.magenta100, iconFg: C.magenta },
+    { title: "Staff Welfare Initiative Launched",      date: "November 12, 2026", icon: "Heart",         iconBg: S.success50,  iconFg: S.success },
+    { title: "Annual Company Retreat — Save the Date", date: "November 9, 2026", icon: "Award",         iconBg: C.magenta100, iconFg: C.magenta },
+    { title: "Health & Wellness Week — Aug 18 to 22",  date: "November 5, 2026",   icon: "Heart",         iconBg: S.success50,  iconFg: S.success },
   ],
   2: [
     { title: `Welcome, ${EMPLOYEE[2].name} — ${EMPLOYEE[2].role}!`, date: "July 15, 2025", icon: "Star",     iconBg: C.magenta100, iconFg: C.magenta },
@@ -470,42 +392,6 @@ export const TEAM: Record<ScenarioId, { manager: { name: string; role: string };
     ],
   },
 };
-
-export const ON_LEAVE = [
-  { name: "John Adewale",  role: "Product Designer",  dept: "Design",      cadre: "Mid-level", from: "Jun 18", to: "Jun 25", color: C.purple  },
-  { name: "Grace Okafor",  role: "Frontend Engineer", dept: "Engineering", cadre: "Senior",    from: "Jun 20", to: "Jun 27", color: C.magenta },
-  { name: "Emeka Peters",  role: "HR Analyst",        dept: "HR",          cadre: "Junior",    from: "Jun 22", to: "Jun 24", color: "#f97316" },
-  { name: "Tunde Balogun", role: "DevOps Engineer",   dept: "Engineering", cadre: "Mid-level", from: "Jun 24", to: "Jul 4",  color: "#22c55e" },
-  { name: "Chisom Nwosu",  role: "UX Researcher",     dept: "Design",      cadre: "Senior",    from: "Jun 25", to: "Jul 2",  color: S.info    },
-];
-export const DIRECTORY = [
-  { name: "Natalie Cooper", role: "UI Designer",      dept: "Design",      color: C.purple   },
-  { name: "James Obi",      role: "Backend Engineer", dept: "Engineering", color: C.magenta  },
-  { name: "Sarah Mensah",   role: "Product Manager",  dept: "Product",     color: "#22c55e"  },
-  { name: "Emeka Peters",   role: "HR Analyst",       dept: "HR",          color: "#f97316"  },
-  { name: "Daniel Eze",     role: "Data Analyst",     dept: "Analytics",   color: C.tertiary },
-];
-export const HOLIDAYS = [
-  { name: "Democracy Day",    date: "Jun 12",    type: "Public" },
-  { name: "Eid el-Kabir",    date: "Jun 28–29", type: "Public" },
-  { name: "Independence Day", date: "Oct 1",     type: "Public" },
-  { name: "Christmas Day",    date: "Dec 25",    type: "Public" },
-  { name: "New Year's Day",   date: "Jan 1",     type: "Public" },
-];
-export const ANNIVERSARIES = [
-  { name: "Emeka Peters",   role: "HR Analyst",        years: 3, color: "#f97316" },
-  { name: "Grace Okafor",   role: "Frontend Engineer", years: 5, color: C.magenta },
-  { name: "Daniel Eze",     role: "Data Analyst",      years: 2, color: S.info    },
-  { name: "Tunde Balogun",  role: "DevOps Engineer",   years: 1, color: "#22c55e" },
-  { name: "Natalie Cooper", role: "UI Designer",       years: 4, color: C.purple  },
-];
-export const BIRTHDAYS = [
-  { name: "Amaka Eze",    role: "Engineering Manager", date: "Jul 18", color: C.purple  },
-  { name: "Daniel Eze",   role: "Data Analyst",        date: "Jul 22", color: S.info    },
-  { name: "Sarah Mensah", role: "Product Manager",     date: "Aug 3",  color: C.magenta },
-  { name: "James Obi",    role: "Backend Engineer",    date: "Aug 14", color: "#f97316" },
-  { name: "Chisom Nwosu", role: "UX Researcher",       date: "Sep 2",  color: "#22c55e" },
-];
 
 // ─── Extended module data ─────────────────────────────────────────────────────
 export const KPI_DATA: Record<ScenarioId, Array<{ label: string; value: string; delta: string; good: boolean | null }> | null> = {

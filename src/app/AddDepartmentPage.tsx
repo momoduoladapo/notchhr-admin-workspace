@@ -50,6 +50,7 @@ import { C, type ViewMode } from "./tokens"
 import { getDepartmentInitials, type DepartmentRecord } from "./departments"
 import { EmployeeAvatar } from "./components/EmployeeAvatar"
 import type { EmployeeProfileReference } from "./employeeProfileNavigation"
+import { EMPLOYEES } from "./workforce"
 
 type OrganisationEmployee = {
   id: number
@@ -60,86 +61,13 @@ type OrganisationEmployee = {
   isDemo?: boolean
 }
 
-const PROVIDED_EMPLOYEES: OrganisationEmployee[] = [
-  { id: 1, name: "Test Att", jobRole: "---", branch: "---", department: "---" },
-  {
-    id: 2,
-    name: "Perfection Tester",
-    jobRole: "Business Development Manager III",
-    branch: "---",
-    department: "---",
-  },
-  {
-    id: 3,
-    name: "Thomas Ejembi",
-    jobRole: "Software Engineer",
-    branch: "---",
-    department: "DEVELOPMENT",
-  },
-  {
-    id: 4,
-    name: "Abiodun Adesina",
-    jobRole: "Software Engineer",
-    branch: "---",
-    department: "Administration",
-  },
-  {
-    id: 5,
-    name: "Hannah Ferdi",
-    jobRole: "Software Engineer",
-    branch: "---",
-    department: "---",
-  },
-  {
-    id: 6,
-    name: "Gemini Gem",
-    jobRole: "Senior Business Manager",
-    branch: "---",
-    department: "---",
-  },
-  {
-    id: 7,
-    name: "Joy Chuks",
-    jobRole: "Test Job Role",
-    branch: "---",
-    department: "---",
-  },
-  {
-    id: 8,
-    name: "dfefgrth fgrfgtrr",
-    jobRole: "---",
-    branch: "---",
-    department: "---",
-  },
-  {
-    id: 9,
-    name: "Michelle Jackson",
-    jobRole: "---",
-    branch: "HYBRID",
-    department: "MOBILE",
-  },
-  {
-    id: 10,
-    name: "Stanley Zinachi",
-    jobRole: "---",
-    branch: "---",
-    department: "INTELLECTUAL P",
-  },
-]
-
-const DEMO_EMPLOYEES: OrganisationEmployee[] = Array.from(
-  { length: 20 },
-  (_, index) => ({
-    id: index + 11,
-    name: `Demo Employee ${String(index + 1).padStart(2, "0")}`,
-    jobRole: "Demo record",
-    branch: "---",
-    department: "NOT AN ACTUAL EMPLOYEE",
-    isDemo: true,
-  }),
-)
-
-const MOCK_EMPLOYEES = [...PROVIDED_EMPLOYEES, ...DEMO_EMPLOYEES]
+const MOCK_EMPLOYEES: OrganisationEmployee[] = EMPLOYEES.map((employee) => ({
+  id: employee.id,
+  name: `${employee.firstName} ${employee.lastName}`,
+  jobRole: employee.jobRole,
+  branch: employee.branch,
+  department: employee.department,
+}))
 const EMPLOYEES_PER_PAGE = 10
 
 const MOCK_JOB_ROLES = [

@@ -27,6 +27,7 @@ import type { BranchRecord } from "./branches";
 import type { BusinessUnitRecord } from "./businessUnits";
 import type { DivisionRecord } from "./divisions";
 import { downloadEmployeeTemplate } from "./employeeTemplate";
+import { employmentTypeOf } from "./employmentType";
 import { C, S, type ViewMode } from "./tokens";
 
 type Option = { value: string; label: string };
@@ -306,7 +307,7 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
           <div className="text-[13px] font-semibold mb-3" style={{ color: C.tertiary800 }}>Employee Type</div>
           <Field label="Select Employee Type" required error={errors.employeeType}>
             <RadioGroup value={form.employeeType ?? ""} onValueChange={setEmployeeType} className="flex flex-wrap gap-5 mt-2">
-              <Label className="flex items-center gap-2 text-[10px] font-normal cursor-pointer"><RadioGroupItem value="Full-time Employee" /> Full-time Employee</Label>
+              <Label className="flex items-center gap-2 text-[10px] font-normal cursor-pointer"><RadioGroupItem value="Full-time Employee" /> Fulltime Employee</Label>
               <Label className="flex items-center gap-2 text-[10px] font-normal cursor-pointer"><RadioGroupItem value="Outsourced Employee" /> Outsourced Employee</Label>
             </RadioGroup>
           </Field>
@@ -636,7 +637,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
                       <ChevronDown className={`size-4 flex-shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[12px] font-bold" style={{ color: C.tertiary800 }}>Employee {index + 1}</span>
-                        <span className="block truncate text-[9px] font-normal" style={{ color: C.tertiary400 }}>{summary} · {entry.form.employeeType ?? "Select employee type"}</span>
+                        <span className="block truncate text-[9px] font-normal" style={{ color: C.tertiary400 }}>{summary} · {entry.form.employeeType ? `${employmentTypeOf(entry.form.employeeType)} Employee` : "Select employee type"}</span>
                       </span>
                       {errorCount > 0 && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[9px] text-destructive">{errorCount} errors</span>}
                     </Button>

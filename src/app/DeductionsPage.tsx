@@ -34,6 +34,7 @@ import {
 import { toast } from "./lib/toast";
 import { C, type ViewMode } from "./tokens";
 import { SpreadsheetUploadDialog } from "./SpreadsheetUploadDialog";
+import { EMPLOYEES, fullName } from "./workforce";
 import {
   StructureOverviewOverall,
   StructureOverviewStrength,
@@ -51,19 +52,9 @@ type DeductionRecord = {
   totalDeduction: string;
 };
 
-export const DEDUCTION_RECORDS: DeductionRecord[] = [
-  { id: 1, employeeName: "Fayokemi Adeniji", department: "No department", deductionCount: 56, totalDeduction: "550400" },
-  { id: 2, employeeName: "swewnwedfx swewnwdfdex", department: "People and culture", deductionCount: 56, totalDeduction: "550400" },
-  { id: 3, employeeName: "Idris Oseni", department: "No department", deductionCount: 52, totalDeduction: "0" },
-  { id: 4, employeeName: "Stanley Nduaguibe", department: "MOBILE", deductionCount: 56, totalDeduction: "550400" },
-  { id: 5, employeeName: "Sumolass Samson", department: "No department", deductionCount: 56, totalDeduction: "565844014.0500001" },
-  { id: 6, employeeName: "Akollke Sjhiii", department: "No department", deductionCount: 52, totalDeduction: "520000" },
-  { id: 7, employeeName: "Odunola Oseni", department: "No department", deductionCount: 52, totalDeduction: "0" },
-  { id: 8, employeeName: "Stanley ibe", department: "SpaceX", deductionCount: 50, totalDeduction: "496020" },
-  { id: 9, employeeName: "Damilola Oyebola", department: "INTERNAL CONTROL", deductionCount: 55, totalDeduction: "1183416.8499999999" },
-  { id: 10, employeeName: "Remigius Oluoma", department: "No department", deductionCount: 53, totalDeduction: "441666.49" },
-  { id: 11, employeeName: "Employee record with no name supplied", department: "No department", deductionCount: 52, totalDeduction: "7583333.159999999" },
-];
+export const DEDUCTION_RECORDS: DeductionRecord[] = EMPLOYEES.filter(employee => employee.category === "Fulltime").filter((_, index) => index % 14 === 5).slice(0, 11).map((employee, index) => ({
+  id: index + 1, employeeName: fullName(employee), department: employee.department, deductionCount: 2 + (index % 4), totalDeduction: String(Math.round(employee.annualPay * 0.095 / 1000) * 1000),
+}));
 
 function formatAmount(value: string) {
   const [whole, fraction] = value.split(".");

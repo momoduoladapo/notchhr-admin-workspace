@@ -65,6 +65,7 @@ import {
 import { toast } from "./lib/toast";
 import { C, type ViewMode } from "./tokens";
 import { BRANCH_EMPLOYEES, type BranchEmployee, type BranchRecord } from "./branches";
+import { EmployeeAssignmentPage } from "./ManageEmployeesPage";
 import { EmployeeAvatar } from "./components/EmployeeAvatar";
 import type { EmployeeProfileReference } from "./employeeProfileNavigation";
 import {
@@ -105,6 +106,15 @@ function BranchActions({
   );
 }
 
+// Employees already assigned to a different branch, keyed by employee id.
+function assignedToOtherBranches(branches: BranchRecord[], branchId?: string) {
+  const assigned = new Map<string, string>();
+  branches.forEach(branch => {
+    if (branch.id !== branchId) branch.employeeIds.forEach(id => assigned.set(id, branch.name));
+  });
+  return assigned;
+}
+
 function EmployeeMultiSelect({
   selectedIds,
   onChange,
@@ -117,10 +127,7 @@ function EmployeeMultiSelect({
   editingBranchId?: string;
 }) {
   const [search, setSearch] = useState("");
-  const assignedElsewhere = new Map<string, string>();
-  branches.forEach(branch => {
-    if (branch.id !== editingBranchId) branch.employeeIds.forEach(id => assignedElsewhere.set(id, branch.name));
-  });
+  const assignedElsewhere = assignedToOtherBranches(branches, editingBranchId);
   const filtered = BRANCH_EMPLOYEES.filter(employee => {
     const query = search.toLowerCase();
     return `${employee.firstName} ${employee.lastName}`.toLowerCase().includes(query)
@@ -560,6 +567,56 @@ function Checkmark() {
   return <span className="size-1.5 rounded-full" style={{ background: C.purple }} aria-hidden="true" />;
 }
 
+export function BranchManageEmployeesPage({ branchId, branches, onChange, onBack, ...layout }: {
+  branchId: string;
+  branches: BranchRecord[];
+  onChange: (branches: BranchRecord[]) => void;
+  onBack: () => void;
+  viewMode?: ViewMode;
+  navigationControl?: React.ReactNode;
+  horizontalNavigation?: React.ReactNode;
+}) {
+  const branch = branches.find(item => item.id === branchId);
+  if (!branch) return <BranchNotFound onBack={onBack} />;
+  const assignedElsewhere = assignedToOtherBranches(branches, branch.id);
+  return (
+    <EmployeeAssignmentPage
+      key={branch.id}
+      unitName={branch.name}
+      unitKind="branch"
+      employees={BRANCH_EMPLOYEES.map(employee => {
+        const otherBranch = assignedElsewhere.get(employee.id);
+        return {
+          id: employee.id,
+          name: `${employee.firstName} ${employee.lastName}`,
+          detail: `${employee.email} · ${employee.jobRole}`,
+          lockedReason: otherBranch ? `Assigned to ${otherBranch}` : undefined,
+        };
+      })}
+      initialIds={branch.employeeIds}
+      saveLabel="Save Employees"
+      onSave={employeeIds => {
+        onChange(branches.map(item => item.id === branch.id ? { ...item, employeeIds: [...new Set(employeeIds)] } : item));
+        toast.success("Branch employees updated.");
+        onBack();
+      }}
+      onBack={onBack}
+      {...layout}
+    />
+  );
+}
+
+function BranchNotFound({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="h-full flex items-center justify-center font-['Poppins']">
+      <div className="text-center">
+        <div className="text-sm font-semibold">Branch not found</div>
+        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onBack}>Back to All Branches</Button>
+      </div>
+    </div>
+  );
+}
+
 export function BranchDetailsPage({
   branchId,
   branches,
@@ -569,6 +626,7 @@ export function BranchDetailsPage({
   navigationControl,
   horizontalNavigation,
   onViewEmployee,
+  onManageEmployees,
 }: {
   branchId: string;
   branches: BranchRecord[];
@@ -578,23 +636,14 @@ export function BranchDetailsPage({
   navigationControl?: React.ReactNode;
   horizontalNavigation?: React.ReactNode;
   onViewEmployee?: (employee: EmployeeProfileReference) => void;
+  onManageEmployees: () => void;
 }) {
   const branch = branches.find(item => item.id === branchId);
   const [search, setSearch] = useState("");
-  const [addingEmployees, setAddingEmployees] = useState(false);
   const [removingEmployee, setRemovingEmployee] = useState<BranchEmployee | null>(null);
   const [transferringEmployee, setTransferringEmployee] = useState<BranchEmployee | null>(null);
   const isMobile = viewMode === "mobile";
-  if (!branch) {
-    return (
-      <div className="h-full flex items-center justify-center font-['Poppins']">
-        <div className="text-center">
-          <div className="text-sm font-semibold">Branch not found</div>
-          <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onBack}>Back to All Branches</Button>
-        </div>
-      </div>
-    );
-  }
+  if (!branch) return <BranchNotFound onBack={onBack} />;
   const employees = branch.employeeIds
     .map(id => BRANCH_EMPLOYEES.find(employee => employee.id === id))
     .filter((employee): employee is BranchEmployee => Boolean(employee));
@@ -626,7 +675,7 @@ export function BranchDetailsPage({
               <span className="flex items-center gap-1"><CalendarDays className="size-3" /> Added {branch.dateAdded}</span>
             </div>
           </div>
-          <Button type="button" size="sm" onClick={() => setAddingEmployees(true)}><UserPlus /> Manage Employees</Button>
+          <Button type="button" size="sm" onClick={onManageEmployees}><UserPlus /> Manage Employees</Button>
         </div>
 
         <section className="rounded-2xl border border-border overflow-hidden" style={{ background: C.white }}>
@@ -686,12 +735,6 @@ export function BranchDetailsPage({
         </section>
       </div>
 
-      <AddEmployeesDialog
-        branch={addingEmployees ? branch : null}
-        branches={branches}
-        onOpenChange={setAddingEmployees}
-        onSave={updateBranchEmployees}
-      />
       <AlertDialog open={Boolean(removingEmployee)} onOpenChange={open => {
         if (!open) setRemovingEmployee(null);
       }}>

@@ -34,6 +34,7 @@ import {
 import { toast } from "./lib/toast";
 import { C, type ViewMode } from "./tokens";
 import { SpreadsheetUploadDialog } from "./SpreadsheetUploadDialog";
+import { EMPLOYEES, fullName } from "./workforce";
 import {
   StructureOverviewOverall,
   StructureOverviewStrength,
@@ -51,21 +52,11 @@ type ReliefRecord = {
   amountEarned: string;
 };
 
-export const RELIEF_RECORDS: ReliefRecord[] = [
-  { id: 1, employeeName: "Stanley Nduaguibe", department: "No department", reliefCount: 1, amountEarned: "49000000" },
-  { id: 2, employeeName: "UmohHR HR", department: "No department", reliefCount: 1, amountEarned: "49000000" },
-  { id: 3, employeeName: "Victoria Adeniji", department: "QA and Deployment", reliefCount: 1, amountEarned: "67000000" },
-  { id: 4, employeeName: "Stanley Nduaguibe", department: "SALES", reliefCount: 1, amountEarned: "3400000" },
-  { id: 5, employeeName: "Fayokemi Adeniji", department: "No department", reliefCount: 1, amountEarned: "108400000" },
-  { id: 6, employeeName: "kehinde rufai", department: "People and culture", reliefCount: 1, amountEarned: "37000000" },
-  { id: 7, employeeName: "SIMEONOye2 Adeniji", department: "MOBILE", reliefCount: 1, amountEarned: "20200000" },
-  { id: 8, employeeName: "SimeonAdeb Oyebola22", department: "No department", reliefCount: 1, amountEarned: "32800000" },
-  { id: 9, employeeName: "Odunayo Oseni", department: "No department", reliefCount: 1, amountEarned: "77200000" },
-  { id: 10, employeeName: "Umoh Onboarding", department: "DEVELOPMENT", reliefCount: 1, amountEarned: "71800000" },
-  { id: 11, employeeName: "Employee record with no name supplied", department: "No department", reliefCount: 1, amountEarned: "75400000" },
-];
+export const RELIEF_RECORDS: ReliefRecord[] = EMPLOYEES.filter(employee => employee.category === "Fulltime").filter((_, index) => index % 14 === 11).slice(0, 11).map((employee, index) => ({
+  id: index + 1, employeeName: fullName(employee), department: employee.department, reliefCount: 1 + (index % 2), amountEarned: String(Math.round(employee.annualPay * 0.03 / 1000) * 1000),
+}));
 
-const TOTAL_RELIEF_COUNT = 19;
+const TOTAL_RELIEF_COUNT = RELIEF_RECORDS.length;
 
 function formatAmount(value: string) {
   return value.replace(/\B(?=(\d{3})+(?!\d))/g, ",");

@@ -34,6 +34,7 @@ import {
 import { toast } from "./lib/toast";
 import { C, type ViewMode } from "./tokens";
 import { SpreadsheetUploadDialog } from "./SpreadsheetUploadDialog";
+import { EMPLOYEES, fullName } from "./workforce";
 import {
   StructureOverviewOverall,
   StructureOverviewStrength,
@@ -51,19 +52,11 @@ type BonusRecord = {
   amountEarned: string;
 };
 
-export const BONUS_RECORDS: BonusRecord[] = [
-  { id: 1, employeeName: "Stanley Ibe", department: "No department", bonusCount: 1, amountEarned: "1,000" },
-  { id: 2, employeeName: "Checking Trial", department: "No department", bonusCount: 1, amountEarned: "1,000" },
-  { id: 3, employeeName: "Damilola Prominence", department: "No department", bonusCount: 1, amountEarned: "1,000" },
-  { id: 4, employeeName: "SimoenO Oyeww", department: "Simeon Arcadium Arena", bonusCount: 1, amountEarned: "1,000" },
-  { id: 5, employeeName: "SIMEONOye Adeniji", department: "Kpokripo", bonusCount: 1, amountEarned: "1,000" },
-  { id: 6, employeeName: "SimeonOye22 Dera", department: "No department", bonusCount: 1, amountEarned: "1,000" },
-  { id: 7, employeeName: "Kingsley igbor", department: "No department", bonusCount: 1, amountEarned: "1,000" },
-  { id: 8, employeeName: "Abiodun Adesina", department: "MOBILE", bonusCount: 1, amountEarned: "1,000" },
-  { id: 9, employeeName: "Oyedera22 Oyebola", department: "Administration", bonusCount: 1, amountEarned: "25,000" },
-  { id: 10, employeeName: "Oluwanbe Adeniji", department: "No department", bonusCount: 1, amountEarned: "1,000" },
-  { id: 11, employeeName: "Employee record with no name supplied", department: "People and culture", bonusCount: 1, amountEarned: "1,000" },
-];
+const naira = (amount: number) => (Math.round(amount / 1000) * 1000).toLocaleString("en-NG");
+
+export const BONUS_RECORDS: BonusRecord[] = EMPLOYEES.filter(employee => employee.category === "Fulltime").filter((_, index) => index % 14 === 2).slice(0, 11).map((employee, index) => ({
+  id: index + 1, employeeName: fullName(employee), department: employee.department, bonusCount: 1 + (index % 3 === 0 ? 1 : 0), amountEarned: naira(employee.annualPay * 0.04),
+}));
 
 function UploadBonusesDialog({
   open,

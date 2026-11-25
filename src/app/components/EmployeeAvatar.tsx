@@ -96,9 +96,23 @@ function nameHash(name: string) {
   return [...normalizeName(name)].reduce((hash, character) => ((hash * 31) + character.charCodeAt(0)) >>> 0, 0);
 }
 
+// Portraits for directory employees, so the same person has one photo everywhere.
+const FEMALE_PHOTOS = [employee01, employee02, employee05, employee12, employee06, employee17, employee04, employee20, employee19] as const;
+const MALE_PHOTOS = [employee03, employee07, employee10, employee08, employee14, employee09, employee11, employee15, employee16, employee18, employee13] as const;
+const DIRECTORY_PHOTOS = new Map<string, string>();
+
+export function photoForEmployee(name: string, gender: "Female" | "Male", id: number) {
+  const photos = gender === "Female" ? FEMALE_PHOTOS : MALE_PHOTOS;
+  return photos[(nameHash(normalizeName(name)) + id) % photos.length];
+}
+
+export function registerEmployeePhotos(entries: ReadonlyArray<readonly [string, string]>) {
+  entries.forEach(([name, photo]) => DIRECTORY_PHOTOS.set(normalizeName(name), photo));
+}
+
 export function employeePhoto(name: string) {
   const normalized = normalizeName(name);
-  return NAMED_PHOTOS[normalized] ?? EMPLOYEE_PHOTOS[nameHash(normalized) % EMPLOYEE_PHOTOS.length];
+  return DIRECTORY_PHOTOS.get(normalized) ?? NAMED_PHOTOS[normalized] ?? EMPLOYEE_PHOTOS[nameHash(normalized) % EMPLOYEE_PHOTOS.length];
 }
 
 export function employeeInitials(name: string) {
