@@ -1,13 +1,15 @@
 import { useState, type ReactElement, type ReactNode } from "react";
 import { Info } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { cn } from "./ui/utils";
 
 // White surface with readable body text; the default arrow is primary-coloured, so it is hidden.
 const SURFACE = "z-[9500] max-w-64 rounded-lg border border-border bg-white px-3 py-2 text-left font-['Poppins'] text-[10px] font-normal leading-relaxed text-[#5E5873] text-wrap shadow-lg [&_svg]:hidden!";
 
 // Small "i" beside a card title. Opens on hover and keyboard focus, and on
 // click/tap for touch users; Escape or an outside click closes it.
-export function InfoTip({ label, children }: { label: string; children: ReactNode }) {
+// `className` optionally adjusts the tooltip surface, e.g. its text colour on one page.
+export function InfoTip({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
@@ -27,17 +29,17 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
           <Info className="size-3" aria-hidden="true" />
         </button>
       </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={6} collisionPadding={12} className={SURFACE}>{children}</TooltipContent>
+      <TooltipContent side="top" sideOffset={6} collisionPadding={12} className={cn(SURFACE, className)}>{children}</TooltipContent>
     </Tooltip>
   );
 }
 
 // Hover/focus details for an existing interactive element, such as a chart bar.
-export function HoverTip({ content, children }: { content: ReactNode; children: ReactElement }) {
+export function HoverTip({ content, children, className }: { content: ReactNode; children: ReactElement; className?: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4} collisionPadding={12} className={SURFACE}>{content}</TooltipContent>
+      <TooltipContent side="top" sideOffset={4} collisionPadding={12} className={cn(SURFACE, className)}>{content}</TooltipContent>
     </Tooltip>
   );
 }

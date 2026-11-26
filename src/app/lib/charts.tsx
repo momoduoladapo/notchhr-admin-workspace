@@ -18,6 +18,7 @@ interface DonutChartProps {
   startAngle?: number; // degrees, 90 = top
   gap?: number;        // degrees gap between slices
   valueLabel?: string; // enables segment tooltips, e.g. "employees"
+  textColor?: string; // tooltip text colour
 }
 
 export function DonutChart({
@@ -28,6 +29,7 @@ export function DonutChart({
   startAngle = 90,
   gap = 0,
   valueLabel,
+  textColor = "var(--c-tertiary)",
 }: DonutChartProps) {
   const [hover, setHover] = useState<{ index: number; x: number; y: number } | null>(null);
   const cx = size / 2;
@@ -112,7 +114,7 @@ export function DonutChart({
             top: hover.y,
             transform: "translate(-30%, calc(-100% - 10px))",
             background: "var(--popover)",
-            color: "var(--c-tertiary)",
+            color: textColor,
             fontFamily: "Poppins, sans-serif",
             whiteSpace: "nowrap",
           }}
@@ -153,6 +155,7 @@ interface SimpleAreaChartProps {
   tickColor?: string;
   gridColor?: string;
   valueLabel?: string; // unit shown after the hovered value
+  textColor?: string; // tooltip text colour
 }
 
 const VW = 300; // virtual width — SVG viewBox unit
@@ -207,6 +210,7 @@ export function SimpleAreaChart({
   tickColor = "var(--c-tertiary300)",
   gridColor = "var(--c-border-solid)",
   valueLabel,
+  textColor = "var(--c-tertiary)",
 }: SimpleAreaChartProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -317,7 +321,7 @@ export function SimpleAreaChart({
             left: `${hoverPosition}%`,
             transform: tooltipTransform,
             background: "var(--popover)",
-            color: "var(--c-tertiary)",
+            color: textColor,
             fontFamily: "Poppins, sans-serif",
             whiteSpace: "nowrap",
           }}
@@ -353,6 +357,7 @@ interface MultiAreaChartProps {
   showDots?: boolean;
   tickColor?: string;
   gridColor?: string;
+  textColor?: string; // tooltip text colour
 }
 
 export function MultiAreaChart({
@@ -365,6 +370,7 @@ export function MultiAreaChart({
   showDots = true,
   tickColor = "var(--c-tertiary300)",
   gridColor = "var(--c-border-solid)",
+  textColor = "var(--c-tertiary)",
 }: MultiAreaChartProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -483,7 +489,7 @@ export function MultiAreaChart({
             left: `${hoverPosition}%`,
             transform: tooltipTransform,
             background: "var(--popover)",
-            color: "var(--c-tertiary)",
+            color: textColor,
             fontFamily: "Poppins, sans-serif",
             whiteSpace: "nowrap",
           }}

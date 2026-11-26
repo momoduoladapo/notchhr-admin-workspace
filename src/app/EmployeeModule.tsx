@@ -51,6 +51,9 @@ import {
 } from "./workforce";
 import { DonutChart, MultiAreaChart, SimpleAreaChart } from "./lib/charts";
 import { C, S, type ViewMode } from "./tokens";
+
+// Regular text on this page uses the sidebar menu-item colour, including tooltip text.
+const TIP_TEXT = "text-[color:var(--c-tertiary400)]";
 import type { EmployeeProfileReference } from "./employeeProfileNavigation";
 
 export type EmployeeQuickAction =
@@ -141,7 +144,7 @@ function SectionHeader({ title, description, info, action }: { title: string; de
   return (
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <span className="flex items-center gap-1 text-[13px] font-bold" style={{ color: C.tertiary400 }}>{title}{info && <InfoTip label={title}>{info}</InfoTip>}</span>
+        <span className="flex items-center gap-1 text-[13px] font-bold" style={{ color: C.tertiary400 }}>{title}{info && <InfoTip className={TIP_TEXT} label={title}>{info}</InfoTip>}</span>
         {description && <span className="mt-0.5 block text-[11px]" style={{ color: C.tertiary400 }}>{description}</span>}
       </div>
       {action}
@@ -238,12 +241,12 @@ function DistributionBars({ data, total, onSelect }: { data: Array<{ name: strin
   return (
     <div className="grid gap-2">
       {rows.map(item => (
-        <HoverTip key={item.name} content={<><strong className="block">{item.name}</strong>{employeeCount(item.value)} · {percentOf(item.value, total)}% of {total.toLocaleString()}</>}>
+        <HoverTip className={TIP_TEXT} key={item.name} content={<><strong className="block">{item.name}</strong>{employeeCount(item.value)} · {percentOf(item.value, total)}% of {total.toLocaleString()}</>}>
           <Button type="button" variant="ghost" className="h-auto w-full justify-start rounded-md p-0 text-left hover:bg-muted/50 hover:text-current dark:hover:bg-muted/50" onClick={() => onSelect?.(item.name)}>{bar(item.name, item.value)}</Button>
         </HoverTip>
       ))}
       {rest.length > 0 && (
-        <HoverTip content={<><strong className="block">{rest.length} others · {employeeCount(restTotal)}</strong>{rest.map(item => <span key={item.name} className="block">{item.name}: {item.value.toLocaleString()}</span>)}</>}>
+        <HoverTip className={TIP_TEXT} content={<><strong className="block">{rest.length} others · {employeeCount(restTotal)}</strong>{rest.map(item => <span key={item.name} className="block">{item.name}: {item.value.toLocaleString()}</span>)}</>}>
           <div tabIndex={0} className="w-full rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{bar(`${rest.length} others`, restTotal)}</div>
         </HoverTip>
       )}
@@ -257,7 +260,7 @@ function CompactChartLegend({ data, onSelect }: { data: Array<{ name: string; va
   return (
     <div className="grid min-w-0 flex-1 gap-1">
       {data.map((item, index) => (
-        <HoverTip key={item.name} content={<><strong className="block">{item.name}</strong>{employeeCount(item.value)} · {shares[index]}% of {total.toLocaleString()}</>}>
+        <HoverTip className={TIP_TEXT} key={item.name} content={<><strong className="block">{item.name}</strong>{employeeCount(item.value)} · {shares[index]}% of {total.toLocaleString()}</>}>
           <Button type="button" variant="ghost" size="sm" className="h-8 min-w-0 justify-start gap-1.5 px-1 text-[11px]" onClick={() => onSelect?.(item.name)}>
             <span className="size-2 flex-shrink-0 rounded-full" style={{ background: item.color }} />
             <span className="min-w-0 text-left leading-tight"><span className="block truncate">{item.name}</span><strong>{item.value.toLocaleString()} · {shares[index]}%</strong></span>
@@ -509,7 +512,7 @@ export function EmployeeModulePage({
                     <span className="truncate">{value}</span> ×
                   </Button>
                 )))}
-                <span className="text-[10px]" style={{ color: C.tertiary300 }}>Employee directory · {periodText}</span>
+                <span className="text-[10px]" style={{ color: C.tertiary400 }}>Employee directory · {periodText}</span>
               </div>
             </div>
           </div>
@@ -541,7 +544,7 @@ export function EmployeeModulePage({
                   <span className="pointer-events-none flex h-full w-full min-w-0 flex-col justify-between gap-1">
                     <span className="block min-h-7 text-[11px] font-semibold leading-tight" style={{ color: C.tertiary400 }}>
                       {kpi.label.split(" ").slice(0, -1).join(" ")}{" "}
-                      <span className="whitespace-nowrap">{kpi.label.split(" ").pop()} <span className="pointer-events-auto inline-flex align-[-2px]"><InfoTip label={kpi.label}>{kpi.info}</InfoTip></span></span>
+                      <span className="whitespace-nowrap">{kpi.label.split(" ").pop()} <span className="pointer-events-auto inline-flex align-[-2px]"><InfoTip className={TIP_TEXT} label={kpi.label}>{kpi.info}</InfoTip></span></span>
                     </span>
                     <span className="flex items-center justify-between gap-2">
                       <strong className="text-[24px] leading-none" style={{ color: C.tertiary400 }}>{kpi.value.toLocaleString()}</strong>
@@ -564,7 +567,7 @@ export function EmployeeModulePage({
                 >
                   <div className={`${viewMode === "tablet" ? "col-span-2 " : ""}min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white`}>
                     <SectionHeader title="Workforce Growth Trend" description="Workforce population at each reporting month." info="Employees on record at the end of each month: everyone who had joined and had not yet left." />
-                    <SimpleAreaChart data={analytics.growth} dataKey="employees" xKey="month" height={220} stroke={C.magenta} fill={C.magenta} fillOpacity={0.06} strokeWidth={1} showGrid showXAxis interactive valueLabel="employees on record" tickColor={C.tertiary300} gridColor="var(--c-border-solid)" />
+                    <SimpleAreaChart data={analytics.growth} dataKey="employees" xKey="month" height={220} stroke={C.magenta} fill={C.magenta} fillOpacity={0.06} strokeWidth={1} showGrid showXAxis interactive valueLabel="employees on record" tickColor={C.tertiary400} textColor={C.tertiary400} gridColor="var(--c-border-solid)" />
                   </div>
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
                     <SectionHeader title="By Country" />
@@ -588,12 +591,12 @@ export function EmployeeModulePage({
                   </div>
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
                     <SectionHeader title="Employment Type" info="Every employee has exactly one type, so Fulltime and Outsourced add up to Total Employees." />
-                    <div className="flex items-center"><div className="-ml-2 flex-shrink-0"><DonutChart data={employmentTypeChart} size={viewMode === "tablet" ? 146 : 170} innerRadius={viewMode === "tablet" ? 43 : 50} outerRadius={viewMode === "tablet" ? 65 : 76} startAngle={90} gap={2} valueLabel="employees" /></div>
+                    <div className="flex items-center"><div className="-ml-2 flex-shrink-0"><DonutChart textColor={C.tertiary400} data={employmentTypeChart} size={viewMode === "tablet" ? 146 : 170} innerRadius={viewMode === "tablet" ? 43 : 50} outerRadius={viewMode === "tablet" ? 65 : 76} startAngle={90} gap={2} valueLabel="employees" /></div>
                     <CompactChartLegend data={employmentTypeChart} onSelect={employmentType => setFilter("employmentType", [employmentType])} /></div>
                   </div>
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
                     <SectionHeader title="Gender Distribution" />
-                    <div className="flex items-center"><div className="-ml-2 flex-shrink-0"><DonutChart data={genderChart} size={viewMode === "tablet" ? 146 : 170} innerRadius={viewMode === "tablet" ? 43 : 50} outerRadius={viewMode === "tablet" ? 65 : 76} startAngle={90} gap={2} valueLabel="employees" /></div>
+                    <div className="flex items-center"><div className="-ml-2 flex-shrink-0"><DonutChart textColor={C.tertiary400} data={genderChart} size={viewMode === "tablet" ? 146 : 170} innerRadius={viewMode === "tablet" ? 43 : 50} outerRadius={viewMode === "tablet" ? 65 : 76} startAngle={90} gap={2} valueLabel="employees" /></div>
                     <CompactChartLegend data={genderChart} onSelect={() => onNavigate?.("all-employees")} /></div>
                   </div>
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
@@ -623,7 +626,7 @@ export function EmployeeModulePage({
             <div className={`mb-4 grid gap-2 ${viewMode === "desktop" ? "grid-cols-4" : "grid-cols-2"}`}>
               {movementTiles.map(tile => (
                 <div key={tile.label} className="border-l-2 border-primary/30 pl-3">
-                  <span className="block text-[10px] font-semibold leading-tight" style={{ color: C.tertiary400 }}>{tile.label} <InfoTip label={tile.label}>{tile.info}</InfoTip></span>
+                  <span className="block text-[10px] font-semibold leading-tight" style={{ color: C.tertiary400 }}>{tile.label} <InfoTip className={TIP_TEXT} label={tile.label}>{tile.info}</InfoTip></span>
                   <strong className="mt-1 block text-[16px]">{tile.value}</strong>
                 </div>
               ))}
@@ -632,7 +635,7 @@ export function EmployeeModulePage({
               { key: "joined", label: "Joined", stroke: C.magenta, fill: C.magenta, fillOpacity: 0.06, strokeWidth: 1 },
               { key: "left", label: "Left", stroke: C.tertiary600, fill: C.tertiary600, fillOpacity: 0.04, strokeWidth: 1 },
               { key: "transfers", label: "Transfers", stroke: C.tertiary300, fill: C.tertiary300, fillOpacity: 0.03, strokeWidth: 1 },
-            ]} height={viewMode === "desktop" ? 296 : 240} showGrid showXAxis showDots={false} tickColor={C.tertiary300} gridColor="var(--c-border-solid)" />
+            ]} height={viewMode === "desktop" ? 296 : 240} showGrid showXAxis showDots={false} tickColor={C.tertiary400} textColor={C.tertiary400} gridColor="var(--c-border-solid)" />
             </div>
 
             <div className={`${viewMode === "desktop" ? "flex-1" : ""} min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30`}>
