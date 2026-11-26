@@ -955,7 +955,6 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
               ["Reports To", manager?.name ?? "Not assigned"],
               ["Onboarding", onboardingStage(record)],
               ["Probation", profileData.probation],
-              ["Contract End", record.contractEnd ? formatDate(record.contractEnd) : "Not applicable"],
               ["Documents", record.missingDocuments.length ? `Missing: ${record.missingDocuments.join(", ")}` : record.documentStatus],
               ["Leave Status", leaveOn(record, TODAY) ? `On ${leaveOn(record, TODAY)!.type} until ${formatDate(leaveOn(record, TODAY)!.end)}` : "Not on leave"],
             ] as const : []),

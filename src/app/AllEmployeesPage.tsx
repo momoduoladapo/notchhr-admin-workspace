@@ -1214,7 +1214,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
             <label className="flex flex-col gap-1.5">
               <span className="text-[10px] font-semibold" style={{ color: C.tertiary }}>Select Salary Scheme</span>
               <select className="px-3 py-2 rounded-xl border border-border text-[11px] outline-none" style={{ background: "var(--c-bg)", color: C.tertiary, fontFamily: "Poppins" }}>
-                <option>Standard Grade A</option><option>Management Scale</option><option>Executive Package</option><option>Contract Staff</option>
+                <option>Standard Grade A</option><option>Management Scale</option><option>Executive Package</option><option>Entry Grade Scheme</option>
               </select>
             </label>
           </div>

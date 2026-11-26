@@ -1,6 +1,7 @@
 // Single place that decides how a stored employee classification is presented.
 
-export const EMPLOYMENT_TYPES = ["Fulltime", "Outsourced", "Contract"] as const;
+// NotchHR has exactly two employment types.
+export const EMPLOYMENT_TYPES = ["Fulltime", "Outsourced"] as const;
 export const UNCLASSIFIED = "Unclassified";
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number] | typeof UNCLASSIFIED;
 
@@ -16,7 +17,6 @@ export function employmentTypeOf(storedValue: string): EmploymentType {
   const key = storedValue.toLowerCase().replace(/[^a-z]/g, "");
   if (FULLTIME_VALUES.has(key)) return "Fulltime";
   if (OUTSOURCED_VALUES.has(key)) return "Outsourced";
-  if (key === "contract") return "Contract";
   return UNCLASSIFIED;
 }
 

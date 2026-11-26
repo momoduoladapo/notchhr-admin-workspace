@@ -317,7 +317,7 @@ export function EmployeeModulePage({
     return {
       present, active,
       inactive: present.length - active.length,
-      fulltime: ofType("Fulltime").length, outsourced: ofType("Outsourced").length, contract: ofType("Contract").length,
+      fulltime: ofType("Fulltime").length, outsourced: ofType("Outsourced").length,
       onLeave: employeesOnLeave(to, scoped).length,
       joins: scoped.filter(employee => joinedBetween(employee, from, to)),
       left: scoped.filter(employee => leftBetween(employee, from, to)).length,
@@ -325,7 +325,8 @@ export function EmployeeModulePage({
       previousLeft: scoped.filter(employee => leftBetween(employee, previousFrom, previousTo)).length,
       pending: present.filter(employee => onboardingPending(employee, to)).length,
       atStart: headcountOn(previousTo, scoped).length,
-      transfers: countEvents("Transfer"), promotions: countEvents("Promotion"), confirmations: countEvents("Confirmation"), renewals: countEvents("Contract Renewal"),
+      transfers: countEvents("Transfer"), promotions: countEvents("Promotion"), confirmations: countEvents("Confirmation"),
+      becameInactive: present.filter(employee => employee.inactiveSince && employee.inactiveSince >= from && employee.inactiveSince <= to).length,
       pendingTransfers: TRANSFERS.filter(transfer => transfer.status === "Pending Approval" && scopedIds.has(transfer.employeeId)).length,
       growth: months.map(period => ({ month: shortPeriodLabel(period), employees: headcountOn(lastDayOf(period), scoped).length })),
       movement: months.map(period => {
@@ -385,7 +386,6 @@ export function EmployeeModulePage({
   const employmentTypeChart = [
     { name: "Fulltime", value: analytics.fulltime, color: C.magenta },
     { name: "Outsourced", value: analytics.outsourced, color: C.tertiary400 },
-    { name: "Contract", value: analytics.contract, color: C.tertiary200 },
   ];
   const genderChart = analytics.gender.map((item, index) => ({ ...item, color: [C.magenta, C.tertiary400][index % 2] }));
   const asOf = formatDate(to);
@@ -394,15 +394,15 @@ export function EmployeeModulePage({
   const kpis = [
     {
       label: "Total Employees", value: total, compare: `${analytics.active.length} active · ${analytics.inactive} inactive`, icon: UsersRound,
-      info: `People on record on ${asOf}, each counted once. Active + inactive equals this number, and so does Fulltime + Outsourced + Contract. People who have left are not included.`,
+      info: `People on record on ${asOf}, each counted once. Active + inactive equals this number, and so does Fulltime + Outsourced. People who have left are not included.`,
     },
     {
       label: "Fulltime Employees", value: analytics.fulltime, compare: `${percentOf(analytics.fulltime, total)}% of total`, icon: Users,
-      info: "Employees on a permanent contract. Already part of Total Employees, so do not add it on top.",
+      info: "Directly employed staff on company payroll. Already part of Total Employees, so do not add it on top. Fulltime + Outsourced equals Total Employees.",
     },
     {
-      label: "Outsourced Employees", value: analytics.outsourced, compare: `${percentOf(analytics.outsourced, total)}% of total · ${analytics.contract} Contract`, icon: BriefcaseBusiness,
-      info: `Staff supplied and paid by a vendor. The other ${analytics.contract} non-permanent employees are on fixed-term contracts. Fulltime + Outsourced + Contract equals Total Employees.`,
+      label: "Outsourced Employees", value: analytics.outsourced, compare: `${percentOf(analytics.outsourced, total)}% of total`, icon: BriefcaseBusiness,
+      info: "Staff supplied and paid by a vendor, not on company payroll. Already part of Total Employees. Fulltime + Outsourced equals Total Employees.",
     },
     {
       label: "Active Employees", value: analytics.active.length, compare: `${percentOf(analytics.active.length, total)}% of total`, icon: UserCheck,
@@ -433,7 +433,7 @@ export function EmployeeModulePage({
     { label: "Transfers", value: analytics.transfers.toLocaleString(), info: "Completed moves to another department or branch. Headcount does not change." },
     { label: "Promotions", value: analytics.promotions.toLocaleString(), info: "Employees moved to a higher cadre. Headcount does not change." },
     { label: "Confirmations", value: analytics.confirmations.toLocaleString(), info: "Employees confirmed after their six-month probation." },
-    { label: "Contract renewals", value: analytics.renewals.toLocaleString(), info: "Fixed-term contracts renewed for another 12 months." },
+    { label: "Moved to inactive", value: analytics.becameInactive.toLocaleString(), info: "Employees whose status changed to Inactive in the period (suspension, extended leave of absence or secondment). They remain on record, so headcount does not change." },
   ];
   const structure: Array<[string, number, string]> = [
     ["Countries", distinct(analytics.present, "country"), "all-employees"],
@@ -453,7 +453,7 @@ export function EmployeeModulePage({
     { title: "Incomplete Employee Profiles", count: countWhere(employee => employee.profile < 100), description: "Core biodata or employment details are incomplete.", level: "Pending", target: "all-employees" },
     { title: "Pending Onboarding", count: analytics.pending, description: "New starters have outstanding onboarding steps.", level: "Pending", target: "all-employees" },
     { title: "Probation Completion", count: countWhere(employee => dueWithin(employee.probationEnd, 30)), description: "Probation reviews are due within the next 30 days.", level: "Info", target: "all-employees" },
-    { title: "Contracts Approaching Expiry", count: countWhere(employee => dueWithin(employee.contractEnd, 60)), description: "Contract decisions are required within 60 days.", level: "Urgent", target: "all-employees" },
+    { title: "Employees Serving Notice", count: countWhere(employee => dueWithin(employee.lastWorkingDay, 60)), description: "Handover and exit clearance are due before their last working day.", level: "Urgent", target: "all-employees" },
     { title: "Missing Employee Documents", count: countWhere(employee => employee.documentStatus === "Missing"), description: "Required identity or employment files are missing.", level: "Pending", target: "all-employees" },
     { title: "Without Assigned Departments", count: countWhere(employee => !employee.department), description: "Every employee has a department assigned.", level: "Info", target: "department" },
     { title: "Without Reporting Managers", count: countWhere(employee => !employee.managerId && employee.jobRole !== "Managing Director" && !employee.exitDate), description: "Reporting relationships have not been assigned.", level: "Pending", target: "all-employees" },
@@ -577,7 +577,7 @@ export function EmployeeModulePage({
                     <DistributionBars data={analytics.department} total={total} onSelect={department => setFilter("department", [department])} />
                   </div>
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
-                    <SectionHeader title="Employment Type" info="Every employee has exactly one type, so Fulltime, Outsourced and Contract add up to Total Employees." />
+                    <SectionHeader title="Employment Type" info="Every employee has exactly one type, so Fulltime and Outsourced add up to Total Employees." />
                     <div className="flex items-center"><div className="-ml-2 flex-shrink-0"><DonutChart data={employmentTypeChart} size={viewMode === "tablet" ? 146 : 170} innerRadius={viewMode === "tablet" ? 43 : 50} outerRadius={viewMode === "tablet" ? 65 : 76} startAngle={90} gap={2} valueLabel="employees" /></div>
                     <CompactChartLegend data={employmentTypeChart} onSelect={employmentType => setFilter("employmentType", [employmentType])} /></div>
                   </div>
@@ -601,7 +601,7 @@ export function EmployeeModulePage({
               <SectionHeader
                 title="Workforce Movement"
                 description={`${periodText} · Net ${net >= 0 ? "+" : "−"}${Math.abs(net)} · Turnover ${turnover.toFixed(1)}%`}
-                info="How headcount changed over the period: on record at start, plus joined, minus left, equals on record at end. Transfers, promotions, confirmations and renewals are events for existing employees and do not change headcount. Turnover is leavers divided by average headcount."
+                info="How headcount changed over the period: on record at start, plus joined, minus left, equals on record at end. Transfers, promotions, confirmations and moves to inactive are events for existing employees and do not change headcount. Turnover is leavers divided by average headcount."
                 action={
                   <div className="flex flex-wrap justify-end gap-3 text-[11px]" style={{ color: C.tertiary400 }}>
                     <span className="flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: C.magenta }} /> Joined</span>

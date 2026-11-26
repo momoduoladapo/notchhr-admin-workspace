@@ -105,13 +105,13 @@ export type Employee = {
   type: string; jobRole: string; team: string; cadre: string; state: string; country: string;
   status: "Active Employee" | "Inactive Employee"; terminationStatus: string;
   department: string; branch: string; division: string; businessUnit: string;
-  annualSalary: string; salary: string; category: "Fulltime" | "Outsourced" | "Contract";
+  annualSalary: string; salary: string; category: "Fulltime" | "Outsourced";
   workArrangement: "Hybrid" | "Onsite" | "Remote";
   gender: "Female" | "Male"; dateOfBirth: string;
   createdAt: string; joinDate: string; exitDate: string | null; exitReason: string | null; lastWorkingDay: string | null;
   inactiveSince: string | null; inactiveReason: string | null;
   profile: number; documentStatus: "Complete" | "Pending Review" | "Missing"; missingDocuments: string[];
-  onboardingCompletedOn: string; probationEnd: string | null; contractEnd: string | null;
+  onboardingCompletedOn: string; probationEnd: string | null;
   managerId: number | null; annualPay: number;
   staffId: string; avatar: string;
 };
@@ -234,7 +234,6 @@ function buildEmployee(draft: Draft): Employee {
   const pay = category === "Outsourced" ? 0 : Math.round(CADRE_PAY[slot.cadre] * (0.92 + chance("pay", id) * 0.2) / 60_000) * 60_000;
   const minimumAge = [40, 36, 31, 27, 24, 22, 21, 21][slot.cadre];
   const age = minimumAge + Math.floor(chance("age", id) * [16, 15, 14, 13, 12, 9, 6, 3][slot.cadre]);
-  const contractYears = category === "Contract" ? Math.floor(daysBetween(joinDate, exitDate ?? TODAY) / 365.25) + 1 : 0;
   return {
     id, firstName: person.firstName, lastName: person.lastName,
     email: `${person.firstName}.${person.lastName}${id}@notchhr.demo`.toLowerCase().replace(/\s+/g, ""),
@@ -249,7 +248,6 @@ function buildEmployee(draft: Draft): Employee {
     profile: 100, documentStatus: "Complete", missingDocuments: [],
     onboardingCompletedOn: addDays(joinDate, 21 + Math.floor(chance("onboarding", id) * 20)),
     probationEnd: category === "Outsourced" ? null : addMonths(joinDate, 6),
-    contractEnd: category === "Contract" ? exitDate ?? addMonths(joinDate, 12 * contractYears) : null,
     managerId: null, staffId: `NTH/${String(id).padStart(4, "0")}`, avatar: photoForEmployee(name, person.gender, id),
   };
 }
@@ -283,14 +281,21 @@ function buildCurrent(people: Person[]): Employee[] {
     branchFor.set(id, queue.splice(index, 1)[0]);
   });
 
+  // NotchHR has two employment types. Outsourced staff are supplied and paid by a
+  // vendor: Entry-Level to Intermediate roles in departments that use vendors.
+  // Everyone else is Fulltime, on company payroll.
   const outsourcedDepartments = ["operations", "customer-support", "administration", "procurement", "engineering", "sales"];
-  const outsourced = new Set(shuffled(assignments.filter(item => item.slot.cadre >= 4 && item.slot.cadre <= 6 && outsourcedDepartments.includes(item.slot.department.id)), 71).slice(0, 47).map(item => item.id));
-  const contract = new Set(shuffled(assignments.filter(item => item.slot.cadre >= 3 && item.slot.cadre <= 6 && !outsourced.has(item.id)), 72).slice(0, 35).map(item => item.id));
+  const vendorRole = (slot: Slot) => slot.cadre >= 4 && slot.cadre <= 6 && outsourcedDepartments.includes(slot.department.id);
+  const outsourced = new Set(shuffled(assignments.filter(item => vendorRole(item.slot)), 71).slice(0, 47).map(item => item.id));
+  // A further group of non-permanent staff follows the same rule: vendor roles
+  // are Outsourced, the rest are Fulltime.
+  shuffled(assignments.filter(item => item.slot.cadre >= 3 && item.slot.cadre <= 6 && !outsourced.has(item.id)), 72).slice(0, 35)
+    .filter(item => vendorRole(item.slot)).forEach(item => outsourced.add(item.id));
   const arrangements = shuffled(repeat<Employee["workArrangement"]>([["Onsite", 114], ["Hybrid", 96], ["Remote", 40]]), 73);
 
   const employees = assignments.map(({ id, person, slot }, index) => buildEmployee({
     id, person, slot, branch: branchFor.get(id)!, arrangement: arrangements[index],
-    category: outsourced.has(id) ? "Outsourced" : contract.has(id) ? "Contract" : "Fulltime",
+    category: outsourced.has(id) ? "Outsourced" : "Fulltime",
     joinDate: joinDateFor.get(id)!, exitDate: null, exitReason: null,
   })).sort((a, b) => a.id - b.id);
 
@@ -352,13 +357,12 @@ function buildFormer(people: Person[]): Employee[] {
     const stay = shortStayExits.get(reporting);
     const isShortStay = stay !== undefined && !used.has(stay);
     if (isShortStay) used.add(stay);
-    const category = (["Fulltime", "Fulltime", "Fulltime", "Contract", "Outsourced"] as const)[Math.floor(chance("former-type", id) * 5)];
+    const category = (["Fulltime", "Fulltime", "Fulltime", "Fulltime", "Outsourced"] as const)[Math.floor(chance("former-type", id) * 5)];
     const joinDate = isShortStay
       ? randomWeekday(addMonths("2025-12-01", SHORT_STAYS[stay]), addDays(addMonths("2025-12-01", SHORT_STAYS[stay] + 1), -1), "short", id)
       : randomWeekday("2019-03-01", earlier(addDays(date, -240), "2025-10-31"), "former-join", id);
     const reason = isShortStay ? "Resigned"
-      : category === "Contract" ? "Contract Ended"
-        : chance("reason", id) < 0.68 ? "Resigned" : chance("reason2", id) < 0.75 ? "Terminated" : "Retired";
+      : chance("reason", id) < 0.68 ? "Resigned" : chance("reason2", id) < 0.75 ? "Terminated" : "Retired";
     return buildEmployee({
       id, person, slot: { department, position: 5, cadre }, branch: pick(branches, "former-branch", id), category,
       arrangement: pick(["Onsite", "Hybrid", "Remote"] as const, "former-arrangement", id), joinDate, exitDate: date, exitReason: reason,
@@ -437,7 +441,7 @@ export const employeesOnLeave = (date: string, people: readonly Employee[] = ALL
   people.filter(employee => onRecord(employee, date) && statusOn(employee, date) === "Active" && leaveOn(employee, date));
 
 // ─── Dated workforce events ───────────────────────────────────────────────────
-export type WorkforceEvent = { employeeId: number; date: string; type: "Promotion" | "Confirmation" | "Contract Renewal" | "Transfer"; detail: string };
+export type WorkforceEvent = { employeeId: number; date: string; type: "Promotion" | "Confirmation" | "Transfer"; detail: string };
 export type TransferEvent = {
   id: string; employeeId: number; date: string; status: "Pending Approval" | "Approved" | "Declined" | "Completed";
   from: { department: string; branch: string; role: string }; to: { department: string; branch: string; role: string }; requestedBy: string; reason: string;
@@ -490,18 +494,11 @@ function buildEvents(): WorkforceEvent[] {
   const confirmations = ALL_EMPLOYEES
     .filter(employee => employee.probationEnd && employee.probationEnd <= TODAY && (!employee.exitDate || employee.exitDate > employee.probationEnd))
     .map((employee): WorkforceEvent => ({ employeeId: employee.id, date: employee.probationEnd!, type: "Confirmation", detail: "Probation completed" }));
-  const renewals = ALL_EMPLOYEES.filter(employee => employee.category === "Contract").flatMap(employee => {
-    const events: WorkforceEvent[] = [];
-    for (let date = addMonths(employee.joinDate, 12); date <= TODAY && (!employee.exitDate || date < employee.exitDate); date = addMonths(date, 12)) {
-      events.push({ employeeId: employee.id, date, type: "Contract Renewal", detail: "Renewed for 12 months" });
-    }
-    return events;
-  });
   const transfers = TRANSFERS.filter(transfer => transfer.status === "Completed").map((transfer): WorkforceEvent => ({
     employeeId: transfer.employeeId, date: transfer.date, type: "Transfer",
     detail: transfer.from.branch !== transfer.to.branch ? `${transfer.from.branch} to ${transfer.to.branch}` : `${transfer.from.department} to ${transfer.to.department}`,
   }));
-  return [...promotions, ...confirmations, ...renewals, ...transfers].sort((a, b) => a.date.localeCompare(b.date));
+  return [...promotions, ...confirmations, ...transfers].sort((a, b) => a.date.localeCompare(b.date));
 }
 export const WORKFORCE_EVENTS: WorkforceEvent[] = buildEvents();
 
@@ -562,7 +559,7 @@ export function attendanceBetween(from: string, to: string): AttendanceSummary {
 }
 
 // ─── Payroll ──────────────────────────────────────────────────────────────────
-// Outsourced staff are paid by their vendor, so payroll covers Fulltime and Contract only.
+// Outsourced staff are paid by their vendor, so payroll covers Fulltime only.
 const PAY_INDEX: Record<number, number> = { 2024: 0.86, 2025: 0.93, 2026: 1 };
 export type PayrollMonth = { payees: number; paid: number; failed: number; total: number; runs: number };
 export function payrollFor(year: number, monthIndex: number): PayrollMonth {

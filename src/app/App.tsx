@@ -1980,7 +1980,7 @@ function EmploymentDetailsCard({ scenario }: { scenario: ScenarioId }) {
   const d = EMPLOYMENT_DETAILS_DATA[scenario];
   const emp = EMPLOYEE[scenario];
   const rows = [
-    ["Contract Type", d.contractType],
+    ["Confirmation Status", d.confirmationStatus],
     ["Grade",         d.grade],
     ["Current Cadre", d.cadre],
     ["Cadre Step",    d.cadreStep],

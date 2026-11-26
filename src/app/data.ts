@@ -554,10 +554,10 @@ export const TAX_DATA: Record<ScenarioId, Array<{ year: string; income: string; 
   3: null,
 };
 
-export const EMPLOYMENT_DETAILS_DATA: Record<ScenarioId, { cadre: string | null; cadreStep: string | null; contractType: string; grade: string | null; location: string }> = {
-  1: { cadre: "Professional", cadreStep: "Step 3", contractType: "Permanent",    grade: "Grade 5", location: "Lagos, Nigeria" },
-  2: { cadre: null,           cadreStep: null,      contractType: "Permanent",    grade: null,      location: "Lagos, Nigeria" },
-  3: { cadre: "Professional", cadreStep: "Step 1",  contractType: "Probationary", grade: "Grade 5", location: "Lagos, Nigeria" },
+export const EMPLOYMENT_DETAILS_DATA: Record<ScenarioId, { cadre: string | null; cadreStep: string | null; confirmationStatus: string; grade: string | null; location: string }> = {
+  1: { cadre: "Professional", cadreStep: "Step 3", confirmationStatus: "Confirmed", grade: "Grade 5", location: "Lagos, Nigeria" },
+  2: { cadre: null,           cadreStep: null,      confirmationStatus: "Confirmed", grade: null,      location: "Lagos, Nigeria" },
+  3: { cadre: "Professional", cadreStep: "Step 1",  confirmationStatus: "On Probation", grade: "Grade 5", location: "Lagos, Nigeria" },
 };
 
 export const MODULE_CATALOG: Array<{ id: string; label: string; description: string; iconBg: string; iconFg: string }> = [
@@ -565,7 +565,7 @@ export const MODULE_CATALOG: Array<{ id: string; label: string; description: str
   { id: "competency",            label: "My Competency",                   description: "Recorded competencies and proficiency levels.",    iconBg: "#fce8f5", iconFg: "#d62196" },
   { id: "work-history",          label: "My Work History",                 description: "Employment history and previous roles.",           iconBg: "#f4f0f9", iconFg: "#5e5873" },
   { id: "academic-professional", label: "Academic & Professional History", description: "Qualifications, certifications, and education.",   iconBg: "#f0fdf4", iconFg: "#16a34a" },
-  { id: "employment-details",    label: "Employment Details",              description: "Current cadre, grade, contract type and step.",    iconBg: "#f0e8f9", iconFg: "#2a0a4a" },
+  { id: "employment-details",    label: "Employment Details",              description: "Current cadre, grade, confirmation status and step.",    iconBg: "#f0e8f9", iconFg: "#2a0a4a" },
 ];
 
 export const ADDABLE_CARD_IDS = new Set([

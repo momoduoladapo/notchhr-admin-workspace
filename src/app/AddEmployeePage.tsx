@@ -66,8 +66,8 @@ const RELATIONSHIPS = ["Spouse", "Parent", "Sibling", "Child", "Guardian", "Rela
 const GENDERS = ["Female", "Male", "Non-binary", "Prefer not to say"].map(value => ({ value, label: value }));
 const RELIGIONS = ["Christianity", "Islam", "Traditional", "Other", "Prefer not to say"].map(value => ({ value, label: value }));
 const MARITAL_STATUSES = ["Single", "Married", "Divorced", "Widowed", "Separated"].map(value => ({ value, label: value }));
-const CATEGORIES = ["Permanent", "Contract", "Consultant", "Intern"].map(value => ({ value, label: value }));
-const SALARY_SCHEMES = ["Standard Grade A", "Management Scale", "Executive Package", "Contract Staff"].map(value => ({ value, label: value }));
+const CATEGORIES = ["Permanent", "Consultant", "Intern"].map(value => ({ value, label: value }));
+const SALARY_SCHEMES = ["Standard Grade A", "Management Scale", "Executive Package", "Entry Grade Scheme"].map(value => ({ value, label: value }));
 const TAX_AUTHORITIES = ["Lagos State Internal Revenue Service", "Federal Inland Revenue Service", "FCT Internal Revenue Service"].map(value => ({ value, label: value }));
 const PFAS = ["ARM Pension", "Leadway Pensure", "Stanbic IBTC Pension", "Trustfund Pensions", "Premium Pension"].map(value => ({ value, label: value }));
 const CADRE_STEPS: Record<string, string[]> = {
