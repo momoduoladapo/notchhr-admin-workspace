@@ -5937,6 +5937,10 @@ function AppInner() {
 
   const frameStyle: React.CSSProperties = {
     width: frameWidth[viewMode],
+    // Never wider than 1440px; the parent centres it on larger screens.
+    maxWidth: 1440,
+    marginInline: "auto",
+    boxSizing: "border-box",
     background: C.bg,
     borderRadius: isConstrained ? 16 : 0,
     boxShadow: isConstrained ? "0 12px 60px rgba(0,0,0,0.25)" : "none",
