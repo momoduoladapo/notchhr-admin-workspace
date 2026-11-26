@@ -2612,8 +2612,6 @@ function Dashboard({ onOpen, scenario, plan, viewMode, tourEditMode = false, onS
   const [showAppLinks, setShowAppLinks] = useState(false);
   const [teamTab, setTeamTab] = useState<"Birthdays" | "Events" | "Anniversaries" | "Holidays">("Birthdays");
   const [demoFilter, setDemoFilter] = useState<"gender" | "age" | "location" | "employment">("gender");
-  const [clockSession, setClockSession] = useState<{ status: "not-clocked" | "clocked-in" | "clocked-out"; clockIn?: string; clockOut?: string }>({ status: "not-clocked" });
-  const formatClockTime = () => new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit" }).format(new Date());
   // Workforce Demographics period filter
   const [demoView, setDemoView] = useState<"monthly" | "yearly">("monthly");
   const [demoMonth, setDemoMonth] = useState(CURRENT_MONTH);
@@ -3451,28 +3449,6 @@ function Dashboard({ onOpen, scenario, plan, viewMode, tourEditMode = false, onS
             </div>
           ) : (
             <>
-              <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-border p-3" style={{ background: C.tertiary50 }}>
-                <div className="min-w-0">
-                  <div className="text-[12px] font-semibold" style={{ color: C.tertiary }}>
-                    {clockSession.status === "not-clocked" ? "Not clocked in" : clockSession.status === "clocked-in" ? "Clocked in" : "Workday completed"}
-                  </div>
-                  <div className="mt-1 text-[10px]" style={{ color: C.tertiary400 }}>
-                    {clockSession.clockIn ? `In ${clockSession.clockIn}${clockSession.clockOut ? ` · Out ${clockSession.clockOut}` : " · Current duration 4h 18m"}` : "Your attendance session has not started."}
-                  </div>
-                </div>
-                {clockSession.status !== "clocked-out" && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={clockSession.status === "clocked-in" ? "outline" : "default"}
-                    onClick={() => setClockSession(current => current.status === "not-clocked"
-                      ? { status: "clocked-in", clockIn: formatClockTime() }
-                      : { ...current, status: "clocked-out", clockOut: formatClockTime() })}
-                  >
-                    <Clock /> {clockSession.status === "clocked-in" ? "Clock Out" : "Clock In"}
-                  </Button>
-                )}
-              </div>
               {(() => {
                 const attendance = attendanceData(attendPeriod);
                 return (
