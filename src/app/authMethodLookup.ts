@@ -38,7 +38,7 @@ const MOCK_SSO_ORGS: Record<string, { org: string; provider: "microsoft" | "goog
 
 export const DEMO_AUTH_PROFILES: MockAuthProfile[] = [
   {
-    email: "single@demo.notchhr",
+    email: "single@notchhr.io",
     organisationIds: ["notchhr-000"],
     demoPreference: "clear",
     demoLabel: { en: "One organisation", fr: "Une organisation" },
@@ -48,7 +48,7 @@ export const DEMO_AUTH_PROFILES: MockAuthProfile[] = [
     },
   },
   {
-    email: "returning@demo.notchhr",
+    email: "returning@notchhr.io",
     organisationIds: ["mtn-001", "dangote-002", "flutterwave-003"],
     demoPreference: "dangote-002",
     demoLabel: { en: "Multiple, saved organisation", fr: "Plusieurs, organisation enregistrée" },
@@ -58,7 +58,7 @@ export const DEMO_AUTH_PROFILES: MockAuthProfile[] = [
     },
   },
   {
-    email: "firsttime@demo.notchhr",
+    email: "firsttime@notchhr.io",
     organisationIds: ["mtn-001", "dangote-002", "flutterwave-003"],
     demoPreference: "clear",
     demoLabel: { en: "First-time, multiple organisations", fr: "Première connexion, plusieurs organisations" },
@@ -68,7 +68,7 @@ export const DEMO_AUTH_PROFILES: MockAuthProfile[] = [
     },
   },
   {
-    email: "unavailable@demo.notchhr",
+    email: "unavailable@notchhr.io",
     organisationIds: ["dangote-002", "flutterwave-003"],
     demoPreference: "mtn-001",
     demoLabel: { en: "Saved organisation unavailable", fr: "Organisation enregistrée indisponible" },
@@ -78,7 +78,7 @@ export const DEMO_AUTH_PROFILES: MockAuthProfile[] = [
     },
   },
   {
-    email: "success@sso.demo",
+    email: "sso.success@notchhr.io",
     organisationIds: ["notchhr-000"],
     sso: { org: "NotchHR", provider: "microsoft", outcome: "success" },
     demoPreference: "clear",
@@ -89,7 +89,7 @@ export const DEMO_AUTH_PROFILES: MockAuthProfile[] = [
     },
   },
   {
-    email: "cancel@sso.demo",
+    email: "sso.cancel@notchhr.io",
     organisationIds: ["notchhr-000"],
     sso: { org: "NotchHR", provider: "google", outcome: "cancelled" },
     demoPreference: "clear",
@@ -100,7 +100,7 @@ export const DEMO_AUTH_PROFILES: MockAuthProfile[] = [
     },
   },
   {
-    email: "failure@sso.demo",
+    email: "sso.failure@notchhr.io",
     organisationIds: ["notchhr-000"],
     sso: { org: "NotchHR", provider: "microsoft", outcome: "failed" },
     demoPreference: "clear",

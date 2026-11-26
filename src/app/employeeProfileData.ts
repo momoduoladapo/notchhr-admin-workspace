@@ -79,9 +79,9 @@ export function createEmployeeProfileData(employee: ProfileEmployeeSource) {
   const department = employee.department && employee.department !== "No Department" ? employee.department : "Operations";
   const annualSalary = parseAmount(employee.annualSalary) || round(3_600_000 + (seed % 8) * 600_000);
   const monthlySalary = annualSalary / 12;
-  const monthlyTax = round(monthlySalary * (0.075 + (seed % 5) / 100), 100);
+  const monthlyTax = isEsther ? 839_102.66 : round(monthlySalary * (0.075 + (seed % 5) / 100), 100);
   const annualTax = monthlyTax * 12;
-  const monthlyPension = round(monthlySalary * 0.08, 100);
+  const monthlyPension = isEsther ? 45_000 : round(monthlySalary * 0.08, 100);
   const annualPension = monthlyPension * 12;
   const fallbackManager = MANAGERS[seed % MANAGERS.length];
   const managerRecord = record?.managerId ? employeeById(record.managerId) : undefined;
@@ -91,6 +91,12 @@ export function createEmployeeProfileData(employee: ProfileEmployeeSource) {
   const subordinates = record
     ? EMPLOYEES.filter(item => item.managerId === record.id).map(item => ({ name: fullName(item), role: item.jobRole, department: item.department }))
     : Array.from({ length: 12 }, (_, index) => PEOPLE[(seed + index) % PEOPLE.length]).map(([name, personRole]) => ({ name, role: personRole, department }));
+  // Teammates: current colleagues in the same team. Not the same as direct reports.
+  const teammates = record
+    ? EMPLOYEES.filter(item => item.id !== record.id && !item.exitDate && item.department === record.department && item.team === record.team)
+      .sort((a, b) => CADRE_NAMES.indexOf(a.cadre) - CADRE_NAMES.indexOf(b.cadre) || fullName(a).localeCompare(fullName(b)))
+      .map(item => ({ name: fullName(item), role: item.jobRole, department: item.department }))
+    : subordinates;
   const leaves = leaveFor(employee.id).filter(item => item.start <= "2027-12-31").sort((a, b) => b.start.localeCompare(a.start))
     .map(item => ({ type: item.type, start: formatDate(item.start), end: formatDate(item.end), days: item.days, status: item.status }));
   const usedThisYear = (type: string) => leaveFor(employee.id)
@@ -102,10 +108,45 @@ export function createEmployeeProfileData(employee: ProfileEmployeeSource) {
   const birthYear = Number(record?.dateOfBirth.slice(0, 4) ?? 1990 + (seed % 6));
   const joinYear = Number(record?.joinDate.slice(0, 4) ?? 2023);
   const baseRole = role.replace(/^(Senior|Associate|Junior) /, "");
-  const earlierRoles = [
-    { id: 2, organisation: ["BrightPath Solutions", "PrimeWorks Limited", "Northstar Consulting"][seed % 3], jobRole: record && CADRE_NAMES.indexOf(record.cadre) <= 2 ? `Senior ${department} Officer` : baseRole, from: joinYear - 4, to: joinYear - 1 },
-    { id: 3, organisation: "Oakridge Services", jobRole: `${department} Assistant`, from: joinYear - 7, to: joinYear - 5 },
-  ].filter(item => item.from >= birthYear + 21).map(({ from, to, ...item }) => ({ ...item, period: `Jan ${from} - Dec ${to}` }));
+  // Everyone has two earlier roles. They are placed, most recent first, in the time
+  // before the employee joined; for recent graduates they are national service,
+  // a graduate internship or student industrial training, so dates stay realistic.
+  const graduationYear = Math.min(birthYear + 22, joinYear);
+  const university = ["University of Lagos", "University of Ibadan", "Covenant University", "University of Nigeria"][seed % 4];
+  const country = record?.country ?? "Nigeria";
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const monthOf = (year: number, month: number) => year * 12 + month;
+  const monthLabel = (index: number) => `${MONTHS[index % 12]} ${Math.floor(index / 12)}`;
+  const joinMonth = record ? monthOf(Number(record.joinDate.slice(0, 4)), Number(record.joinDate.slice(5, 7)) - 1) : monthOf(joinYear, 0);
+  const graduationMonth = monthOf(graduationYear, 6);
+  const nationalService = country === "Nigeria" ? { organisation: "National Youth Service Corps", jobRole: `Corps Member, ${department}` }
+    : country === "Ghana" ? { organisation: "National Service Secretariat", jobRole: `National Service Personnel, ${department}` }
+      : { organisation: ["BrightPath Solutions", "PrimeWorks Limited", "Northstar Consulting"][(seed + 1) % 3], jobRole: `Graduate Trainee, ${department}` };
+  const candidates = [
+    { organisation: ["BrightPath Solutions", "PrimeWorks Limited", "Northstar Consulting"][seed % 3], jobRole: record && CADRE_NAMES.indexOf(record.cadre) <= 2 ? `Senior ${department} Officer` : baseRole, start: monthOf(joinYear - 4, 0), end: monthOf(joinYear - 1, 11), standard: true },
+    { organisation: "Oakridge Services", jobRole: `${department} Assistant`, start: monthOf(joinYear - 7, 0), end: monthOf(joinYear - 5, 11), standard: true },
+    { ...nationalService, start: graduationMonth + 2, end: graduationMonth + 13 },
+    { organisation: ["Northstar Consulting", "BrightPath Solutions", "PrimeWorks Limited"][seed % 3], jobRole: `Graduate Intern, ${department}`, start: graduationMonth + 1, end: joinMonth - 1 },
+    { organisation: university, jobRole: "Student Research Assistant", start: monthOf(graduationYear, 0), end: monthOf(graduationYear, 4) },
+    { organisation: "Oakridge Services", jobRole: `Industrial Trainee, ${department}`, start: monthOf(graduationYear - 1, 5), end: monthOf(graduationYear - 1, 10) },
+    { organisation: "PrimeWorks Limited", jobRole: "Summer Intern", start: monthOf(graduationYear - 2, 5), end: monthOf(graduationYear - 2, 7) },
+  ];
+  let cursor = joinMonth;
+  const earlierRoles: Array<{ id: number; organisation: string; jobRole: string; period: string }> = [];
+  for (const { start, end, standard, ...item } of candidates) {
+    if (earlierRoles.length === 2) break;
+    const fits = end < cursor && end - start >= 2 && (!standard || Math.floor(start / 12) >= birthYear + 21);
+    if (!fits) continue;
+    earlierRoles.push({ id: earlierRoles.length + 2, ...item, period: `${monthLabel(start)} - ${monthLabel(end)}` });
+    cursor = start;
+  }
+  const secondarySchool = ({
+    Nigeria: ["Federal Government College Ijanikin", "Loyola Jesuit College Abuja", "Corona Secondary School Agbara", "Greensprings School Lagos"],
+    Ghana: ["Achimota School", "Ghana International School"],
+    Kenya: ["Braeburn School", "Hillcrest Secondary School"],
+    "South Africa": ["Greenside High School", "Northcliff High School"],
+  } as Record<string, string[]>)[country] ?? ["Federal Government College Ijanikin"];
+  const schoolCertificate = ({ Ghana: "WASSCE", Kenya: "KCSE", "South Africa": "National Senior Certificate" } as Record<string, string>)[country] ?? "Senior School Certificate (WASSCE)";
   const cadreLevel = CADRE_NAMES.indexOf(employee.cadre);
   const loanAmount = round(monthlySalary * (2 + (seed % 3)), 10_000);
   const loanPaidMonths = 2 + (seed % 5);
@@ -147,7 +188,7 @@ export function createEmployeeProfileData(employee: ProfileEmployeeSource) {
 
   const taxHistory = ["November", "October", "September", "August"].map((month, index) => ({
     month: `${month} 2026`,
-    amount: monthlyTax - index * round(monthlyTax * 0.012, 10),
+    amount: isEsther ? [839_102.66, 810_500, 795_200, 790_000][index] : monthlyTax - index * round(monthlyTax * 0.012, 10),
     status: "Processed",
   }));
 
@@ -163,24 +204,25 @@ export function createEmployeeProfileData(employee: ProfileEmployeeSource) {
     illustrative: !isEsther,
     socialProfilesIllustrative: true,
     biodata: {
-      phone: `080${phoneSuffix.padStart(8, "1")}`,
+      phone: isEsther ? "08101799499" : `080${phoneSuffix.padStart(8, "1")}`,
       email: employee.email,
       birthday: record ? formatDate(record.dateOfBirth) : `${["January", "March", "May", "July", "October"][seed % 5]} ${4 + (seed % 23)}, ${1987 + (seed % 10)}`,
       address: `${12 + (seed % 70)} ${["Adeola Odeku", "Bourdillon", "Herbert Macaulay", "Aminu Kano", "Peter Odili"][seed % 5]} Street, ${employee.state || "Lagos"}, ${employee.country || "Nigeria"}`,
       gender: record ? record.gender : seed % 2 ? "Female" : "Male",
-      linkedin: `https://www.linkedin.com/in/notchhr-demo-${socialHandle}`,
-      facebook: `https://www.facebook.com/notchhr.demo.${socialHandle}`,
-      instagram: `https://www.instagram.com/notchhr.demo.${socialHandle}`,
-      tiktok: `https://www.tiktok.com/@notchhr.demo.${socialHandle}`,
-      x: `https://x.com/notchhr_demo_${socialHandle.replace(/-/g, "_")}`,
+      linkedin: `https://www.linkedin.com/in/${socialHandle}`,
+      facebook: `https://www.facebook.com/${socialHandle.replace(/-/g, ".")}`,
+      instagram: `https://www.instagram.com/${socialHandle.replace(/-/g, ".")}`,
+      tiktok: `https://www.tiktok.com/@${socialHandle.replace(/-/g, ".")}`,
+      x: `https://x.com/${socialHandle.replace(/-/g, "_")}`,
     },
     manager,
     leaveBalances,
     probation: record ? probationStatus(record) : "Not recorded",
     suggestedCadre: cadreLevel > 1 ? CADRE_NAMES[cadreLevel - 1] : "No Suggestion",
     subordinates,
+    teammates,
     salary: { monthly: monthlySalary, annual: annualSalary },
-    tax: { currentMonth: monthlyTax, annual: annualTax, total: monthlyTax * 11, history: taxHistory },
+    tax: { currentMonth: monthlyTax, annual: annualTax, total: isEsther ? 5_034_615.96 : monthlyTax * 11, history: taxHistory },
     pension: {
       pfa: ["Stanbic IBTC Pension", "ARM Pension", "Leadway Pensure", "Premium Pension"][seed % 4],
       rsaId: `PEN-${String(100000 + (seed % 899999))}`,
@@ -229,6 +271,7 @@ export function createEmployeeProfileData(employee: ProfileEmployeeSource) {
     ] : [
       { id: 1, institution: ["University of Lagos", "University of Ibadan", "Covenant University", "University of Nigeria"][seed % 4], qualification: "Bachelor's Degree", course: roleLower.includes("engineer") ? "Computer Science" : roleLower.includes("finance") ? "Accounting" : "Business Administration", year: String(Math.min(birthYear + 22, joinYear)) },
       { id: 2, institution: "Lagos Business School", qualification: "Professional Certificate", course: roleCompetency, year: String(Math.min(joinYear, Math.max(birthYear + 23, joinYear - (seed % 3)))) },
+      { id: 3, institution: secondarySchool[seed % secondarySchool.length], qualification: schoolCertificate, course: roleLower.includes("engineer") || roleLower.includes("data") || roleLower.includes("developer") ? "Science" : roleLower.includes("finance") || roleLower.includes("account") || roleLower.includes("sales") ? "Commercial" : "Arts and Humanities", year: String(birthYear + 17) },
     ],
     workHistory: isEsther ? [
       { id: 1, organisation: "CRE8NG DIGITAL INNOVATION", jobRole: role, period: `${employee.createdAt} - Present`, supplied: true },

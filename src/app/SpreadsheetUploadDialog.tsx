@@ -165,7 +165,7 @@ export function SpreadsheetUploadDialog({
         return
       }
       setUploadState("success")
-      toast.success(`${config.title} completed in demo mode.`)
+      toast.success(`${config.title} completed.`)
     }, 900)
   }
 
@@ -259,7 +259,7 @@ export function SpreadsheetUploadDialog({
             <Alert>
               <Loader2 className="animate-spin" />
               <AlertDescription className="text-xs">
-                Uploading {file?.name} in frontend demo mode…
+                Uploading {file?.name}…
               </AlertDescription>
             </Alert>
           )}

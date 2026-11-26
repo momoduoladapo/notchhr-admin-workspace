@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { BackButton } from "./components/BackButton";
 import {
   Search, ChevronDown, ChevronRight,
   ChevronLeft, MoreHorizontal, Eye, Download,
@@ -454,6 +455,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
       <div className={`flex-shrink-0 ${viewMode === "mobile" ? "px-3" : "px-6"} py-2`} style={{ background: "var(--c-white)", borderBottom: "1px solid var(--c-border-solid)" }}>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-1.5 min-w-0">
+            <BackButton showLabel className="mr-1" />
             <button onClick={onBack} className="flex items-center gap-1 transition-opacity hover:opacity-60" style={{ color: C.tertiary400 }}>
               <span className="text-[10px] font-medium">Dashboard</span>
             </button>

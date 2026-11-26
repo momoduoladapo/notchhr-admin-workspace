@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { BackButton } from "./components/BackButton";
 import { ArrowLeft, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Button } from "./components/ui/button";
 import { Checkbox } from "./components/ui/checkbox";
@@ -24,6 +25,7 @@ export function ManageEmployeesLayout({ backLabel, trail, title, description, on
       <div className={`flex-shrink-0 ${isMobile ? "px-3" : "px-6"} py-2`} style={{ background: C.white, borderBottom: "1px solid var(--c-border-solid)" }}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-1.5">
+            <BackButton showLabel className="mr-1" />
             <Button type="button" variant="ghost" size="sm" onClick={onBack}><ArrowLeft /> {backLabel}</Button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
             {trail && <>

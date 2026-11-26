@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { BackButton } from "./components/BackButton";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -78,9 +79,15 @@ type EditorKind = "competency" | "academic" | "work";
 type EditorState = { kind: EditorKind; index?: number } | null;
 type DeleteState = { kind: "competency" | "academic" | "work"; index: number; label: string } | null;
 type ActionItem = { label: string; icon: React.ElementType; onSelect: () => void; danger?: boolean };
-// Add Employee collects salary, tax and pension details for Fulltime
-// employees only, so those sections are not shown for Outsourced employees.
+// Every profile shows the same tabs. Outsourced employees are paid by their
+// vendor, so these tabs state that instead of showing company payroll figures.
 const FULLTIME_ONLY_TABS: readonly CompensationTab[] = ["salary", "tax", "pension", "taxRelief"];
+const VENDOR_PAID_ROWS: Record<string, readonly string[]> = {
+  salary: ["Monthly Gross Salary", "Gross Salary", "Payment Frequency", "Payment Method"],
+  tax: ["PAYE Tax", "Annual Tax"],
+  pension: ["Pension Contribution", "Pension Fund Administrator"],
+  taxRelief: ["Tax Relief"],
+};
 const COMPENSATION_TABS: ReadonlyArray<{ value: CompensationTab; label: string }> = [
   { value: "salary", label: "Salary" },
   { value: "tax", label: "Tax" },
@@ -556,7 +563,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
   const employmentType = employmentTypeOf(employee.category);
   const employmentTypeText = employmentType === UNCLASSIFIED && employee.category ? `${UNCLASSIFIED} (recorded as ${employee.category})` : employmentType;
   const isOutsourced = employmentType === "Outsourced";
-  const compensationTabs = COMPENSATION_TABS.filter(tab => !isOutsourced || !FULLTIME_ONLY_TABS.includes(tab.value));
+  const compensationTabs = COMPENSATION_TABS;
   const profileData = useMemo(() => createEmployeeProfileData(employee), [employee.id]);
   const profileActivities = isPrimaryFixture ? EMPLOYEE_ACTIVITIES : [
     ["Directory record", `Employee record created ${employee.createdAt}`],
@@ -573,7 +580,8 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
   const [deleteState, setDeleteState] = useState<DeleteState>(null);
   const [detail, setDetail] = useState<{ title: string; rows: [string, string][] } | null>(null);
   const [taxTab, setTaxTab] = useState<"tax" | "pension">("tax");
-  const [compensationTab, setCompensationTab] = useState<CompensationTab>(isOutsourced ? "loans" : "salary");
+  const [compensationTab, setCompensationTab] = useState<CompensationTab>("salary");
+  const vendorPaidTab = isOutsourced && FULLTIME_ONLY_TABS.includes(compensationTab);
   const [taxHistoryOpen, setTaxHistoryOpen] = useState(false);
   const [historyView, setHistoryView] = useState(false);
   const [attendancePeriod, setAttendancePeriod] = useState<"week" | "month" | "year">("week");
@@ -833,7 +841,8 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
   const currentMonthlyGross = currentSalary.basic + currentSalary.housing + currentSalary.transport + currentSalary.other;
   const annualSalary = formatNaira(currentMonthlyGross * 12);
   const monthlySalary = formatNaira(currentMonthlyGross);
-  const profileSubordinates = subordinates;
+  // Team Members are colleagues in the same team; direct reports are managed separately.
+  const profileSubordinates = profileData.teammates;
   const teamPageSize = 8;
   const teamPages = Math.max(1, Math.ceil(profileSubordinates.length / teamPageSize));
   const safeTeamPage = Math.min(teamPage, teamPages);
@@ -869,7 +878,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
     const outstandingBalance = Number(loanDraft.outstandingBalance);
     if (![loanAmount, repaymentAmount, outstandingBalance].every(Number.isFinite)) return;
     setLoans(current => [...current, {
-      reference: `DEMO-LN-${String(current.length + 1).padStart(3, "0")}`,
+      reference: `LN-${employee.id}-${String(current.length + 1).padStart(3, "0")}`,
       loanType: loanDraft.loanType,
       loanAmount,
       repaymentAmount,
@@ -976,6 +985,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
       <div className={`${viewMode === "mobile" ? "px-3" : "px-6"} py-2`} style={{ background: C.white, borderBottom: "1px solid var(--c-border-solid)" }}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-1.5">
+            <BackButton showLabel className="mr-1" />
             <Button type="button" variant="ghost" size="sm" onClick={onBack}><ArrowLeft /> Employee</Button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
             <button onClick={onBack} className="text-[10px] font-medium" style={{ color: C.tertiary400 }}>All Employees</button>
@@ -985,7 +995,6 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
           <div className="flex items-center gap-2">
             <div className="flex items-center rounded-lg border border-border p-0.5" style={{ background: C.white }}>
               <Button type="button" variant={profileMode === "hr" ? "soft" : "ghost"} size="sm" className="h-7 text-[9px]" onClick={() => setProfileMode("hr")}>HR View</Button>
-              <Button type="button" variant={profileMode === "manager" ? "soft" : "ghost"} size="sm" className="h-7 text-[9px]" onClick={() => setProfileMode("manager")}>Line Manager View</Button>
             </div>
             {navigationControl}
           </div>
@@ -1157,13 +1166,12 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
           <div className="mb-2 flex items-center justify-between gap-3">
             <div>
               <p className="text-[10px] font-semibold" style={{ color: C.tertiary400 }}>{employee.firstName}'s Team Members</p>
-              <span className="block text-[8px]" style={{ color: C.tertiary300 }}>Reports to {manager?.name ?? "no assigned manager"}</span>
+              <span className="block text-[8px]" style={{ color: C.tertiary300 }}>Reports to {manager?.name ?? "no assigned manager"}{subordinates.length ? ` · ${subordinates.length} direct report${subordinates.length === 1 ? "" : "s"}` : ""}</span>
               <span className="text-[8px]" style={{ color: C.tertiary300 }}>
                 Showing {profileSubordinates.length ? (safeTeamPage - 1) * teamPageSize + 1 : 0}–{Math.min(safeTeamPage * teamPageSize, profileSubordinates.length)} of {profileSubordinates.length}
               </span>
             </div>
           </div>
-          {profileSubordinates.length === 0 && <p className="py-2 text-[10px]" style={{ color: C.tertiary400 }}>{employee.firstName} has no direct reports.</p>}
           <div className={`grid gap-x-3 ${viewMode === "mobile" ? "grid-cols-1" : "grid-cols-2"}`}>
             {visibleSubordinates.map(({ name, role, department }) => (
               <div
@@ -1248,7 +1256,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
                   setCompensationTab(nextTab);
                   if (nextTab === "tax" || nextTab === "pension") setTaxTab(nextTab);
                 }}
-                action={compensationTab === "salary"
+                action={vendorPaidTab ? undefined : compensationTab === "salary"
                   ? <div className="flex items-center gap-1">
                     <Button type="button" size="sm" className="h-7 text-[9px]" onClick={() => openSalarySetup()}><Plus /> Set Up Salary</Button>
                     <ActionDropdown label="Salary actions" items={[
@@ -1269,7 +1277,12 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
                             ? <ActionDropdown label={`${compensationTab} actions`} items={[{ label: "View Details", icon: Eye, onSelect: () => { setTaxTab(compensationTab); setTaxHistoryOpen(true); } }]} />
                             : undefined}
               />
-              {compensationTab === "salary" && (
+              {vendorPaidTab && (
+                <div className="grid gap-x-5 sm:grid-cols-2">
+                  {VENDOR_PAID_ROWS[compensationTab].map(label => <InlineInfoRow key={label} label={label} value="Paid by vendor" />)}
+                </div>
+              )}
+              {compensationTab === "salary" && !vendorPaidTab && (
                 <div>
                   {([["monthly", "Monthly Gross Salary", monthlySalary], ["gross", "Gross Salary", annualSalary]] as const).map(([field, label, value]) => {
                     const visible = visibleSalaryFields[field];
@@ -1287,8 +1300,8 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
                   </div>
                 </div>
               )}
-              {compensationTab === "tax" && <DataTable fullWidth columns={["Month", "Tax Amount", "Status"]} rows={profileData.tax.history.map(item => [item.month, formatNaira(item.amount), <Status key={item.month} value={item.status} />])} />}
-              {compensationTab === "pension" && <div className="grid gap-4"><div className="grid gap-x-5 sm:grid-cols-2 lg:grid-cols-3"><InlineInfoRow label="PFA" value={profileData.pension.pfa} /><InlineInfoRow label="RSA ID" value={profileData.pension.rsaId} /><InlineInfoRow label="Current Month" value={formatNaira(profileData.pension.monthly)} /><InlineInfoRow label="Annual Contribution" value={formatNaira(profileData.pension.annual)} /><InlineInfoRow label="Status" value={profileData.pension.status} /></div><DataTable fullWidth fitContainer columns={["Month", "Employee", "Employer", "Total", "Status"]} rows={profileData.pension.history.map(item => [item.month, formatNaira(item.employee), formatNaira(item.employer), formatNaira(item.total), <Status key={item.month} value={item.status} />])} /></div>}
+              {compensationTab === "tax" && !vendorPaidTab && <DataTable fullWidth columns={["Month", "Tax Amount", "Status"]} rows={profileData.tax.history.map(item => [item.month, formatNaira(item.amount), <Status key={item.month} value={item.status} />])} />}
+              {compensationTab === "pension" && !vendorPaidTab && <div className="grid gap-4"><div className="grid gap-x-5 sm:grid-cols-2 lg:grid-cols-3"><InlineInfoRow label="PFA" value={profileData.pension.pfa} /><InlineInfoRow label="RSA ID" value={profileData.pension.rsaId} /><InlineInfoRow label="Current Month" value={formatNaira(profileData.pension.monthly)} /><InlineInfoRow label="Annual Contribution" value={formatNaira(profileData.pension.annual)} /><InlineInfoRow label="Status" value={profileData.pension.status} /></div><DataTable fullWidth fitContainer columns={["Month", "Employee", "Employer", "Total", "Status"]} rows={profileData.pension.history.map(item => [item.month, formatNaira(item.employee), formatNaira(item.employer), formatNaira(item.total), <Status key={item.month} value={item.status} />])} /></div>}
               {compensationTab === "loans" && (
                 <DataTable fullWidth columns={["Reference Number", "Loan Type", "Loan Amount", "Repayment Amount", "Outstanding Balance", "Start Date", "Status", "Actions"]} rows={loans.map(loan => [
                     loan.reference, loan.loanType, formatNaira(loan.loanAmount), formatNaira(loan.repaymentAmount), formatNaira(loan.outstandingBalance), loan.startDate,
@@ -1299,7 +1312,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
               {compensationTab === "benefits" && <DataTable fullWidth columns={["Reference Number", "Benefit", "Amount", "Date", "Status"]} rows={profileData.benefits.map(item => [item.reference, item.name, formatNaira(item.amount), item.date, <Status key={item.reference} value={item.status} />])} />}
               {compensationTab === "bonuses" && <DataTable fullWidth columns={["Reference Number", "Bonus", "Amount", "Date", "Status"]} rows={profileData.bonuses.map(item => [item.reference, item.type, formatNaira(item.amount), item.date, <Status key={item.reference} value={item.status} />])} />}
               {compensationTab === "deductions" && <DataTable fitContainer allowWidthToggle={false} columns={["Reference Number", "Deduction", "Amount", "Date", "Status"]} rows={visibleDeductions.map(item => [item.reference, item.type, formatNaira(item.amount), item.date, <Status key={item.reference} value={item.status} />])} />}
-              {compensationTab === "taxRelief" && <DataTable fullWidth columns={["Relief Type", "Amount", "Status"]} rows={profileData.taxReliefs.map(item => [item.type, formatNaira(item.amount), <Status key={item.type} value={item.status} />])} />}
+              {compensationTab === "taxRelief" && !vendorPaidTab && <DataTable fullWidth columns={["Relief Type", "Amount", "Status"]} rows={profileData.taxReliefs.map(item => [item.type, formatNaira(item.amount), <Status key={item.type} value={item.status} />])} />}
             </Card>}
             <Card className="h-full min-w-0">
               <SectionHead title="Cadre" action={<ActionDropdown label="Cadre actions" items={[
@@ -1370,8 +1383,26 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
               <Card>
                 <SectionHead title="Leave" action={<ActionDropdown label="Leave actions" items={[{ label: "View Leave History", icon: Eye, onSelect: () => setLeaveHistoryOpen(true) }]} />} />
                 <AnnualLeaveChart balances={profileData.leaveBalances} />
-                <div className="mt-4">
-                  <DataTable fitContainer allowWidthToggle={false} columns={["Leave Type", "Start", "End", "Days", "Status"]} rows={pagedLeaves.map(item => [item.type, item.start, item.end, item.days, <Status key={`${item.type}-${item.start}`} value={item.status} />])} />
+                <div className="mt-3 border-t border-border pt-3">
+                  <h3 className="mb-1 text-[9px] font-semibold" style={{ color: C.tertiary400 }}>Leave records</h3>
+                  <ul className="divide-y divide-border">
+                    {pagedLeaves.map(item => (
+                      <li key={`${item.type}-${item.start}`} className="py-2.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 text-[11px] font-semibold" style={{ color: C.tertiary800 }}>{item.type}</div>
+                          <span className="flex-shrink-0"><Status value={item.status} /></span>
+                        </div>
+                        <dl className="mt-1.5 grid grid-cols-[1fr_1fr_auto] gap-x-3">
+                          {[["Start", item.start], ["End", item.end], ["Days", String(item.days)]].map(([label, value]) => (
+                            <div key={label} className="min-w-0">
+                              <dt className="text-[8px]" style={{ color: C.tertiary300 }}>{label}</dt>
+                              <dd className="text-[9px] font-medium" style={{ color: C.tertiary800 }}>{value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </li>
+                    ))}
+                  </ul>
                   <TablePagination page={safeLeaveTablePage} pages={leaveTablePages} onChange={setLeaveTablePage} label="Leave records" />
                 </div>
               </Card>
@@ -1550,7 +1581,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
       {taxHistoryOpen && <Modal title="Tax & Pension Details" onClose={() => setTaxHistoryOpen(false)}><TaxPensionTabs value={taxTab} onChange={setTaxTab} />{taxTab === "tax" ? <div className="mt-3"><DataTable columns={["Month", "Tax Amount", "Status"]} rows={profileData.tax.history.map(item => [item.month, formatNaira(item.amount), <Status key={item.month} value={item.status} />])} /></div> : <div><InfoRow label="PFA" value={profileData.pension.pfa} /><InfoRow label="RSA ID" value={profileData.pension.rsaId} /><InfoRow label="Current Month" value={formatNaira(profileData.pension.monthly)} /><InfoRow label="Annual" value={formatNaira(profileData.pension.annual)} /><InfoRow label="Status" value={profileData.pension.status} /></div>}</Modal>}
       {addLoanOpen && (
         <Modal title="Add Illustrative Loan" onClose={() => setAddLoanOpen(false)} width={560}>
-          <div className="mb-4 rounded-lg border px-3 py-2 text-[10px]" style={{ background: S.warning50, borderColor: S.warning, color: C.tertiary800 }}>This creates a local demo record only. It is not verified employee information.</div>
+          <div className="mb-4 rounded-lg border px-3 py-2 text-[10px]" style={{ background: S.warning50, borderColor: S.warning, color: C.tertiary800 }}>This creates a local record only. It is not verified employee information.</div>
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={addLoan}>
             <label className="grid gap-1 text-[10px] font-semibold">Loan Type<Select value={loanDraft.loanType} onValueChange={value => setLoanDraft(current => ({ ...current, loanType: value }))}><SelectTrigger className="bg-white"><SelectValue /></SelectTrigger><SelectContent className="bg-white font-['Poppins']">{["Personal Loan", "Asset Finance", "Emergency Loan", "Salary Advance"].map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></label>
             <label className="grid gap-1 text-[10px] font-semibold">Start Date<Input required type="date" value={loanDraft.startDate} onChange={event => setLoanDraft(current => ({ ...current, startDate: event.target.value }))} /></label>
@@ -1558,13 +1589,13 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
             <label className="grid gap-1 text-[10px] font-semibold">Repayment Amount<Input required type="number" min="0" step="0.01" value={loanDraft.repaymentAmount} onChange={event => setLoanDraft(current => ({ ...current, repaymentAmount: event.target.value }))} /></label>
             <label className="grid gap-1 text-[10px] font-semibold">Outstanding Balance<Input required type="number" min="0" step="0.01" value={loanDraft.outstandingBalance} onChange={event => setLoanDraft(current => ({ ...current, outstandingBalance: event.target.value }))} /></label>
             <label className="grid gap-1 text-[10px] font-semibold">Status<Select value={loanDraft.status} onValueChange={value => setLoanDraft(current => ({ ...current, status: value as LoanRecord["status"] }))}><SelectTrigger className="bg-white"><SelectValue /></SelectTrigger><SelectContent className="bg-white font-['Poppins']">{["Active", "Pending", "Completed"].map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></label>
-            <div className="mt-2 flex justify-end gap-2 sm:col-span-2"><Button type="button" variant="outline" onClick={() => setAddLoanOpen(false)}>Cancel</Button><Button type="submit"><Plus /> Add Demo Loan</Button></div>
+            <div className="mt-2 flex justify-end gap-2 sm:col-span-2"><Button type="button" variant="outline" onClick={() => setAddLoanOpen(false)}>Cancel</Button><Button type="submit"><Plus /> Add Loan</Button></div>
           </form>
         </Modal>
       )}
       {viewingLoan && (
         <Modal title={viewingLoan.reference} onClose={() => setViewingLoan(null)} width={500}>
-          <div className="mb-3 rounded-lg border px-3 py-2 text-[10px]" style={{ background: S.warning50, borderColor: S.warning, color: C.tertiary800 }}>Illustrative demo record — not verified employee information.</div>
+          <div className="mb-3 rounded-lg border px-3 py-2 text-[10px]" style={{ background: S.warning50, borderColor: S.warning, color: C.tertiary800 }}>Illustrative record — not verified employee information.</div>
           <InfoRow label="Loan Type" value={viewingLoan.loanType} />
           <InfoRow label="Loan Amount" value={formatNaira(viewingLoan.loanAmount)} />
           <InfoRow label="Repayment Amount" value={formatNaira(viewingLoan.repaymentAmount)} />

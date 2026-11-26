@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { BackButton } from "./components/BackButton";
 import {
   AlertCircle,
   BriefcaseBusiness,
@@ -44,6 +45,7 @@ import {
   onRecord,
   onboardingPending,
   statusOn,
+  leaveOn,
   type Employee,
   type WorkforceEvent,
 } from "./workforce";
@@ -104,10 +106,18 @@ const FILTER_FIELD: Record<Exclude<FilterKey, "employmentStatus">, (employee: Em
   workArrangement: employee => employee.workArrangement,
 };
 
+// Active and Inactive are exclusive; On Leave and Pending Onboarding describe active employees on the date.
+function employmentStatusMatches(employee: Employee, status: string, date: string) {
+  if (status === "On Leave") return statusOn(employee, date) === "Active" && Boolean(leaveOn(employee, date));
+  if (status === "Pending Onboarding") return onboardingPending(employee, date);
+  return statusOn(employee, date) === status;
+}
+
 function matchesScope(employee: Employee, filters: Record<FilterKey, string[]>, date: string) {
   return FILTER_META.every(({ key }) => {
     if (filters[key].length === 0) return true;
-    return filters[key].includes(key === "employmentStatus" ? statusOn(employee, date) : FILTER_FIELD[key](employee));
+    if (key === "employmentStatus") return filters[key].some(status => employmentStatusMatches(employee, status, date));
+    return filters[key].includes(FILTER_FIELD[key](employee));
   });
 }
 
@@ -229,7 +239,7 @@ function DistributionBars({ data, total, onSelect }: { data: Array<{ name: strin
     <div className="grid gap-2">
       {rows.map(item => (
         <HoverTip key={item.name} content={<><strong className="block">{item.name}</strong>{employeeCount(item.value)} · {percentOf(item.value, total)}% of {total.toLocaleString()}</>}>
-          <Button type="button" variant="ghost" className="h-auto w-full justify-start p-0 text-left" onClick={() => onSelect?.(item.name)}>{bar(item.name, item.value)}</Button>
+          <Button type="button" variant="ghost" className="h-auto w-full justify-start rounded-md p-0 text-left hover:bg-muted/50 hover:text-current dark:hover:bg-muted/50" onClick={() => onSelect?.(item.name)}>{bar(item.name, item.value)}</Button>
         </HoverTip>
       ))}
       {rest.length > 0 && (
@@ -297,7 +307,7 @@ export function EmployeeModulePage({
       division: optionList(EMPLOYEES, "division"),
       employmentType: [...EMPLOYMENT_TYPES],
       workArrangement: [...WORK_ARRANGEMENTS],
-      employmentStatus: ["Active", "Inactive"],
+      employmentStatus: ["Active", "Inactive", "On Leave", "Pending Onboarding"],
     };
   }, [filters.country]);
 
@@ -466,7 +476,7 @@ export function EmployeeModulePage({
     >
       <div className={`${viewMode === "mobile" ? "px-3" : "px-6"} flex-shrink-0 border-b border-border bg-white py-2`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5"><Button type="button" variant="ghost" size="sm" onClick={onBack}>Dashboard</Button><ChevronRight className="size-3" /><strong className="text-[13px]">Employee</strong></div>
+          <div className="flex items-center gap-1.5"><BackButton showLabel className="mr-1" /><Button type="button" variant="ghost" size="sm" onClick={onBack}>Dashboard</Button><ChevronRight className="size-3" /><strong className="text-[13px]">Employee</strong></div>
           {navigationControl}
         </div>
         {horizontalNavigation}

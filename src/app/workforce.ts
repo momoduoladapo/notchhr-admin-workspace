@@ -236,7 +236,7 @@ function buildEmployee(draft: Draft): Employee {
   const age = minimumAge + Math.floor(chance("age", id) * [16, 15, 14, 13, 12, 9, 6, 3][slot.cadre]);
   return {
     id, firstName: person.firstName, lastName: person.lastName,
-    email: `${person.firstName}.${person.lastName}${id}@notchhr.demo`.toLowerCase().replace(/\s+/g, ""),
+    email: `${person.firstName}.${person.lastName}${id}@notchhr.io`.toLowerCase().replace(/\s+/g, ""),
     type: arrangement === "Remote" ? "remote" : "clocked",
     jobRole: jobTitle(slot, id), team: pick(slot.department.teams, "team", id), cadre: CADRE_NAMES[slot.cadre],
     state: branch.state, country: branch.country,
@@ -293,11 +293,18 @@ function buildCurrent(people: Person[]): Employee[] {
     .filter(item => vendorRole(item.slot)).forEach(item => outsourced.add(item.id));
   const arrangements = shuffled(repeat<Employee["workArrangement"]>([["Onsite", 114], ["Hybrid", 96], ["Remote", 40]]), 73);
 
+  // Record 1 (Esther) keeps her approved profile: Fulltime, joined 3 February 2025.
+  const ESTHER = { id: 1, joinDate: "2025-02-03", dateOfBirth: "1993-09-02", annualSalary: 67_128_212.76 };
   const employees = assignments.map(({ id, person, slot }, index) => buildEmployee({
     id, person, slot, branch: branchFor.get(id)!, arrangement: arrangements[index],
-    category: outsourced.has(id) ? "Outsourced" : "Fulltime",
-    joinDate: joinDateFor.get(id)!, exitDate: null, exitReason: null,
+    category: id === ESTHER.id ? "Fulltime" : outsourced.has(id) ? "Outsourced" : "Fulltime",
+    joinDate: id === ESTHER.id ? ESTHER.joinDate : joinDateFor.get(id)!, exitDate: null, exitReason: null,
   })).sort((a, b) => a.id - b.id);
+  const esther = employees.find(employee => employee.id === ESTHER.id)!;
+  Object.assign(esther, {
+    gender: "Female", dateOfBirth: ESTHER.dateOfBirth, annualPay: ESTHER.annualSalary,
+    annualSalary: `₦${ESTHER.annualSalary.toLocaleString("en-NG", { minimumFractionDigits: 2 })}`,
+  });
 
   // Reporting lines: head of department → Managing Director, managers → head, staff → a manager.
   const slotFor = new Map(assignments.map(item => [item.id, item.slot]));
@@ -427,6 +434,16 @@ function buildLeave(): LeaveRecord[] {
       if (status !== "Declined") lastEnd = end;
       records.push({ id: `LV-${String(records.length + 1).padStart(4, "0")}`, employeeId: employee.id, type, start, end, days: weekdaysIn(start, end), requestedOn, status });
     }
+    // Every current employee has a leave history. Newer starters, not yet eligible for
+    // annual leave, have a sick day (if they have been here long enough) and a casual
+    // leave request for the end-of-year break.
+    if (employee.exitDate || records.some(record => record.employeeId === employee.id)) return;
+    const add = (type: string, start: string, end: string, requestedOn: string, status: LeaveRecord["status"]) =>
+      records.push({ id: `LV-${String(records.length + 1).padStart(4, "0")}`, employeeId: employee.id, type, start, end, days: weekdaysIn(start, end), requestedOn, status });
+    const sickDay = randomWeekday(addDays(employee.joinDate, 14), addDays(employee.joinDate, 40), "first-sick", employee.id);
+    if (sickDay < addDays(TODAY, -2)) add("Sick Leave", sickDay, sickDay, sickDay, "Approved");
+    const requestedOn = earlier(addDays(TODAY, -1 - Math.floor(chance("first-request", employee.id) * 5)), addDays(TODAY, -1));
+    add("Casual Leave", "2026-12-28", "2026-12-29", requestedOn > employee.joinDate ? requestedOn : TODAY, chance("first-approval", employee.id) < 0.5 ? "Pending" : "Approved");
   });
   return records;
 }

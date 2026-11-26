@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BackButton } from "./components/BackButton";
 import { ArrowLeft, ArrowRightLeft, Briefcase, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Edit3, Eye, Grid2X2, List, MoreHorizontal, Plus, Search, Trash2, User, UserMinus, UserPlus, UserX, Users, X } from "lucide-react";
 import { Button } from "./components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./components/ui/dialog";
@@ -112,6 +113,7 @@ export function DepartmentPage({
       >
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-1.5 min-w-0">
+            <BackButton showLabel className="mr-1" />
             <Button
               type="button"
               variant="ghost"

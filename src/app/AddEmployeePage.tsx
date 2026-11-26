@@ -526,7 +526,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
         return;
       }
       setUploadState("uploaded");
-      toast.success("Employee data file uploaded for this frontend demo.");
+      toast.success("Employee data file uploaded.");
     }, 800);
   };
 
@@ -551,7 +551,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
               {uploadState === "uploaded"
                 ? "Mock upload complete."
                 : uploadState === "uploading"
-                  ? "Uploading in frontend demo mode…"
+                  ? "Uploading…"
                   : uploadState === "error"
                     ? "Mock upload failed. Replace the file or retry."
                     : "Select the completed NotchHR employee template."}
@@ -584,7 +584,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
     setSubmitting(true);
     globalThis.setTimeout(() => {
       setSubmitting(false);
-      toast.success(`${entries.length} employee ${entries.length === 1 ? "entry" : "entries"} submitted successfully in demo mode.`);
+      toast.success(`${entries.length} employee ${entries.length === 1 ? "entry" : "entries"} submitted successfully.`);
       onComplete();
     }, 900);
   };
@@ -656,7 +656,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
           {uploadPanel}
 
           <div className={`rounded-xl border border-border p-3 flex ${isMobile ? "flex-col-reverse" : "items-center justify-between"} gap-3`} style={{ background: C.white }}>
-            <p className="text-[9px]" style={{ color: C.tertiary400 }}>Required fields are marked with an asterisk. Submission uses frontend demo state only.</p>
+            <p className="text-[9px]" style={{ color: C.tertiary400 }}>Required fields are marked with an asterisk. Submissions are saved in this browser session.</p>
             <div className="flex gap-2 justify-end">
               <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
               <Button type="submit" disabled={submitting}>{submitting ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} {submitting ? "Submitting…" : entries.length > 1 ? `Add ${entries.length} Employees` : "Add Employee"}</Button>

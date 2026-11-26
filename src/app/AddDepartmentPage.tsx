@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from "react"
+import { BackButton } from "./components/BackButton";
 import {
   Bold,
   Check,
@@ -653,6 +654,7 @@ export function AddDepartmentPage({
       >
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-1.5 min-w-0">
+            <BackButton showLabel className="mr-1" />
             <Button
               type="button"
               variant="ghost"

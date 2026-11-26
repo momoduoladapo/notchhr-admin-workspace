@@ -23,7 +23,7 @@ import { ManageSubscriptionPage } from "./ManageSubscription";
 import { EmployeeModulePage } from "./EmployeeModule";
 import { AllEmployeesPage } from "./AllEmployeesPage";
 import { ALL_EMPLOYEES, EMPLOYEES, PUBLIC_HOLIDAYS, TODAY, daysBetween, formatDate, fullName, upcomingAnniversaries, upcomingBirthdays } from "./workforce";
-import { BackButton, useBackHistoryFloor } from "./components/BackButton";
+import { useBackHistoryFloor } from "./components/BackButton";
 import { EmployeeAvatar } from "./components/EmployeeAvatar";
 import { HoverTip } from "./components/InfoTip";
 import { Button } from "./components/ui/button";
@@ -1980,7 +1980,7 @@ function EmploymentDetailsCard({ scenario }: { scenario: ScenarioId }) {
   const d = EMPLOYMENT_DETAILS_DATA[scenario];
   const emp = EMPLOYEE[scenario];
   const rows = [
-    ["Confirmation Status", d.confirmationStatus],
+    ["Contract Type", d.contractType],
     ["Grade",         d.grade],
     ["Current Cadre", d.cadre],
     ["Cadre Step",    d.cadreStep],
@@ -4982,7 +4982,6 @@ function DashboardHeader({ scenario, plan, viewMode, activeModule, tourStep, onT
       style={{ background: "var(--c-white)", borderColor: "var(--c-border-solid)", flexShrink: 0, zIndex: 30, boxShadow: "0px 1px 4px rgba(68,15,124,0.07)", borderRadius: isConstrained ? "16px 16px 0 0" : 0 }}>
       <div className={`h-[54px] flex items-center gap-2 ${isMobile ? "px-2" : "px-4"}`}>
 
-        {isConstrained && <BackButton />}
 
 
         {/* Logo — active organisation */}
@@ -5015,7 +5014,6 @@ function DashboardHeader({ scenario, plan, viewMode, activeModule, tourStep, onT
         {/* Search bar — click to open panel */}
         {!isMobile && (
           <div className="relative flex-1 flex justify-center px-3">
-            {!isConstrained && <BackButton showLabel className="absolute left-3 top-1/2 -translate-y-1/2" />}
             <button onClick={() => toggle("search")}
               className={`relative flex h-[38px] w-full max-w-[420px] items-center justify-between border px-[14px] transition-all ${
                 activePanel === "search" ? "rounded-b-full rounded-t-none" : "rounded-full"
@@ -5934,7 +5932,7 @@ function AppInner() {
   }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isConstrained = viewMode !== "desktop";
-  const frameWidth: Record<ViewMode, number | string> = { desktop: 1440, tablet: 768, mobile: 390 };
+  const frameWidth: Record<ViewMode, number | string> = { desktop: "100%", tablet: 768, mobile: 390 };
   const devBarOffset = env.isDev ? 48 : 0;
 
   const frameStyle: React.CSSProperties = {

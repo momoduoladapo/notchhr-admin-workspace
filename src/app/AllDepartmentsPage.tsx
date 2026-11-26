@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BackButton } from "./components/BackButton";
 import {
   CalendarDays,
   ChevronLeft,
@@ -170,6 +171,7 @@ export function AllDepartmentsPage({
       <div className={`flex-shrink-0 ${isMobile ? "px-3" : "px-6"} py-2`} style={{ background: C.white, borderBottom: "1px solid var(--c-border-solid)" }}>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-1.5 min-w-0">
+            <BackButton showLabel className="mr-1" />
             <Button type="button" variant="ghost" size="icon" onClick={onBack} className="size-7 rounded-lg" aria-label="Return to Department overview">
               <Home className="size-3.5" />
             </Button>

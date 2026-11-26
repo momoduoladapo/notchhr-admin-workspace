@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BackButton } from "./components/BackButton";
 import {
   Award, Check, ChevronLeft, ChevronRight, CreditCard, DollarSign,
   Download, Home, Plus, Receipt, Sparkles, Users,
@@ -73,6 +74,7 @@ export function ManageSubscriptionPage({ onBack, currentPlan, onPlanChange }: {
       <div className="flex-shrink-0 px-8 pt-6 pb-0" style={{ background: "var(--c-white)", borderBottom: "1px solid var(--c-border-solid)" }}>
         {/* Breadcrumb */}
         <div className="flex items-center gap-1.5 mb-3">
+          <BackButton showLabel className="mr-1" />
           <button onClick={onBack} className="flex items-center gap-1 text-[11px] font-medium transition-colors hover:opacity-70" style={{ color: C.tertiary400 }}>
             <Home size={12} />
             Dashboard
