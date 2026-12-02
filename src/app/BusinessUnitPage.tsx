@@ -116,7 +116,7 @@ function EmployeeMultiSelect({
               <Checkbox checked={selectedIds.includes(employee.id)} onCheckedChange={() => toggle(employee.id)} />
               <EmployeeAvatar name={`${employee.firstName} ${employee.lastName}`} className="size-8" />
               <div className="min-w-0">
-                <div className="text-[11px] font-semibold truncate" style={{ color: C.tertiary800 }}>{employee.firstName} {employee.lastName}</div>
+                <div className="text-[11px] font-semibold truncate" style={{ color: C.tertiary400 }}>{employee.firstName} {employee.lastName}</div>
                 <div className="text-[9px] font-normal truncate" style={{ color: C.tertiary400 }}>{employee.email}</div>
               </div>
             </Label>
@@ -375,7 +375,7 @@ export function BusinessUnitPage({
             <BackButton showLabel className="mr-1" />
             <Button type="button" variant="ghost" size="sm" className="h-7 px-1.5 text-[10px]" onClick={onBack}>Employee</Button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
-            <span className="text-[12px] font-bold" style={{ color: C.tertiary800 }}>Business Unit</span>
+            <span className="text-[12px] font-bold" style={{ color: C.tertiary400 }}>Business Unit</span>
           </div>
           {navigationControl}
         </div>
@@ -385,7 +385,7 @@ export function BusinessUnitPage({
       <div className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>
-            <div className="text-[18px] font-bold" style={{ color: C.tertiary800 }}>Business Unit</div>
+            <div className="text-[18px] font-bold" style={{ color: C.tertiary400 }}>Business Unit</div>
             <p className="text-[11px] mt-1" style={{ color: C.tertiary400 }}>Review business-unit coverage, recent additions, and workforce distribution.</p>
           </div>
           <Button type="button" size="sm" onClick={() => {
@@ -636,7 +636,7 @@ export function BusinessUnitDetailsPage({
       <div className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>
-            <div className="text-[18px] font-bold" style={{ color: C.tertiary800 }}>{businessUnit.name}</div>
+            <div className="text-[18px] font-bold" style={{ color: C.tertiary400 }}>{businessUnit.name}</div>
             <div className="flex items-center gap-3 mt-1 text-[10px]" style={{ color: C.tertiary400 }}>
               <span className="flex items-center gap-1"><Users className="size-3" /> {employees.length} employees</span>
               <span className="flex items-center gap-1"><CalendarDays className="size-3" /> Added {businessUnit.dateAdded}</span>
@@ -648,7 +648,7 @@ export function BusinessUnitDetailsPage({
         <section className="rounded-2xl border border-border overflow-hidden" style={{ background: C.white }}>
           <div className={`flex ${isMobile ? "flex-col items-stretch" : "items-center justify-between"} gap-3 px-4 py-3 border-b border-border`}>
             <div>
-              <div className="text-[13px] font-bold" style={{ color: C.tertiary800 }}>Employee List</div>
+              <div className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>Employee List</div>
               <p className="text-[9px] mt-0.5" style={{ color: C.tertiary400 }}>{employees.length} employee{employees.length === 1 ? "" : "s"} assigned to this business unit.</p>
             </div>
             <div className="relative">

@@ -1,3 +1,4 @@
+import { LIGHT_HOVER_SCOPE, OVERLAY_HOVER_SCOPE } from "./components/interactionTheme";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -138,7 +139,7 @@ function SearchableSelect({ label, placeholder, searchPlaceholder, options, valu
             <ChevronRight className="size-3.5 rotate-90" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-2">
+        <PopoverContent align="start" className={`w-[var(--radix-popover-trigger-width)] p-2 ${OVERLAY_HOVER_SCOPE}`}>
           <div className="relative mb-2">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 pointer-events-none" style={{ color: C.tertiary400 }} />
             <Input value={search} onChange={event => setSearch(event.target.value)} placeholder={searchPlaceholder} className="h-8 pl-9 text-xs" />
@@ -185,7 +186,7 @@ function SectionCard({ title, action, children }: { title: string; action?: Reac
   return (
     <section className="rounded-xl border border-border p-4" style={{ background: C.white }}>
       <div className="flex items-center justify-between gap-3 pb-3 mb-3 border-b border-border">
-        <div className="text-[13px] font-semibold" style={{ color: C.tertiary800 }}>{title}</div>
+        <div className="text-[13px] font-semibold" style={{ color: C.tertiary400 }}>{title}</div>
         {action}
       </div>
       {children}
@@ -304,7 +305,7 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
     <div className="grid gap-4">
       <div className={`grid gap-4 ${viewMode === "desktop" ? "grid-cols-4" : "grid-cols-1"}`}>
         <section className={`rounded-xl border border-border p-4 ${viewMode === "desktop" ? "col-span-3" : ""}`} style={{ background: C.white }}>
-          <div className="text-[13px] font-semibold mb-3" style={{ color: C.tertiary800 }}>Employee Type</div>
+          <div className="text-[13px] font-semibold mb-3" style={{ color: C.tertiary400 }}>Employee Type</div>
           <Field label="Select Employee Type" required error={errors.employeeType}>
             <RadioGroup value={form.employeeType ?? ""} onValueChange={setEmployeeType} className="flex flex-wrap gap-5 mt-2">
               <Label className="flex items-center gap-2 text-[10px] font-normal cursor-pointer"><RadioGroupItem value="Full-time Employee" /> Fulltime Employee</Label>
@@ -313,7 +314,7 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
           </Field>
         </section>
         <section className="rounded-xl border border-border p-4" style={{ background: C.white }}>
-          <div className="text-[13px] font-semibold mb-3" style={{ color: C.tertiary800 }}>Employee License</div>
+          <div className="text-[13px] font-semibold mb-3" style={{ color: C.tertiary400 }}>Employee License</div>
           <SelectField label="Choose Organisation License" placeholder="Select license" options={LICENSE_OPTIONS} value={form.license ?? ""} onChange={value => setValue("license", value)} required error={errors.license} />
         </section>
       </div>
@@ -535,7 +536,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
       <div className="rounded-xl border border-dashed border-border p-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3 mb-3">
           <div>
-            <div className="text-[11px] font-semibold" style={{ color: C.tertiary800 }}>Upload Employee Data</div>
+            <div className="text-[11px] font-semibold" style={{ color: C.tertiary400 }}>Upload Employee Data</div>
             <p className="text-[9px] mt-0.5" style={{ color: C.tertiary400 }}>
               Complete the NotchHR template and upload it as an XLSX file. Use “error” in the filename to demonstrate a mock failure.
             </p>
@@ -590,13 +591,13 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
   };
 
   return (
-    <div className="h-full min-h-0 flex flex-col font-['Poppins']" style={{ background: C.bg }}>
+    <div className={`h-full min-h-0 flex flex-col font-['Poppins'] ${LIGHT_HOVER_SCOPE}`} style={{ background: C.bg }}>
       <div className={`flex-shrink-0 ${isMobile ? "px-3" : "px-6"} py-2`} style={{ background: C.white, borderBottom: "1px solid var(--c-border-solid)" }}>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 min-w-0">
             <Button type="button" variant="ghost" size="sm" onClick={onCancel}><ArrowLeft /> Back</Button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
-            <span className="text-[12px] font-bold" style={{ color: C.tertiary800 }}>{bulkUploadMode ? "Bulk Employees Upload" : "Add Employee"}</span>
+            <span className="text-[12px] font-bold" style={{ color: C.tertiary400 }}>{bulkUploadMode ? "Bulk Employees Upload" : "Add Employee"}</span>
           </div>
           {navigationControl}
         </div>
@@ -606,7 +607,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
       {bulkUploadMode ? (
         <div className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
           <div className="mb-4">
-            <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary800 }}>Bulk Employees Upload</div>
+            <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary400 }}>Bulk Employees Upload</div>
             <p className="text-[11px] mt-1" style={{ color: C.tertiary400 }}>Download the employee template, complete it offline, and upload the XLSX file.</p>
           </div>
           <div className="grid gap-4">
@@ -619,7 +620,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
       ) : (
       <form onSubmit={submit} className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`} noValidate>
         <div className="mb-4">
-          <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary800 }}>Add Employee</div>
+          <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary400 }}>Add Employee</div>
           <p className="text-[11px] mt-1" style={{ color: C.tertiary400 }}>Complete one or more independent employee entries, then submit them together.</p>
         </div>
 
@@ -636,7 +637,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
                     <Button type="button" variant="ghost" className="h-auto min-w-0 flex-1 justify-start px-2 py-2 text-left">
                       <ChevronDown className={`size-4 flex-shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[12px] font-bold" style={{ color: C.tertiary800 }}>Employee {index + 1}</span>
+                        <span className="block text-[12px] font-bold" style={{ color: C.tertiary400 }}>Employee {index + 1}</span>
                         <span className="block truncate text-[9px] font-normal" style={{ color: C.tertiary400 }}>{summary} · {entry.form.employeeType ? `${employmentTypeOf(entry.form.employeeType)} Employee` : "Select employee type"}</span>
                       </span>
                       {errorCount > 0 && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[9px] text-destructive">{errorCount} errors</span>}

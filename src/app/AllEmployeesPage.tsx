@@ -16,6 +16,7 @@ import { Checkbox } from "./components/ui/checkbox";
 import { EmployeeAvatar } from "./components/EmployeeAvatar";
 import { EMPLOYEES, FORMER_EMPLOYEES, type Employee } from "./workforce";
 import { categoryLabel, employmentTypeOf } from "./employmentType";
+import { MODULE_THEME_SCOPE } from "./components/interactionTheme";
 import {
   Select,
   SelectContent,
@@ -85,14 +86,14 @@ function ProfileBar({ pct }: { pct: number }) {
       <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: "var(--c-border-solid)" }}>
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
       </div>
-      <span className="text-[10px] font-semibold w-7 text-right tabular-nums" style={{ color }}>{pct}%</span>
+      <span className="text-[10px] font-semibold w-7 text-right tabular-nums" style={{ color: C.tertiary400 }}>{pct}%</span>
     </div>
   );
 }
 
 function Cell({ value, mono = false }: { value: string; mono?: boolean }) {
   if (!value) return <span style={{ color: C.tertiary200 }}>—</span>;
-  return <span className={mono ? "font-mono tracking-widest" : ""} style={{ color: mono ? C.tertiary300 : C.tertiary }}>{value}</span>;
+  return <span className={mono ? "font-mono tracking-widest" : ""} style={{ color: C.tertiary400 }}>{value}</span>;
 }
 
 // ─── Dropdown ─────────────────────────────────────────────────────────────────
@@ -111,7 +112,7 @@ function Dropdown({ label, items, onSelect }:
     <div className="relative">
       <button onClick={() => setOpen(o => !o)}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-colors hover:opacity-90"
-        style={{ background: C.purple100, color: C.purple, border: `1px solid ${C.purple200}` }}>
+        style={{ background: C.purple100, color: "var(--ov-lead, var(--c-purple))", border: `1px solid ${C.purple200}` }}>
         {label} <ChevronDown size={12} />
       </button>
       {open && (
@@ -121,14 +122,14 @@ function Dropdown({ label, items, onSelect }:
             style={{ background: "var(--c-white)" }}>
             {groups.map(({ g, items: gi }, idx) => (
               <div key={idx}>
-                {g && <div className="px-3 pt-2.5 pb-1 text-[9px] font-bold uppercase tracking-widest" style={{ color: C.tertiary300 }}>{g}</div>}
+                {g && <div className="px-3 pt-2.5 pb-1 text-[9px] font-bold uppercase tracking-widest" style={{ color: C.tertiary400 }}>{g}</div>}
                 {gi.map(item => (
                   <button key={item.label} onClick={() => { setOpen(false); onSelect(item); }}
                     className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted"
                     style={{ color: item.danger ? S.error : C.tertiary }}>
                     {item.icon && <item.icon size={12} style={{ color: item.danger ? S.error : C.tertiary400 }} />}
                     <span className="flex-1">{item.label}</span>
-                    {item.download && <Download size={10} style={{ color: C.tertiary300 }} />}
+                    {item.download && <Download size={10} style={{ color: C.tertiary400 }} />}
                   </button>
                 ))}
                 {idx < groups.length - 1 && <div className="my-1.5 border-t border-border" />}
@@ -149,7 +150,7 @@ function Modal({ title, onClose, children, width = 480 }:
       <div className="rounded-2xl border border-border shadow-2xl flex flex-col overflow-hidden"
         style={{ background: "var(--c-white)", width, maxHeight: "85vh" }}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
-          <span className="text-[14px] font-bold" style={{ color: C.tertiary800 }}>{title}</span>
+          <span className="text-[14px] font-bold" style={{ color: C.tertiary400 }}>{title}</span>
           <button onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center transition-colors hover:bg-muted">
             <X size={14} style={{ color: C.tertiary400 }} />
           </button>
@@ -164,7 +165,7 @@ function MFooter({ onCancel, onConfirm, label = "Confirm", danger = false, loadi
   { onCancel: () => void; onConfirm: () => void; label?: string; danger?: boolean; loading?: boolean }) {
   return (
     <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-border flex-shrink-0">
-      <button onClick={onCancel} className="px-4 py-1.5 rounded-xl text-[11px] font-semibold border border-border transition-colors hover:bg-muted" style={{ color: C.tertiary }}>Cancel</button>
+      <button onClick={onCancel} className="px-4 py-1.5 rounded-xl text-[11px] font-semibold border border-border transition-colors hover:bg-muted" style={{ color: C.tertiary400 }}>Cancel</button>
       <button onClick={onConfirm} disabled={loading}
         className="px-4 py-1.5 rounded-xl text-[11px] font-semibold text-white transition-opacity"
         style={{ background: danger ? S.error : C.purple, opacity: loading ? 0.6 : 1 }}>
@@ -190,7 +191,7 @@ function DropZone({ accept, hint, onFile }: { accept: string; hint: string; onFi
       {file
         ? <span className="text-[11px] font-semibold" style={{ color: C.purple }}>{file.name}</span>
         : <>
-            <span className="text-[12px] font-semibold" style={{ color: C.tertiary800 }}>Drop file here or click to browse</span>
+            <span className="text-[12px] font-semibold" style={{ color: C.tertiary400 }}>Drop file here or click to browse</span>
             <span className="text-[10px]" style={{ color: C.tertiary400 }}>{hint}</span>
           </>
       }
@@ -204,7 +205,7 @@ function SuccessState({ msg, onClose }: { msg: string; onClose: () => void }) {
       <div className="w-14 h-14 rounded-full flex items-center justify-center" style={{ background: S.success50 }}>
         <CheckCircle2 size={28} style={{ color: S.success }} />
       </div>
-      <div className="text-[13px] font-semibold text-center" style={{ color: C.tertiary800 }}>{msg}</div>
+      <div className="text-[13px] font-semibold text-center" style={{ color: C.tertiary400 }}>{msg}</div>
       <button onClick={onClose} className="px-6 py-2 rounded-xl text-[11px] font-semibold text-white" style={{ background: C.purple }}>Done</button>
     </div>
   );
@@ -423,7 +424,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
     ? "repeat(4, minmax(0, 1fr))"
     : "repeat(2, minmax(0, 1fr))";
   const employeeStats = [
-    { label: "Total Employees", value: EMPLOYEES.length, icon: Users, background: C.purple100, color: C.purple },
+    { label: "Total Employees", value: EMPLOYEES.length, icon: Users, background: C.purple100, color: "var(--ov-lead, var(--c-purple))" },
     { label: "Active Employees", value: EMPLOYEES.filter(employee => employee.status === "Active Employee").length, icon: CheckCircle2, background: S.success50, color: S.success },
     { label: "Inactive Employees", value: EMPLOYEES.filter(employee => employee.status === "Inactive Employee").length, icon: XCircle, background: S.error50, color: S.error },
     { label: "Complete Profiles", value: EMPLOYEES.filter(employee => employee.profile === 100).length, icon: CheckCheck, background: S.info50, color: S.info },
@@ -449,7 +450,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
   };
 
   return (
-    <div style={{ height: "100%", overflow: "hidden", background: "var(--c-bg)", display: "flex", flexDirection: "column" }}>
+    <div className={MODULE_THEME_SCOPE} style={{ height: "100%", overflow: "hidden", background: "var(--c-bg)", display: "flex", flexDirection: "column" }}>
 
       {/* Header */}
       <div className={`flex-shrink-0 ${viewMode === "mobile" ? "px-3" : "px-6"} py-2`} style={{ background: "var(--c-white)", borderBottom: "1px solid var(--c-border-solid)" }}>
@@ -460,9 +461,9 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
               <span className="text-[10px] font-medium">Dashboard</span>
             </button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
-            <button onClick={onBack} className="text-[13px] font-bold transition-opacity hover:opacity-60" style={{ color: C.tertiary800 }}>Employee</button>
+            <button onClick={onBack} className="text-[13px] font-bold transition-opacity hover:opacity-60" style={{ color: C.tertiary400 }}>Employee</button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
-            <span className="text-[13px] font-bold" style={{ color: C.tertiary800 }}>All Employees</span>
+            <span className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>All Employees</span>
           </div>
           {navigationControl}
         </div>
@@ -474,7 +475,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
 
           <div className={`flex ${viewMode === "mobile" ? "flex-col" : "items-center justify-between"} gap-4 flex-shrink-0`}>
             <div className="min-w-0">
-              <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary800 }}>All Employees</div>
+              <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary400 }}>All Employees</div>
               <p className="text-[11px] mt-1 leading-relaxed" style={{ color: C.tertiary400 }}>
                 Review employee records, workforce status, and profile completion.
               </p>
@@ -485,7 +486,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
           </div>
 
           <section className="rounded-2xl border border-border p-3 mb-3 flex-shrink-0" style={{ background: C.white }}>
-            <div className="text-[12px] font-bold mb-3" style={{ color: C.tertiary800 }}>Overall</div>
+            <div className="text-[12px] font-bold mb-3" style={{ color: C.tertiary400 }}>Overall</div>
             <div className="grid gap-2.5" style={{ gridTemplateColumns: overallColumns }}>
               {employeeStats.map(stat => (
                 <div key={stat.label} className="rounded-xl border border-border p-3 flex items-center gap-3" style={{ background: C.tertiary50 }}>
@@ -493,7 +494,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                     <stat.icon size={16} style={{ color: stat.color }} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[18px] font-bold leading-none mb-1.5" style={{ color: C.tertiary800 }}>{stat.value}</div>
+                    <div className="text-[18px] font-bold leading-none mb-1.5" style={{ color: C.tertiary400 }}>{stat.value}</div>
                     <div className="text-[9px] font-medium leading-snug" style={{ color: C.tertiary400 }}>{stat.label}</div>
                   </div>
                 </div>
@@ -506,12 +507,12 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
 
             {/* Search */}
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border flex-1 min-w-[200px]" style={{ background: "var(--c-white)" }}>
-              <Search size={13} style={{ color: C.tertiary300, flexShrink: 0 }} />
+              <Search size={13} style={{ color: C.tertiary400, flexShrink: 0 }} />
               <input value={search} onChange={e => setSearch(e.target.value)}
                 placeholder="Search by name, staff ID, email, role, dept…"
                 className="flex-1 text-[11px] bg-transparent outline-none min-w-0"
                 style={{ color: C.tertiary, fontFamily: "Poppins" }} />
-              {search && <button onClick={() => setSearch("")}><X size={11} style={{ color: C.tertiary300 }} /></button>}
+              {search && <button onClick={() => setSearch("")}><X size={11} style={{ color: C.tertiary400 }} /></button>}
             </div>
 
             <Button type="button" variant="soft" size="sm" onClick={() => setFO(open => !open)} aria-expanded={filterOpen}>
@@ -529,7 +530,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
             {viewLayout === "grid" && (
               gridSelectionMode ? (
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-semibold" style={{ color: C.tertiary }}>
+                  <span className="text-[10px] font-semibold" style={{ color: C.tertiary400 }}>
                     {n} selected
                   </span>
                   <Button type="button" variant="soft" size="sm" onClick={toggleAll}>
@@ -673,7 +674,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                             <th
                               key={header.key}
                               className={`px-3 py-2.5 text-[9px] font-bold uppercase tracking-wide whitespace-nowrap ${header.key === "actions" ? "text-right" : "text-left"} ${header.key === "actions" ? "" : "cursor-pointer select-none"}`}
-                              style={{ color: C.tertiary300 }}
+                              style={{ color: C.tertiary400 }}
                               onClick={header.key === "actions" ? undefined : () => toggleSort(header.key)}
                             >
                               {header.key === "firstName" && (
@@ -698,7 +699,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                           <TableSkeleton rows={5} cols={8} />
                         ) : pageRows.length === 0 ? (
                           <tr>
-                            <td colSpan={8} className="px-4 py-12 text-center text-[12px]" style={{ color: C.tertiary300 }}>
+                            <td colSpan={8} className="px-4 py-12 text-center text-[12px]" style={{ color: C.tertiary400 }}>
                               No employees match your search.
                             </td>
                           </tr>
@@ -736,7 +737,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                                   />
                                   <EmployeeAvatar name={`${emp.firstName} ${emp.lastName}`} src={emp.avatar} className="size-8 border border-border" />
                                   <div className="min-w-0">
-                                    <div className="text-[11px] font-semibold truncate" style={{ color: C.tertiary800 }} title={`${emp.firstName} ${emp.lastName}`}>
+                                    <div className="text-[11px] font-semibold truncate" style={{ color: C.tertiary400 }} title={`${emp.firstName} ${emp.lastName}`}>
                                       {emp.firstName} {emp.lastName}
                                     </div>
                                   </div>
@@ -748,18 +749,18 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                                 </div>
                               </td>
                               <td className="px-3 py-2.5 text-[10px]">
-                                <div className="truncate" style={{ color: C.tertiary }} title={emp.jobRole || "—"}><Cell value={emp.jobRole} /></div>
+                                <div className="truncate" style={{ color: C.tertiary400 }} title={emp.jobRole || "—"}><Cell value={emp.jobRole} /></div>
                               </td>
                               <td className="px-3 py-2.5" onClick={event => event.stopPropagation()}>
-                                <span className="inline-flex max-w-full px-2 py-0.5 rounded-md text-[9px] font-semibold truncate" style={{ background: C.purple100, color: C.purple }} title={emp.category ? `Recorded category: ${emp.category}` : "No category recorded"}>
+                                <span className="inline-flex max-w-full px-2 py-0.5 rounded-md text-[9px] font-semibold truncate" style={{ background: C.purple100, color: "var(--ov-lead, var(--c-purple))" }} title={emp.category ? `Recorded category: ${emp.category}` : "No category recorded"}>
                                   {employmentTypeOf(emp.category)}
                                 </span>
                               </td>
                               <td className="px-3 py-2.5 text-[10px]">
-                                <div className="truncate" style={{ color: C.tertiary }} title={emp.department || "—"}><Cell value={emp.department} /></div>
+                                <div className="truncate" style={{ color: C.tertiary400 }} title={emp.department || "—"}><Cell value={emp.department} /></div>
                               </td>
                               <td className="px-3 py-2.5 text-[10px]">
-                                <div className="truncate" style={{ color: C.tertiary }} title={emp.branch || emp.state || "—"}>
+                                <div className="truncate" style={{ color: C.tertiary400 }} title={emp.branch || emp.state || "—"}>
                                   <Cell value={emp.branch || emp.state} />
                                 </div>
                               </td>
@@ -771,7 +772,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                                     className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors hover:bg-muted"
                                     aria-label={`Actions for ${emp.firstName} ${emp.lastName}`}
                                   >
-                                    <MoreHorizontal size={14} style={{ color: C.tertiary300 }} />
+                                    <MoreHorizontal size={14} style={{ color: C.tertiary400 }} />
                                   </button>
                                   {rowMenu === emp.id && (
                                     <>
@@ -779,14 +780,14 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                                       <div className="absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
                                         <button
                                           className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted"
-                                          style={{ color: C.tertiary }}
+                                          style={{ color: C.tertiary400 }}
                                           onClick={() => { setRowMenu(null); onViewProfile?.(emp.id); }}
                                         >
                                           <Eye size={12} style={{ color: C.tertiary400 }} /> View Profile
                                         </button>
                                         <button
                                           className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted"
-                                          style={{ color: C.tertiary }}
+                                          style={{ color: C.tertiary400 }}
                                           onClick={() => setRowMenu(null)}
                                         >
                                           <Edit3 size={12} style={{ color: C.tertiary400 }} /> Edit Record
@@ -814,16 +815,16 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                         className="w-7 h-7 rounded-lg flex items-center justify-center border border-border transition-colors hover:bg-muted disabled:opacity-40"
                         aria-label="Previous employee page"
                       >
-                        <ChevronLeft size={13} style={{ color: C.tertiary300 }} />
+                        <ChevronLeft size={13} style={{ color: C.tertiary400 }} />
                       </button>
-                      <span className="text-[11px] font-semibold px-2" style={{ color: C.tertiary }}>{safePage} of {totalPages}</span>
+                      <span className="text-[11px] font-semibold px-2" style={{ color: C.tertiary400 }}>{safePage} of {totalPages}</span>
                       <button
                         disabled={safePage >= totalPages}
                         onClick={() => setCurrentPage(page => Math.min(totalPages, page + 1))}
                         className="w-7 h-7 rounded-lg flex items-center justify-center border border-border transition-colors hover:bg-muted disabled:opacity-40"
                         aria-label="Next employee page"
                       >
-                        <ChevronRight size={13} style={{ color: C.tertiary300 }} />
+                        <ChevronRight size={13} style={{ color: C.tertiary400 }} />
                       </button>
                     </div>
                   </div>
@@ -876,7 +877,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
 
                         {/* First Name — sticky in full mode */}
                         <th className={`${pad} text-left text-[10px] font-bold uppercase tracking-normal whitespace-nowrap ${isC ? "" : "sticky z-20"}`}
-                          style={{ ...thStyle("firstName"), color: C.tertiary300, ...(!isC ? { left: 28, background: "var(--c-bg)" } : {}) }}>
+                          style={{ ...thStyle("firstName"), color: C.tertiary400, ...(!isC ? { left: 28, background: "var(--c-bg)" } : {}) }}>
                           First Name
                           <Resizer k="firstName" />
                         </th>
@@ -900,7 +901,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                           { k: "createdAt",    label: "Date Joined"   },
                         ].map(({ k, label }) => (
                           <th key={k} className={`${pad} text-left text-[10px] font-bold uppercase tracking-normal whitespace-nowrap cursor-pointer select-none`}
-                            style={{ ...thStyle(k), color: C.tertiary300 }}
+                            style={{ ...thStyle(k), color: C.tertiary400 }}
                             onClick={() => toggleSort(k)}>
                             {label}<SortIcon k={k} />
                             <Resizer k={k} />
@@ -909,7 +910,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
 
                         {/* Actions — sticky right in full mode */}
                         <th className={`${pad} text-right text-[10px] font-bold uppercase tracking-normal whitespace-nowrap`}
-                          style={{ ...thStyle("actions"), color: C.tertiary300 }}>
+                          style={{ ...thStyle("actions"), color: C.tertiary400 }}>
                           Actions
                           <Resizer k="actions" />
                         </th>
@@ -920,7 +921,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                       {isLoadingData ? (
                         <TableSkeleton rows={5} cols={19} />
                       ) : pageRows.length === 0 ? (
-                        <tr><td colSpan={19} className="px-4 py-12 text-center text-[12px]" style={{ color: C.tertiary300 }}>No employees match your search.</td></tr>
+                        <tr><td colSpan={19} className="px-4 py-12 text-center text-[12px]" style={{ color: C.tertiary400 }}>No employees match your search.</td></tr>
                       ) : pageRows.map((emp, i) => {
                         const isSel = selected.includes(emp.id);
                         const rowBg = isSel ? "#440F7C0a" : "transparent";
@@ -951,7 +952,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                               style={{ ...(!isC ? { left: 28, background: selBg(isSel) } : {}), ...trunc }}>
                               <div className="flex items-center gap-2">
                                 <EmployeeAvatar name={`${emp.firstName} ${emp.lastName}`} src={emp.avatar} className="size-6 border border-accent" />
-                                <span className="text-[11px] font-semibold" style={{ color: C.tertiary800, ...trunc }}
+                                <span className="text-[11px] font-semibold" style={{ color: C.tertiary400, ...trunc }}
                                   title={emp.firstName}>{emp.firstName}</span>
                               </div>
                             </td>
@@ -959,7 +960,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                             <td className={`${pad} text-[11px]`} style={{ color: C.tertiary, ...trunc }} title={emp.lastName}>{emp.lastName}</td>
                             <td className={`${pad} text-[11px]`} style={{ color: C.tertiary400, ...trunc }} title={emp.email}>{emp.email}</td>
                             <td className={`${pad} text-[11px]`} style={trunc}>
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold" style={{ background: C.purple100, color: C.purple }}>{emp.type}</span>
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold" style={{ background: C.purple100, color: "var(--ov-lead, var(--c-purple))" }}>{emp.type}</span>
                             </td>
                             <td className={`${pad} text-[11px]`} style={{ color: C.tertiary, ...trunc }} title={emp.jobRole || "—"}><Cell value={emp.jobRole} /></td>
                             <td className={`${pad} text-[11px]`} style={trunc} title={emp.team || "—"}><Cell value={emp.team} /></td>
@@ -980,17 +981,17 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                               <div className="relative flex items-center justify-end">
                                 <button onClick={() => setRowMenu(rowMenu === emp.id ? null : emp.id)}
                                   className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors hover:bg-muted">
-                                  <MoreHorizontal size={14} style={{ color: C.tertiary300 }} />
+                                  <MoreHorizontal size={14} style={{ color: C.tertiary400 }} />
                                 </button>
                                 {rowMenu === emp.id && (
                                   <>
                                     <div className="fixed inset-0 z-40" onClick={() => setRowMenu(null)} />
                                     <div className="absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
-                                      <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary }}
+                                      <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }}
                                         onClick={() => { setRowMenu(null); onViewProfile?.(emp.id); }}>
                                         <Eye size={12} style={{ color: C.tertiary400 }} /> View Profile
                                       </button>
-                                      <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary }}
+                                      <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }}
                                         onClick={() => setRowMenu(null)}>
                                         <Edit3 size={12} style={{ color: C.tertiary400 }} /> Edit Record
                                       </button>
@@ -1015,13 +1016,13 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                     <button disabled={safePage <= 1} onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                       className="w-7 h-7 rounded-lg flex items-center justify-center border transition-colors disabled:opacity-40"
                       style={{ background: C.purple100, borderColor: C.purple200 }}>
-                      <ChevronLeft size={13} style={{ color: C.purple }} />
+                      <ChevronLeft size={13} style={{ color: "var(--ov-lead, var(--c-purple))" }} />
                     </button>
-                    <span className="text-[11px] font-semibold px-2" style={{ color: C.tertiary }}>{safePage} of {totalPages}</span>
+                    <span className="text-[11px] font-semibold px-2" style={{ color: C.tertiary400 }}>{safePage} of {totalPages}</span>
                     <button disabled={safePage >= totalPages} onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                       className="w-7 h-7 rounded-lg flex items-center justify-center border transition-colors disabled:opacity-40"
                       style={{ background: C.purple100, borderColor: C.purple200 }}>
-                      <ChevronRight size={13} style={{ color: C.purple }} />
+                      <ChevronRight size={13} style={{ color: "var(--ov-lead, var(--c-purple))" }} />
                     </button>
                   </div>
                 </div>
@@ -1035,11 +1036,11 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
               {isLoadingData ? (
                 <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))" }}>
                   {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="rounded-2xl border border-border animate-pulse bg-gray-100" style={{ height: 200 }} />
+                    <div key={i} className="rounded-2xl border border-border animate-pulse bg-muted" style={{ height: 200 }} />
                   ))}
                 </div>
               ) : pageRows.length === 0 ? (
-                <div className="rounded-2xl border border-border flex items-center justify-center py-16 text-[12px]" style={{ background: "var(--c-white)", color: C.tertiary300 }}>
+                <div className="rounded-2xl border border-border flex items-center justify-center py-16 text-[12px]" style={{ background: "var(--c-white)", color: C.tertiary400 }}>
                   No employees match your search.
                 </div>
               ) : (
@@ -1085,16 +1086,16 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                           <div className="relative" onClick={event => event.stopPropagation()}>
                             <button onClick={event => { event.stopPropagation(); setRowMenu(rowMenu === emp.id ? null : emp.id); }}
                               className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors hover:bg-muted">
-                              <MoreHorizontal size={14} style={{ color: C.tertiary300 }} />
+                              <MoreHorizontal size={14} style={{ color: C.tertiary400 }} />
                             </button>
                             {rowMenu === emp.id && (
                               <>
                                 <div className="fixed inset-0 z-40" onClick={() => setRowMenu(null)} />
                                 <div className="absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
-                                  <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary }} onClick={() => { setRowMenu(null); onViewProfile?.(emp.id); }}>
+                                  <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }} onClick={() => { setRowMenu(null); onViewProfile?.(emp.id); }}>
                                     <Eye size={12} style={{ color: C.tertiary400 }} /> View Profile
                                   </button>
-                                  <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary }} onClick={() => setRowMenu(null)}>
+                                  <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }} onClick={() => setRowMenu(null)}>
                                     <Edit3 size={12} style={{ color: C.tertiary400 }} /> Edit Record
                                   </button>
                                 </div>
@@ -1105,7 +1106,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
 
                         {/* Name + status */}
                         <div className="px-4 pb-3 flex flex-col gap-1.5">
-                          <span className="text-[12px] font-bold leading-tight" style={{ color: C.tertiary800 }}>
+                          <span className="text-[12px] font-bold leading-tight" style={{ color: C.tertiary400 }}>
                             {emp.firstName} {emp.lastName}
                           </span>
                           <StatusBadge status={emp.status} />
@@ -1121,15 +1122,15 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                         {/* Meta */}
                         <div className="px-4 py-3 flex flex-col gap-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[9px] font-semibold uppercase tracking-wide flex-shrink-0" style={{ color: C.tertiary300 }}>Monthly Salary</span>
-                            <span className="text-[10px] font-mono tracking-widest" style={{ color: C.tertiary300 }}>{emp.salary || "Vendor-paid"}</span>
+                            <span className="text-[9px] font-semibold uppercase tracking-wide flex-shrink-0" style={{ color: C.tertiary400 }}>Monthly Salary</span>
+                            <span className="text-[10px] font-mono tracking-widest" style={{ color: C.tertiary400 }}>{emp.salary || "Vendor-paid"}</span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[9px] font-semibold uppercase tracking-wide flex-shrink-0" style={{ color: C.tertiary300 }}>Staff ID</span>
-                            <span className="text-[10px] font-medium" style={{ color: C.tertiary }}>{emp.staffId}</span>
+                            <span className="text-[9px] font-semibold uppercase tracking-wide flex-shrink-0" style={{ color: C.tertiary400 }}>Staff ID</span>
+                            <span className="text-[10px] font-medium" style={{ color: C.tertiary400 }}>{emp.staffId}</span>
                           </div>
                           <div className="flex items-start justify-between gap-2">
-                            <span className="text-[9px] font-semibold uppercase tracking-wide flex-shrink-0 mt-0.5" style={{ color: C.tertiary300 }}>Email</span>
+                            <span className="text-[9px] font-semibold uppercase tracking-wide flex-shrink-0 mt-0.5" style={{ color: C.tertiary400 }}>Email</span>
                             <span className="text-[9px] truncate text-right" style={{ color: C.tertiary400, maxWidth: "70%" }} title={emp.email}>{emp.email}</span>
                           </div>
                         </div>
@@ -1138,10 +1139,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                         <div className="px-4 pb-4">
                           <button
                             onClick={event => { event.stopPropagation(); onViewProfile?.(emp.id); }}
-                            className="w-full py-2 rounded-xl text-[11px] font-semibold transition-colors border"
-                            style={{ background: C.purple100, color: C.purple, borderColor: `${C.purple}22` }}
-                            onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = C.purple; (e.currentTarget as HTMLButtonElement).style.color = "#fff"; }}
-                            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = C.purple100; (e.currentTarget as HTMLButtonElement).style.color = C.purple; }}
+                            className="w-full py-2 rounded-xl text-[11px] font-semibold transition-colors border border-[var(--c-purple200)] bg-[var(--c-purple100)] text-[color:var(--c-purple)] hover:bg-[var(--c-purple)] hover:text-white dark:text-[color:var(--c-magenta)] dark:hover:text-white"
                           >
                             View Profile
                           </button>
@@ -1160,12 +1158,12 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                 <div className="flex items-center gap-2">
                   <button disabled={safePage <= 1} onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                     className="w-7 h-7 rounded-lg flex items-center justify-center border transition-colors disabled:opacity-40" style={{ background: C.purple100, borderColor: C.purple200 }}>
-                    <ChevronLeft size={13} style={{ color: C.purple }} />
+                    <ChevronLeft size={13} style={{ color: "var(--ov-lead, var(--c-purple))" }} />
                   </button>
-                  <span className="text-[11px] font-semibold px-2" style={{ color: C.tertiary }}>{safePage} of {totalPages}</span>
+                  <span className="text-[11px] font-semibold px-2" style={{ color: C.tertiary400 }}>{safePage} of {totalPages}</span>
                   <button disabled={safePage >= totalPages} onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                     className="w-7 h-7 rounded-lg flex items-center justify-center border transition-colors disabled:opacity-40" style={{ background: C.purple100, borderColor: C.purple200 }}>
-                    <ChevronRight size={13} style={{ color: C.purple }} />
+                    <ChevronRight size={13} style={{ color: "var(--ov-lead, var(--c-purple))" }} />
                   </button>
                 </div>
               </div>
@@ -1184,7 +1182,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
           <div className="px-5 py-4 flex flex-col gap-4">
             <p className="text-[11px]" style={{ color: C.tertiary400 }}>{n} employee(s) will be assigned to the selected branch.</p>
             <label className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-semibold" style={{ color: C.tertiary }}>Select Branch</span>
+              <span className="text-[10px] font-semibold" style={{ color: C.tertiary400 }}>Select Branch</span>
               <select className="px-3 py-2 rounded-xl border border-border text-[11px] outline-none" style={{ background: "var(--c-bg)", color: C.tertiary, fontFamily: "Poppins" }}>
                 <option>Head Office — Lagos</option><option>Abuja Branch</option><option>Port Harcourt Branch</option>
               </select>
@@ -1199,7 +1197,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
           <div className="px-5 py-4 flex flex-col gap-4">
             <p className="text-[11px]" style={{ color: C.tertiary400 }}>{n} employee(s) will be added to the selected team.</p>
             <label className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-semibold" style={{ color: C.tertiary }}>Select Team</span>
+              <span className="text-[10px] font-semibold" style={{ color: C.tertiary400 }}>Select Team</span>
               <select className="px-3 py-2 rounded-xl border border-border text-[11px] outline-none" style={{ background: "var(--c-bg)", color: C.tertiary, fontFamily: "Poppins" }}>
                 <option>Engineering Squad A</option><option>Design Team</option><option>Finance Team</option><option>HR Operations</option>
               </select>
@@ -1214,7 +1212,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
           <div className="px-5 py-4 flex flex-col gap-4">
             <p className="text-[11px]" style={{ color: C.tertiary400 }}>{n} employee(s) will be enrolled in the selected salary scheme.</p>
             <label className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-semibold" style={{ color: C.tertiary }}>Select Salary Scheme</span>
+              <span className="text-[10px] font-semibold" style={{ color: C.tertiary400 }}>Select Salary Scheme</span>
               <select className="px-3 py-2 rounded-xl border border-border text-[11px] outline-none" style={{ background: "var(--c-bg)", color: C.tertiary, fontFamily: "Poppins" }}>
                 <option>Standard Grade A</option><option>Management Scale</option><option>Executive Package</option><option>Entry Grade Scheme</option>
               </select>
@@ -1299,12 +1297,12 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
           <div className="px-5 py-4 flex flex-col gap-4">
             <p className="text-[11px]" style={{ color: C.tertiary400 }}>Editing {n} selected employee(s). Only filled fields will be updated.</p>
             <label className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-semibold" style={{ color: C.tertiary }}>Department</span>
+              <span className="text-[10px] font-semibold" style={{ color: C.tertiary400 }}>Department</span>
               <input value={bulkDept} onChange={e => setBulkDept(e.target.value)} placeholder="Leave blank to keep existing"
                 className="px-3 py-2 rounded-xl border border-border text-[11px] outline-none" style={{ background: "var(--c-bg)", color: C.tertiary, fontFamily: "Poppins" }} />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-semibold" style={{ color: C.tertiary }}>Branch</span>
+              <span className="text-[10px] font-semibold" style={{ color: C.tertiary400 }}>Branch</span>
               <input value={bulkBranch} onChange={e => setBulkBranch(e.target.value)} placeholder="Leave blank to keep existing"
                 className="px-3 py-2 rounded-xl border border-border text-[11px] outline-none" style={{ background: "var(--c-bg)", color: C.tertiary, fontFamily: "Poppins" }} />
             </label>
@@ -1334,7 +1332,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] rounded-2xl px-5 py-3 shadow-xl border border-border flex items-center gap-2"
           style={{ background: "var(--c-white)" }}>
           <AlertTriangle size={14} style={{ color: S.warning }} />
-          <span className="text-[11px] font-medium" style={{ color: C.tertiary }}>Select employees to use this bulk action.</span>
+          <span className="text-[11px] font-medium" style={{ color: C.tertiary400 }}>Select employees to use this bulk action.</span>
         </div>
       )}
     </div>

@@ -35,11 +35,11 @@ export function InfoTip({ label, children, className }: { label: string; childre
 }
 
 // Hover/focus details for an existing interactive element, such as a chart bar.
-export function HoverTip({ content, children, className }: { content: ReactNode; children: ReactElement; className?: string }) {
+export function HoverTip({ content, children, className, side = "top" }: { content: ReactNode; children: ReactElement; className?: string; side?: "top" | "right" | "bottom" | "left" }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4} collisionPadding={12} className={cn(SURFACE, className)}>{content}</TooltipContent>
+      <TooltipContent side={side} sideOffset={side === "top" ? 4 : 10} collisionPadding={12} className={cn(SURFACE, className)}>{content}</TooltipContent>
     </Tooltip>
   );
 }

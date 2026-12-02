@@ -677,7 +677,7 @@ export function AddDepartmentPage({
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
             <span
               className="text-[12px] font-bold"
-              style={{ color: C.tertiary800 }}
+              style={{ color: C.tertiary400 }}
             >
               New Department
             </span>
@@ -695,7 +695,7 @@ export function AddDepartmentPage({
         <div className="mb-4">
           <div
             className="text-[18px] font-bold leading-tight"
-            style={{ color: C.tertiary800 }}
+            style={{ color: C.tertiary400 }}
           >
             Add Department
           </div>
@@ -711,7 +711,7 @@ export function AddDepartmentPage({
         >
           <div
             className="text-[13px] font-bold mb-4"
-            style={{ color: C.tertiary800 }}
+            style={{ color: C.tertiary400 }}
           >
             Department Information
           </div>
@@ -779,7 +779,7 @@ export function AddDepartmentPage({
                 >
                   <Button type="button" variant="ghost" onClick={() => onViewEmployee?.({ name: employee.name, jobRole: employee.jobRole, department: employee.department, branch: employee.branch })} className="h-auto gap-2 rounded-full p-0 hover:bg-transparent">
                     <EmployeeAvatar name={employee.name} className="size-6" />
-                    <span className="text-[10px] font-medium" style={{ color: C.tertiary800 }}>{employee.name}</span>
+                    <span className="text-[10px] font-medium" style={{ color: C.tertiary400 }}>{employee.name}</span>
                   </Button>
                   <Button
                     type="button"
@@ -826,7 +826,7 @@ export function AddDepartmentPage({
         >
           <div
             className="text-[13px] font-bold mb-4"
-            style={{ color: C.tertiary800 }}
+            style={{ color: C.tertiary400 }}
           >
             Department Job Roles & Employee Information
           </div>
@@ -938,7 +938,7 @@ export function AddDepartmentPage({
                         <div role="link" tabIndex={0} onClick={() => onViewEmployee?.({ name: employee.name, jobRole: employee.jobRole, department: employee.department, branch: employee.branch })} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onViewEmployee?.({ name: employee.name, jobRole: employee.jobRole, department: employee.department, branch: employee.branch }); } }} className="flex cursor-pointer items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                           <EmployeeAvatar name={employee.name} className="size-8" />
                           <div>
-                            <div className="text-[10px] font-semibold" style={{ color: C.tertiary800 }}>{employee.name}</div>
+                            <div className="text-[10px] font-semibold" style={{ color: C.tertiary400 }}>{employee.name}</div>
                             <div className="text-[8px] mt-0.5" style={{ color: C.tertiary400 }}>
                               {employee.isDemo ? "Dummy record — not an actual organisation employee" : employee.jobRole}
                             </div>

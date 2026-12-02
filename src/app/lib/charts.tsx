@@ -1,5 +1,9 @@
 import { useRef, useState } from "react";
 
+// Dark informational tooltip surface (opt-in through tooltipTone="dark").
+const DARK_TIP = { background: "#2D2640", color: "#FFFFFF", borderColor: "transparent", boxShadow: "0 8px 24px rgba(45, 38, 64, 0.28)" };
+const DARK_TIP_MUTED = "rgba(255, 255, 255, 0.72)";
+
 // Lightweight SVG chart components with no charting-library dependency.
 
 // ─── Donut / Pie chart ─────────────────────────────────────────────────────
@@ -19,6 +23,7 @@ interface DonutChartProps {
   gap?: number;        // degrees gap between slices
   valueLabel?: string; // enables segment tooltips, e.g. "employees"
   textColor?: string; // tooltip text colour
+  tooltipTone?: "light" | "dark"; // "dark": dark surface, white text, placed beside the data
 }
 
 export function DonutChart({
@@ -30,6 +35,7 @@ export function DonutChart({
   gap = 0,
   valueLabel,
   textColor = "var(--c-tertiary)",
+  tooltipTone = "light",
 }: DonutChartProps) {
   const [hover, setHover] = useState<{ index: number; x: number; y: number } | null>(null);
   const cx = size / 2;
@@ -112,19 +118,22 @@ export function DonutChart({
           style={{
             left: hover.x,
             top: hover.y,
-            transform: "translate(-30%, calc(-100% - 10px))",
+            transform: tooltipTone === "dark"
+              ? (hover.x >= size / 2 ? "translate(14px, -50%)" : "translate(calc(-100% - 14px), -50%)")
+              : "translate(-30%, calc(-100% - 10px))",
             background: "var(--popover)",
             color: textColor,
+            ...(tooltipTone === "dark" ? DARK_TIP : {}),
             fontFamily: "Poppins, sans-serif",
             whiteSpace: "nowrap",
           }}
         >
-          <div className="flex items-center gap-1.5 text-[10px]" style={{ color: "var(--c-tertiary400)" }}>
+          <div className="flex items-center gap-1.5 text-[10px]" style={{ color: tooltipTone === "dark" ? DARK_TIP_MUTED : "var(--c-tertiary400)" }}>
             <span className="size-1.5 rounded-full" style={{ background: hovered.color }} />
             {hovered.slice.name}
           </div>
           <div className="mt-0.5 text-[12px] font-bold">{hovered.slice.value.toLocaleString()} {valueLabel}</div>
-          <div className="text-[10px]" style={{ color: "var(--c-tertiary400)" }}>{percentOf(hovered.slice.value)}% of {total.toLocaleString()}</div>
+          <div className="text-[10px]" style={{ color: tooltipTone === "dark" ? DARK_TIP_MUTED : "var(--c-tertiary400)" }}>{percentOf(hovered.slice.value)}% of {total.toLocaleString()}</div>
         </div>
       )}
     </div>
@@ -156,6 +165,7 @@ interface SimpleAreaChartProps {
   gridColor?: string;
   valueLabel?: string; // unit shown after the hovered value
   textColor?: string; // tooltip text colour
+  tooltipTone?: "light" | "dark"; // "dark": dark surface, white text, placed beside the data
 }
 
 const VW = 300; // virtual width — SVG viewBox unit
@@ -211,6 +221,7 @@ export function SimpleAreaChart({
   gridColor = "var(--c-border-solid)",
   valueLabel,
   textColor = "var(--c-tertiary)",
+  tooltipTone = "light",
 }: SimpleAreaChartProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -319,14 +330,15 @@ export function SimpleAreaChart({
           className="pointer-events-none absolute top-2 z-10 rounded-lg border border-border px-2.5 py-2 shadow-lg"
           style={{
             left: `${hoverPosition}%`,
-            transform: tooltipTransform,
+            transform: tooltipTone === "dark" ? (hoverPosition > 55 ? "translateX(calc(-100% - 12px))" : "translateX(12px)") : tooltipTransform,
             background: "var(--popover)",
             color: textColor,
+            ...(tooltipTone === "dark" ? DARK_TIP : {}),
             fontFamily: "Poppins, sans-serif",
             whiteSpace: "nowrap",
           }}
         >
-          <div className="text-[10px]" style={{ color: "var(--c-tertiary400)" }}>
+          <div className="text-[10px]" style={{ color: tooltipTone === "dark" ? DARK_TIP_MUTED : "var(--c-tertiary400)" }}>
             {labels[hoverIndex] ?? `Point ${hoverIndex + 1}`}
           </div>
           <div className="mt-0.5 text-[12px] font-bold">{valueLabel ? `${Number(data[hoverIndex][dataKey]).toLocaleString()} ${valueLabel}` : data[hoverIndex][dataKey]}</div>
@@ -358,6 +370,7 @@ interface MultiAreaChartProps {
   tickColor?: string;
   gridColor?: string;
   textColor?: string; // tooltip text colour
+  tooltipTone?: "light" | "dark"; // "dark": dark surface, white text, placed beside the data
 }
 
 export function MultiAreaChart({
@@ -371,6 +384,7 @@ export function MultiAreaChart({
   tickColor = "var(--c-tertiary300)",
   gridColor = "var(--c-border-solid)",
   textColor = "var(--c-tertiary)",
+  tooltipTone = "light",
 }: MultiAreaChartProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -487,14 +501,15 @@ export function MultiAreaChart({
           className="pointer-events-none absolute top-2 z-10 rounded-lg border border-border px-2.5 py-2 shadow-lg"
           style={{
             left: `${hoverPosition}%`,
-            transform: tooltipTransform,
+            transform: tooltipTone === "dark" ? (hoverPosition > 55 ? "translateX(calc(-100% - 12px))" : "translateX(12px)") : tooltipTransform,
             background: "var(--popover)",
             color: textColor,
+            ...(tooltipTone === "dark" ? DARK_TIP : {}),
             fontFamily: "Poppins, sans-serif",
             whiteSpace: "nowrap",
           }}
         >
-          <div className="mb-1 text-[10px]" style={{ color: "var(--c-tertiary400)" }}>
+          <div className="mb-1 text-[10px]" style={{ color: tooltipTone === "dark" ? DARK_TIP_MUTED : "var(--c-tertiary400)" }}>
             {labels[hoverIndex] ?? `Point ${hoverIndex + 1}`}
           </div>
           {series.map(s => (

@@ -135,7 +135,7 @@ function UploadBonusesDialog({
             <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-xl" style={{ background: C.purple100 }}>
               <FileSpreadsheet className="size-5" style={{ color: C.purple }} />
             </div>
-            <div className="text-xs font-semibold" style={{ color: C.tertiary800 }}>
+            <div className="text-xs font-semibold" style={{ color: C.tertiary400 }}>
               {file ? file.name : "Select a bonus spreadsheet"}
             </div>
             <div className="mt-1 text-[9px]" style={{ color: C.tertiary400 }}>Accepted file type: .xlsx</div>
@@ -271,7 +271,7 @@ export function BonusesPage({
             <BackButton showLabel className="mr-1" />
             <Button type="button" variant="ghost" size="sm" className="h-7 px-1.5 text-[10px]" onClick={onBack}>Employee</Button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
-            <span className="text-[12px] font-bold" style={{ color: C.tertiary800 }}>Bonuses</span>
+            <span className="text-[12px] font-bold" style={{ color: C.tertiary400 }}>Bonuses</span>
           </div>
           {navigationControl}
         </div>
@@ -281,7 +281,7 @@ export function BonusesPage({
       <div className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
         <div className={`flex ${isMobile ? "flex-col" : "items-start justify-between"} gap-4 mb-4`}>
           <div>
-            <div className="text-[18px] font-bold" style={{ color: C.tertiary800 }}>Bonuses</div>
+            <div className="text-[18px] font-bold" style={{ color: C.tertiary400 }}>Bonuses</div>
             <p className="text-[11px] mt-1" style={{ color: C.tertiary400 }}>Review bonus coverage, recent uploads, and employee bonus activity.</p>
           </div>
           <Button type="button" size="sm" onClick={() => setUploadOpen(true)}><Upload /> Upload Bonuses</Button>

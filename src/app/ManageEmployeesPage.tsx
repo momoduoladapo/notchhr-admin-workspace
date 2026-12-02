@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { BackButton } from "./components/BackButton";
-import { ArrowLeft, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Button } from "./components/ui/button";
 import { Checkbox } from "./components/ui/checkbox";
 import { Input } from "./components/ui/input";
@@ -26,13 +26,13 @@ export function ManageEmployeesLayout({ backLabel, trail, title, description, on
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-1.5">
             <BackButton showLabel className="mr-1" />
-            <Button type="button" variant="ghost" size="sm" onClick={onBack}><ArrowLeft /> {backLabel}</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={onBack}>{backLabel}</Button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
             {trail && <>
               <span className="truncate text-[10px] font-medium" style={{ color: C.tertiary400 }}>{trail}</span>
               <ChevronRight size={9} style={{ color: C.tertiary200 }} />
             </>}
-            <span className="truncate text-[13px] font-bold" style={{ color: C.tertiary800 }}>Manage Employees</span>
+            <span className="truncate text-[13px] font-bold" style={{ color: C.tertiary400 }}>Manage Employees</span>
           </div>
           {navigationControl}
         </div>
@@ -41,7 +41,7 @@ export function ManageEmployeesLayout({ backLabel, trail, title, description, on
       <div className={`min-h-0 flex-1 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
         <div className="mx-auto w-full max-w-[1440px]">
           <div className="mb-4">
-            <h1 className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary800 }}>{title}</h1>
+            <h1 className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary400 }}>{title}</h1>
             <p className="mt-1 text-[11px]" style={{ color: C.tertiary400 }}>{description}</p>
           </div>
           {children}
@@ -83,7 +83,7 @@ export function EmployeeAssignmentPage<Id extends string | number>({ unitName, u
       <section className="overflow-hidden rounded-2xl border border-border" style={{ background: C.white }}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div>
-            <div className="text-[13px] font-bold" style={{ color: C.tertiary800 }}>Employees</div>
+            <div className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>Employees</div>
             <p className="mt-0.5 text-[9px]" style={{ color: C.tertiary400 }}>{selectedIds.length} selected for this {unitKind}.</p>
           </div>
           <div className="relative w-full sm:w-72">
@@ -97,7 +97,7 @@ export function EmployeeAssignmentPage<Id extends string | number>({ unitName, u
               <Checkbox checked={selectedIds.includes(employee.id)} disabled={Boolean(employee.lockedReason)} onCheckedChange={() => toggle(employee.id)} aria-label={`Select ${employee.name}`} />
               <EmployeeAvatar name={employee.name} className="size-8" />
               <span className="min-w-0 flex-1">
-                <strong className="block truncate text-[11px]" style={{ color: C.tertiary800 }}>{employee.name}</strong>
+                <strong className="block truncate text-[11px]" style={{ color: C.tertiary400 }}>{employee.name}</strong>
                 <span className="block truncate text-[9px]" style={{ color: C.tertiary400 }}>{employee.lockedReason ?? employee.detail}</span>
               </span>
             </label>

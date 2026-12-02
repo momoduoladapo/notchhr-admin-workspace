@@ -2,7 +2,6 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { BackButton } from "./components/BackButton";
 import {
   AlertTriangle,
-  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Circle,
@@ -182,7 +181,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-6 border-b border-border py-2.5 last:border-0">
       <span className="flex-shrink-0 text-[10px] font-semibold" style={{ color: C.tertiary300 }}>{label}</span>
-      <span className="min-w-0 text-right text-[11px] font-medium" style={{ color: C.tertiary800 }}>{value}</span>
+      <span className="min-w-0 text-right text-[11px] font-medium" style={{ color: C.tertiary400 }}>{value}</span>
     </div>
   );
 }
@@ -191,7 +190,7 @@ function InlineInfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-border py-2.5 last:border-0">
       <span className="text-[10px] font-semibold" style={{ color: C.tertiary300 }}>{label}:</span>
-      <span className="break-words text-[11px] font-semibold" style={{ color: C.tertiary800 }}>{value}</span>
+      <span className="break-words text-[11px] font-semibold" style={{ color: C.tertiary400 }}>{value}</span>
     </div>
   );
 }
@@ -200,7 +199,7 @@ function ProfileField({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-6 border-b border-border py-2.5">
       <div className="flex-shrink-0 text-[10px] font-semibold" style={{ color: C.tertiary300 }}>{label}</div>
-      <div className="min-w-0 break-words text-right text-[11px] font-medium" style={{ color: C.tertiary800 }}>{value}</div>
+      <div className="min-w-0 break-words text-right text-[11px] font-medium" style={{ color: C.tertiary400 }}>{value}</div>
     </div>
   );
 }
@@ -221,7 +220,7 @@ function Modal({ title, children, onClose, width = 620 }: { title: string; child
     <div className="fixed inset-0 z-[9000] flex items-center justify-center p-4" style={{ background: "var(--c-overlay)" }}>
       <div className="flex max-h-[88vh] w-full flex-col overflow-hidden rounded-2xl border border-border shadow-2xl" style={{ background: C.white, maxWidth: width }}>
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h3 className="text-[14px] font-bold" style={{ color: C.tertiary800 }}>{title}</h3>
+          <h3 className="text-[14px] font-bold" style={{ color: C.tertiary400 }}>{title}</h3>
           <Button type="button" variant="ghost" size="icon" className="size-7" onClick={onClose} aria-label="Close"><X /></Button>
         </div>
         <div className="overflow-y-auto p-5">{children}</div>
@@ -436,14 +435,14 @@ function AnnualLeaveChart({ balances }: { balances: ReadonlyArray<{ type: string
           <div className="flex items-center gap-2.5">
             <span className="size-2.5 rounded-full" style={{ background: C.magenta }} />
             <div>
-              <div className="text-[11px] font-bold" style={{ color: C.tertiary800 }}>20 days</div>
+              <div className="text-[11px] font-bold" style={{ color: C.tertiary400 }}>20 days</div>
               <div className="text-[9px] font-medium" style={{ color: C.tertiary400 }}>Leave days</div>
             </div>
           </div>
           <div className="flex items-center gap-2.5">
             <span className="size-2.5 rounded-full" style={{ background: C.purple100, border: "1px solid var(--c-purple200)" }} />
             <div>
-              <div className="text-[11px] font-bold" style={{ color: C.tertiary800 }}>365 days</div>
+              <div className="text-[11px] font-bold" style={{ color: C.tertiary400 }}>365 days</div>
               <div className="text-[9px] font-medium" style={{ color: C.tertiary400 }}>Days in a year</div>
             </div>
           </div>
@@ -459,7 +458,7 @@ function AnnualLeaveChart({ balances }: { balances: ReadonlyArray<{ type: string
               <div className="mb-1.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <span className="size-2 rounded-full" style={{ background: item.color }} />
-                  <span className="text-[9px] font-semibold" style={{ color: C.tertiary800 }}>{item.type}</span>
+                  <span className="text-[9px] font-semibold" style={{ color: C.tertiary400 }}>{item.type}</span>
                 </div>
                 <span className="text-[8px] font-medium" style={{ color: C.tertiary400 }}>
                   {item.used} used · {remaining} remaining
@@ -895,7 +894,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
       {competencies.map((item, index) => (
         <div key={item.id} className="flex items-center gap-3 py-3">
           <div className="flex min-w-0 flex-1 items-start justify-between gap-4">
-            <div className="text-[10px] font-semibold" style={{ color: C.tertiary800 }}>{item.competency}</div>
+            <div className="text-[10px] font-semibold" style={{ color: C.tertiary400 }}>{item.competency}</div>
             <div className="text-right text-[9px]" style={{ color: C.tertiary400 }}>{item.proficiency} · {item.experience}</div>
           </div>
           {!compact && <ActionDropdown label={`${item.competency} actions`} items={[
@@ -911,7 +910,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
     <div className="divide-y divide-border">
       {academics.map((item, index) => (
         <div key={item.id} className="flex items-start gap-3 py-3">
-          <div className="min-w-0 flex-1"><div className="text-[10px] font-semibold" style={{ color: C.tertiary800 }}>{item.institution}</div><div className="mt-1 text-[9px]" style={{ color: C.tertiary400 }}>{item.qualification} · {item.course} · {item.year}</div></div>
+          <div className="min-w-0 flex-1"><div className="text-[10px] font-semibold" style={{ color: C.tertiary400 }}>{item.institution}</div><div className="mt-1 text-[9px]" style={{ color: C.tertiary400 }}>{item.qualification} · {item.course} · {item.year}</div></div>
           {!compact && <ActionDropdown label={`${item.institution} actions`} items={[
             { label: "Edit", icon: Edit3, onSelect: () => openEditor("academic", index) },
             { label: "Delete", icon: Trash2, danger: true, onSelect: () => setDeleteState({ kind: "academic", index, label: item.institution }) },
@@ -925,7 +924,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
     <div className="divide-y divide-border">
       {workHistory.map((item, index) => (
         <div key={item.id} className="flex items-start gap-3 py-3">
-          <div className="min-w-0 flex-1"><div className="flex items-center gap-2 text-[10px] font-semibold" style={{ color: C.tertiary800 }}>{item.organisation}{item.supplied && <span className="text-[8px]" style={{ color: S.success }}>Supplied record</span>}</div><div className="mt-1 text-[9px]" style={{ color: C.tertiary400 }}>{item.jobRole} · {item.period}</div></div>
+          <div className="min-w-0 flex-1"><div className="flex items-center gap-2 text-[10px] font-semibold" style={{ color: C.tertiary400 }}>{item.organisation}{item.supplied && <span className="text-[8px]" style={{ color: S.success }}>Supplied record</span>}</div><div className="mt-1 text-[9px]" style={{ color: C.tertiary400 }}>{item.jobRole} · {item.period}</div></div>
           {!compact && <ActionDropdown label={`${item.organisation} actions`} items={[
             { label: "Edit", icon: Edit3, onSelect: () => openEditor("work", index) },
             { label: "Delete", icon: Trash2, danger: true, onSelect: () => setDeleteState({ kind: "work", index, label: item.organisation }) },
@@ -981,16 +980,16 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
   }
 
   return (
-    <div className="h-full overflow-y-auto" style={{ background: C.bg }}>
+    <div className="h-full overflow-y-auto" style={{ background: C.bg, color: C.tertiary400 }}>
       <div className={`${viewMode === "mobile" ? "px-3" : "px-6"} py-2`} style={{ background: C.white, borderBottom: "1px solid var(--c-border-solid)" }}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-1.5">
             <BackButton showLabel className="mr-1" />
-            <Button type="button" variant="ghost" size="sm" onClick={onBack}><ArrowLeft /> Employee</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={onBack}>Employee</Button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
             <button onClick={onBack} className="text-[10px] font-medium" style={{ color: C.tertiary400 }}>All Employees</button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
-            <span className="truncate text-[13px] font-bold" style={{ color: C.tertiary800 }}>{employee.firstName}</span>
+            <span className="truncate text-[13px] font-bold" style={{ color: C.tertiary400 }}>{employee.firstName}</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex items-center rounded-lg border border-border p-0.5" style={{ background: C.white }}>
@@ -1008,7 +1007,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
           <div className="grid items-center gap-x-3 gap-y-1" style={{ gridTemplateColumns: "auto minmax(0, 1fr) auto" }}>
             <EmployeeAvatar name={employeeName} src={employee.avatar} className="row-span-2 size-16 border-2 border-accent" />
             <div className="row-span-2 min-w-0 self-center">
-              <h1 className="truncate text-[18px] font-bold leading-tight" style={{ color: C.tertiary800 }}>{employeeName}</h1>
+              <h1 className="truncate text-[18px] font-bold leading-tight" style={{ color: C.tertiary400 }}>{employeeName}</h1>
               <p className="mt-0.5 truncate text-[12px] leading-tight" style={{ color: C.tertiary }}>{employee.jobRole || "No job role"}</p>
             </div>
             <div className="justify-self-end">
@@ -1038,16 +1037,16 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
             </div>
             <div className="flex items-center justify-between gap-3 py-2.5">
               <span className="text-[10px] font-semibold" style={{ color: C.tertiary300 }}>Department</span>
-              <span className="text-right text-[10px] font-medium" style={{ color: C.tertiary800 }}>{employee.department || "No Department"}</span>
+              <span className="text-right text-[10px] font-medium" style={{ color: C.tertiary400 }}>{employee.department || "No Department"}</span>
             </div>
             <div className="flex items-center justify-between gap-3 py-2.5">
               <span className="text-[10px] font-semibold" style={{ color: C.tertiary300 }}>STAFF ID</span>
-              <span className="text-right text-[10px] font-medium" style={{ color: C.tertiary800 }}>{employee.staffId || "No Staff ID"}</span>
+              <span className="text-right text-[10px] font-medium" style={{ color: C.tertiary400 }}>{employee.staffId || "No Staff ID"}</span>
             </div>
             {record && ([["Division", record.division], ["Documents", record.documentStatus]] as const).map(([label, value]) => (
               <div key={label} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="text-[10px] font-semibold" style={{ color: C.tertiary300 }}>{label}</span>
-                <span className="text-right text-[10px] font-medium" style={{ color: C.tertiary800 }}>{value}</span>
+                <span className="text-right text-[10px] font-medium" style={{ color: C.tertiary400 }}>{value}</span>
               </div>
             ))}
             <div className="py-3">
@@ -1288,7 +1287,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
                     const visible = visibleSalaryFields[field];
                     return <div key={field} className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border py-2.5 last:border-0">
                       <span className="text-[10px] font-semibold" style={{ color: C.tertiary300 }}>{label}:</span>
-                      <span className="break-words text-[11px] font-semibold" style={{ color: C.tertiary800 }}>{visible ? value : "•••••••••••••"}</span>
+                      <span className="break-words text-[11px] font-semibold" style={{ color: C.tertiary400 }}>{visible ? value : "•••••••••••••"}</span>
                       <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={`${visible ? "Hide" : "Show"} ${label}`} aria-pressed={visible} onClick={() => setVisibleSalaryFields(current => ({ ...current, [field]: !current[field] }))}>{visible ? <EyeOff /> : <Eye />}</Button>
                     </div>;
                   })}
@@ -1336,11 +1335,11 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
             <div className="grid gap-3" style={{ gridTemplateColumns: viewMode === "desktop" ? "repeat(4, minmax(0, 1fr))" : viewMode === "tablet" ? "repeat(2, minmax(0, 1fr))" : "1fr" }}>
               <Card>
                 <SectionHead title="Cash Advances" />
-                <div className="divide-y divide-border">{profileData.requests.cashAdvances.map(item => <div key={item.reference} className="py-2.5"><div className="flex items-center justify-between gap-2"><span className="text-[9px] font-bold">{item.reference}</span><Status value={item.status} /></div><div className="mt-1 flex items-center justify-between gap-2 text-[9px]" style={{ color: C.tertiary400 }}><span>{item.date}</span><strong style={{ color: C.tertiary800 }}>{formatNaira(item.amount)}</strong></div></div>)}</div>
+                <div className="divide-y divide-border">{profileData.requests.cashAdvances.map(item => <div key={item.reference} className="py-2.5"><div className="flex items-center justify-between gap-2"><span className="text-[9px] font-bold">{item.reference}</span><Status value={item.status} /></div><div className="mt-1 flex items-center justify-between gap-2 text-[9px]" style={{ color: C.tertiary400 }}><span>{item.date}</span><strong style={{ color: C.tertiary400 }}>{formatNaira(item.amount)}</strong></div></div>)}</div>
               </Card>
               <Card>
                 <SectionHead title="Reimbursements" />
-                <div className="divide-y divide-border">{profileData.requests.reimbursements.map(item => <div key={item.reference} className="py-2.5"><div className="flex items-center justify-between gap-2"><span className="truncate text-[9px] font-bold">{item.description}</span><Status value={item.status} /></div><div className="mt-1 flex items-center justify-between gap-2 text-[9px]" style={{ color: C.tertiary400 }}><span>{item.reference} · {item.date}</span><strong style={{ color: C.tertiary800 }}>{formatNaira(item.amount)}</strong></div></div>)}</div>
+                <div className="divide-y divide-border">{profileData.requests.reimbursements.map(item => <div key={item.reference} className="py-2.5"><div className="flex items-center justify-between gap-2"><span className="truncate text-[9px] font-bold">{item.description}</span><Status value={item.status} /></div><div className="mt-1 flex items-center justify-between gap-2 text-[9px]" style={{ color: C.tertiary400 }}><span>{item.reference} · {item.date}</span><strong style={{ color: C.tertiary400 }}>{formatNaira(item.amount)}</strong></div></div>)}</div>
               </Card>
               <Card>
                 <SectionHead title="Work Tools" />
@@ -1389,14 +1388,14 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
                     {pagedLeaves.map(item => (
                       <li key={`${item.type}-${item.start}`} className="py-2.5">
                         <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 text-[11px] font-semibold" style={{ color: C.tertiary800 }}>{item.type}</div>
+                          <div className="min-w-0 text-[11px] font-semibold" style={{ color: C.tertiary400 }}>{item.type}</div>
                           <span className="flex-shrink-0"><Status value={item.status} /></span>
                         </div>
                         <dl className="mt-1.5 grid grid-cols-[1fr_1fr_auto] gap-x-3">
                           {[["Start", item.start], ["End", item.end], ["Days", String(item.days)]].map(([label, value]) => (
                             <div key={label} className="min-w-0">
                               <dt className="text-[8px]" style={{ color: C.tertiary300 }}>{label}</dt>
-                              <dd className="text-[9px] font-medium" style={{ color: C.tertiary800 }}>{value}</dd>
+                              <dd className="text-[9px] font-medium" style={{ color: C.tertiary400 }}>{value}</dd>
                             </div>
                           ))}
                         </dl>
@@ -1462,7 +1461,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
                           {[["Requested", item.requested], ["Training date", item.trainingDate], ["Hours", String(item.hours)]].map(([label, value]) => (
                             <div key={label} className="min-w-0">
                               <dt className="text-[8px]" style={{ color: C.tertiary300 }}>{label}</dt>
-                              <dd className="text-[9px] font-medium" style={{ color: C.tertiary800 }}>{value}</dd>
+                              <dd className="text-[9px] font-medium" style={{ color: C.tertiary400 }}>{value}</dd>
                             </div>
                           ))}
                         </dl>
@@ -1561,7 +1560,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
               <div key={message.id} className={`flex ${message.direction === "outgoing" ? "justify-end" : "justify-start"}`}>
                 <div
                   className="max-w-[82%] rounded-xl px-3 py-2"
-                  style={{ background: message.direction === "outgoing" ? C.magenta100 : C.tertiary100, color: C.tertiary800 }}
+                  style={{ background: message.direction === "outgoing" ? C.magenta100 : C.tertiary100, color: C.tertiary400 }}
                 >
                   <p className="whitespace-pre-wrap text-[10px] leading-relaxed">{message.text}</p>
                   <span className="mt-1 block text-right text-[8px]" style={{ color: C.tertiary400 }}>{message.sentAt}</span>
@@ -1581,7 +1580,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
       {taxHistoryOpen && <Modal title="Tax & Pension Details" onClose={() => setTaxHistoryOpen(false)}><TaxPensionTabs value={taxTab} onChange={setTaxTab} />{taxTab === "tax" ? <div className="mt-3"><DataTable columns={["Month", "Tax Amount", "Status"]} rows={profileData.tax.history.map(item => [item.month, formatNaira(item.amount), <Status key={item.month} value={item.status} />])} /></div> : <div><InfoRow label="PFA" value={profileData.pension.pfa} /><InfoRow label="RSA ID" value={profileData.pension.rsaId} /><InfoRow label="Current Month" value={formatNaira(profileData.pension.monthly)} /><InfoRow label="Annual" value={formatNaira(profileData.pension.annual)} /><InfoRow label="Status" value={profileData.pension.status} /></div>}</Modal>}
       {addLoanOpen && (
         <Modal title="Add Illustrative Loan" onClose={() => setAddLoanOpen(false)} width={560}>
-          <div className="mb-4 rounded-lg border px-3 py-2 text-[10px]" style={{ background: S.warning50, borderColor: S.warning, color: C.tertiary800 }}>This creates a local record only. It is not verified employee information.</div>
+          <div className="mb-4 rounded-lg border px-3 py-2 text-[10px]" style={{ background: S.warning50, borderColor: S.warning, color: C.tertiary400 }}>This creates a local record only. It is not verified employee information.</div>
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={addLoan}>
             <label className="grid gap-1 text-[10px] font-semibold">Loan Type<Select value={loanDraft.loanType} onValueChange={value => setLoanDraft(current => ({ ...current, loanType: value }))}><SelectTrigger className="bg-white"><SelectValue /></SelectTrigger><SelectContent className="bg-white font-['Poppins']">{["Personal Loan", "Asset Finance", "Emergency Loan", "Salary Advance"].map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></label>
             <label className="grid gap-1 text-[10px] font-semibold">Start Date<Input required type="date" value={loanDraft.startDate} onChange={event => setLoanDraft(current => ({ ...current, startDate: event.target.value }))} /></label>
@@ -1595,7 +1594,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
       )}
       {viewingLoan && (
         <Modal title={viewingLoan.reference} onClose={() => setViewingLoan(null)} width={500}>
-          <div className="mb-3 rounded-lg border px-3 py-2 text-[10px]" style={{ background: S.warning50, borderColor: S.warning, color: C.tertiary800 }}>Illustrative record — not verified employee information.</div>
+          <div className="mb-3 rounded-lg border px-3 py-2 text-[10px]" style={{ background: S.warning50, borderColor: S.warning, color: C.tertiary400 }}>Illustrative record — not verified employee information.</div>
           <InfoRow label="Loan Type" value={viewingLoan.loanType} />
           <InfoRow label="Loan Amount" value={formatNaira(viewingLoan.loanAmount)} />
           <InfoRow label="Repayment Amount" value={formatNaira(viewingLoan.repaymentAmount)} />
@@ -1837,7 +1836,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
           <div className="flex items-start gap-3">
             {employeeAction === "confirm" ? <UserCheck style={{ color: S.success }} /> : <AlertTriangle style={{ color: S.error }} />}
             <div>
-              <p className="text-xs font-semibold" style={{ color: C.tertiary800 }}>
+              <p className="text-xs font-semibold" style={{ color: C.tertiary400 }}>
                 {employeeAction === "confirm" ? `Confirm ${employeeName}?` : `Terminate ${employeeName}?`}
               </p>
               <p className="mt-2 text-[10px]" style={{ color: C.tertiary400 }}>

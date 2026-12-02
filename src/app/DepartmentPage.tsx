@@ -134,7 +134,7 @@ export function DepartmentPage({
               Employee
             </Button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
-            <span className="text-[13px] font-bold" style={{ color: C.tertiary800 }}>Department</span>
+            <span className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>Department</span>
           </div>
           {navigationControl}
         </div>
@@ -144,7 +144,7 @@ export function DepartmentPage({
       <div className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
         <div className="mb-4 flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary800 }}>Department</div>
+            <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary400 }}>Department</div>
             <p className="text-[11px] mt-1 leading-relaxed" style={{ color: C.tertiary400 }}>
               Review department coverage, recently created teams, and verified workforce distribution.
             </p>
@@ -155,7 +155,7 @@ export function DepartmentPage({
         </div>
 
         <section className="rounded-2xl border border-border p-3 mb-4" style={{ background: C.white }}>
-          <div className="text-[12px] font-bold mb-3" style={{ color: C.tertiary800 }}>Overall</div>
+          <div className="text-[12px] font-bold mb-3" style={{ color: C.tertiary400 }}>Overall</div>
           <div className="grid gap-2.5" style={{ gridTemplateColumns: statColumns }}>
             {departmentStats.map(stat => (
               <div key={stat.label} className="rounded-xl border border-border p-3 flex items-center gap-3" style={{ background: C.tertiary50 }}>
@@ -163,7 +163,7 @@ export function DepartmentPage({
                   <stat.icon size={16} style={{ color: stat.color }} />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[18px] font-bold leading-none mb-1.5" style={{ color: C.tertiary800 }}>{stat.value}</div>
+                  <div className="text-[18px] font-bold leading-none mb-1.5" style={{ color: C.tertiary400 }}>{stat.value}</div>
                   <div className="text-[9px] font-medium leading-snug" style={{ color: C.tertiary400 }}>{stat.label}</div>
                 </div>
               </div>
@@ -244,7 +244,7 @@ export function DepartmentPage({
         <section className="rounded-2xl border border-border p-4" style={{ background: C.white }}>
           <div className="flex items-start justify-between gap-4 mb-4">
             <div>
-              <div className="text-[13px] font-bold" style={{ color: C.tertiary800 }}>Department Strength</div>
+              <div className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>Department Strength</div>
               <p className="text-[10px] mt-1" style={{ color: C.tertiary400 }}>Available employee distribution by department.</p>
             </div>
             <span className="text-[9px] font-semibold px-2 py-1 rounded-full flex-shrink-0" style={{ background: C.tertiary100, color: C.tertiary }}>
@@ -256,7 +256,7 @@ export function DepartmentPage({
               <div key={department.name}>
                 <div className="flex items-center justify-between gap-3 mb-1.5">
                   <span className="text-[10px] font-semibold truncate" style={{ color: C.tertiary }}>{department.name}</span>
-                  <span className="text-[11px] font-bold tabular-nums" style={{ color: C.tertiary800 }}>{department.employeeCount}</span>
+                  <span className="text-[11px] font-bold tabular-nums" style={{ color: C.tertiary400 }}>{department.employeeCount}</span>
                 </div>
                 <div className="h-2 rounded-full overflow-hidden" style={{ background: C.tertiary100 }}>
                   <div
@@ -477,7 +477,7 @@ export function DepartmentDetailsPage({
       <div className={`min-h-0 flex-1 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <div className="text-[18px] font-bold" style={{ color: C.tertiary800 }}>{department.name}</div>
+            <div className="text-[18px] font-bold" style={{ color: C.tertiary400 }}>{department.name}</div>
             <div className="mt-1 flex flex-wrap items-center gap-3 text-[10px]" style={{ color: C.tertiary400 }}>
               <span className="flex items-center gap-1"><Users className="size-3" /> {employees.length} employees</span>
               <span className="flex items-center gap-1"><CalendarDays className="size-3" /> Added {dateAdded}</span>
@@ -490,7 +490,7 @@ export function DepartmentDetailsPage({
         <section className="overflow-hidden rounded-2xl border border-border" style={{ background: C.white }}>
           <div className={`flex ${isMobile ? "flex-col items-stretch" : "items-center justify-between"} gap-3 border-b border-border px-4 py-3`}>
             <div>
-              <div className="text-[13px] font-bold" style={{ color: C.tertiary800 }}>Employee List</div>
+              <div className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>Employee List</div>
               <p className="mt-0.5 text-[9px]" style={{ color: C.tertiary400 }}>Employees currently assigned to this department.</p>
             </div>
             <div className="relative">

@@ -168,7 +168,7 @@ function EmployeeMultiSelect({
                 />
                 <EmployeeAvatar name={`${employee.firstName} ${employee.lastName}`} className="size-8" />
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold truncate" style={{ color: C.tertiary800 }}>{employee.firstName} {employee.lastName}</div>
+                  <div className="text-[11px] font-semibold truncate" style={{ color: C.tertiary400 }}>{employee.firstName} {employee.lastName}</div>
                   <div className="text-[9px] font-normal truncate" style={{ color: C.tertiary400 }}>
                     {assignedBranch ? `Assigned to ${assignedBranch}` : `${employee.email} · ${employee.jobRole}`}
                   </div>
@@ -386,7 +386,7 @@ export function BranchPage({
             <BackButton showLabel className="mr-1" />
             <Button type="button" variant="ghost" size="sm" className="h-7 px-1.5 text-[10px]" onClick={onBack}>Employee</Button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
-            <span className="text-[12px] font-bold" style={{ color: C.tertiary800 }}>Branch</span>
+            <span className="text-[12px] font-bold" style={{ color: C.tertiary400 }}>Branch</span>
           </div>
           {navigationControl}
         </div>
@@ -395,7 +395,7 @@ export function BranchPage({
       <div className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>
-            <div className="text-[18px] font-bold" style={{ color: C.tertiary800 }}>Branch</div>
+            <div className="text-[18px] font-bold" style={{ color: C.tertiary400 }}>Branch</div>
             <p className="text-[11px] mt-1" style={{ color: C.tertiary400 }}>Review branch coverage, recent additions, and workforce distribution.</p>
           </div>
           <Button type="button" size="sm" onClick={() => {
@@ -671,7 +671,7 @@ export function BranchDetailsPage({
       <div className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>
-            <div className="text-[18px] font-bold" style={{ color: C.tertiary800 }}>{branch.name}</div>
+            <div className="text-[18px] font-bold" style={{ color: C.tertiary400 }}>{branch.name}</div>
             <div className="flex items-center gap-3 mt-1 text-[10px]" style={{ color: C.tertiary400 }}>
               <span className="flex items-center gap-1"><Users className="size-3" /> {employees.length} employees</span>
               <span className="flex items-center gap-1"><CalendarDays className="size-3" /> Added {branch.dateAdded}</span>
@@ -683,7 +683,7 @@ export function BranchDetailsPage({
         <section className="rounded-2xl border border-border overflow-hidden" style={{ background: C.white }}>
           <div className={`flex ${isMobile ? "flex-col items-stretch" : "items-center justify-between"} gap-3 px-4 py-3 border-b border-border`}>
             <div>
-              <div className="text-[13px] font-bold" style={{ color: C.tertiary800 }}>Employee List</div>
+              <div className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>Employee List</div>
               <p className="text-[9px] mt-0.5" style={{ color: C.tertiary400 }}>Employees currently assigned to this branch.</p>
             </div>
             <div className="relative">

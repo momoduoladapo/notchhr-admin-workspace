@@ -297,7 +297,7 @@ export function CadrePage({
             <BackButton showLabel className="mr-1" />
             <Button type="button" variant="ghost" size="sm" className="h-7 px-1.5 text-[10px]" onClick={onBack}>Employee</Button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
-            <span className="text-[12px] font-bold" style={{ color: C.tertiary800 }}>Cadre</span>
+            <span className="text-[12px] font-bold" style={{ color: C.tertiary400 }}>Cadre</span>
           </div>
           {navigationControl}
         </div>
@@ -307,7 +307,7 @@ export function CadrePage({
       <div className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
         <div className={`flex ${isMobile ? "flex-col" : "items-start justify-between"} gap-4 mb-4`}>
           <div>
-            <div className="text-[18px] font-bold" style={{ color: C.tertiary800 }}>Cadre</div>
+            <div className="text-[18px] font-bold" style={{ color: C.tertiary400 }}>Cadre</div>
             <p className="text-[11px] mt-1" style={{ color: C.tertiary400 }}>Review cadre coverage, recent additions, and progression-step distribution.</p>
           </div>
           <Button type="button" size="sm" onClick={() => {

@@ -24,6 +24,7 @@ function parentPath(path: string): string | null {
   const [section, id, child] = path.split("/").filter(Boolean);
   if (section === "dashboard") return null;
   if (!section || section === "employee" || section === "subscription") return "/dashboard";
+  if (section === "attendance") return id && id !== "attendance-dashboard" ? "/attendance/attendance-dashboard" : "/dashboard";
   if (child) return `/${section}/${id}`;
   if (section === "departments") return "/department";
   if (id && section !== "employees") return `/${section}`;

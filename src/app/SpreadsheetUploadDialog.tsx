@@ -1,3 +1,4 @@
+import { OVERLAY_HOVER_SCOPE } from "./components/interactionTheme";
 import { useEffect, useRef, useState, type ChangeEvent } from "react"
 import {
   CheckCircle2,
@@ -176,7 +177,7 @@ export function SpreadsheetUploadDialog({
         if (uploadState !== "uploading") onOpenChange(nextOpen)
       }}
     >
-      <DialogContent className="font-['Poppins'] sm:max-w-lg">
+      <DialogContent className={`font-['Poppins'] sm:max-w-lg ${OVERLAY_HOVER_SCOPE}`}>
         <DialogHeader>
           <DialogTitle className="text-base">{config.title}</DialogTitle>
           <DialogDescription className="text-xs">

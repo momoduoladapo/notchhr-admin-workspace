@@ -148,7 +148,7 @@ function StatusBadge({ status }: { status: TransferRecord["status"] }) {
   return <Badge variant="outline" className="border-transparent text-[9px]" style={palette}>{status}</Badge>;
 }
 
-function SummaryCard({
+export function SummaryCard({
   label,
   value,
   icon: Icon,
@@ -167,7 +167,7 @@ function SummaryCard({
         <Icon size={16} style={{ color }} />
       </div>
       <div className="min-w-0">
-        <div className="mb-1.5 text-[18px] font-bold leading-none" style={{ color: C.tertiary800 }}>{value}</div>
+        <div className="mb-1.5 text-[18px] font-bold leading-none" style={{ color: C.tertiary400 }}>{value}</div>
         <div className="text-[9px] font-medium leading-snug" style={{ color: C.tertiary400 }}>{label}</div>
       </div>
     </div>
@@ -364,7 +364,7 @@ function TransferWorkflowDialog({
             </DialogHeader>
 
             <section className="grid gap-3">
-              <div className="text-xs font-bold" style={{ color: C.tertiary800 }}>Current Employment Details</div>
+              <div className="text-xs font-bold" style={{ color: C.tertiary400 }}>Current Employment Details</div>
               <div className="grid gap-3 sm:grid-cols-3">
                 {[
                   ["Current Department", current?.department],
@@ -380,7 +380,7 @@ function TransferWorkflowDialog({
             </section>
 
             <section className="grid gap-4 border-t border-border pt-4">
-              <div className="text-xs font-bold" style={{ color: C.tertiary800 }}>Transfer Details</div>
+              <div className="text-xs font-bold" style={{ color: C.tertiary400 }}>Transfer Details</div>
               <Label className="flex items-center gap-2 rounded-xl border border-border p-3 text-xs">
                 <Checkbox checked={allowDecline} onCheckedChange={checked => setAllowDecline(Boolean(checked))} />
                 Allow employee to decline
@@ -537,7 +537,7 @@ export function EmployeeTransferPage({
             <BackButton showLabel className="mr-1" />
             <Button type="button" variant="ghost" size="sm" className="h-7 px-1.5 text-[10px]" onClick={onBack}>Employee</Button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
-            <span className="text-[13px] font-bold" style={{ color: C.tertiary800 }}>Employee Transfer</span>
+            <span className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>Employee Transfer</span>
           </div>
           {navigationControl}
         </div>
@@ -547,7 +547,7 @@ export function EmployeeTransferPage({
       <div className={`flex flex-1 min-h-0 flex-col overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
         <div className={`flex ${isMobile ? "flex-col" : "items-center justify-between"} gap-4 flex-shrink-0`}>
           <div className="min-w-0">
-            <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary800 }}>Employee Transfer</div>
+            <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary400 }}>Employee Transfer</div>
             <p className="mt-1 text-[11px] leading-relaxed" style={{ color: C.tertiary400 }}>
               Review transfer activity, recent requests, and workforce movement.
             </p>
@@ -558,7 +558,7 @@ export function EmployeeTransferPage({
         </div>
 
         <section className="mt-4 rounded-2xl border border-border p-3" style={{ background: C.white }}>
-          <div className="mb-3 text-[12px] font-bold" style={{ color: C.tertiary800 }}>Overall</div>
+          <div className="mb-3 text-[12px] font-bold" style={{ color: C.tertiary400 }}>Overall</div>
           <div className="grid gap-2.5" style={{ gridTemplateColumns: viewMode === "desktop" ? "repeat(4, minmax(0, 1fr))" : "repeat(2, minmax(0, 1fr))" }}>
             <SummaryCard label="Total Transfers" value={summary.total} icon={BarChart3} background={C.purple100} color={C.purple} />
             <SummaryCard label="Pending Transfers" value={summary.pending} icon={CalendarDays} background={S.warning50} color={S.warning} />
@@ -570,7 +570,7 @@ export function EmployeeTransferPage({
         <section className="order-2 mt-4 rounded-2xl border border-border p-4" style={{ background: C.white }}>
           <div className={`flex ${isMobile ? "flex-col" : "items-end justify-between"} gap-3 mb-3`}>
             <div>
-              <div className="text-[13px] font-bold" style={{ color: C.tertiary800 }}>All Transfers</div>
+              <div className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>All Transfers</div>
               <p className="mt-1 text-[10px]" style={{ color: C.tertiary400 }}>All employee transfer requests available for review.</p>
             </div>
             <div className={`flex ${isMobile ? "flex-col" : "items-center"} gap-2`}>

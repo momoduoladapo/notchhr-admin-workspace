@@ -8,8 +8,9 @@ import { C } from "./tokens";
 import type { ViewMode } from "./tokens";
 
 export type EmployeeNavigationPreference = "sidebar" | "horizontal";
+export type NavigationItem = { id: string; label: string; icon: React.ElementType };
 
-export const EMPLOYEE_NAV_ITEMS: Array<{ id: string; label: string; icon: React.ElementType }> = [
+export const EMPLOYEE_NAV_ITEMS: NavigationItem[] = [
   { id: "dashboard",     label: "Overview",       icon: LayoutDashboard },
   { id: "all-employees", label: "All Employees",  icon: Users },
   { id: "department",    label: "Department",     icon: Building2 },
@@ -87,15 +88,17 @@ function NavigationItems({
   onNavigate,
   horizontal,
   onSelected,
+  items = EMPLOYEE_NAV_ITEMS,
 }: {
   activeItem: string;
   onNavigate: (id: string) => void;
   horizontal: boolean;
   onSelected?: () => void;
+  items?: NavigationItem[];
 }) {
   return (
     <div className={horizontal ? "flex items-center min-w-max px-3" : "flex flex-col gap-1 p-2"}>
-      {EMPLOYEE_NAV_ITEMS.map(item => {
+      {items.map(item => {
         const active = item.id === activeItem;
         return (
           <button
@@ -129,9 +132,11 @@ function NavigationItems({
 export function EmployeeHorizontalNavigation({
   activeItem,
   onNavigate,
+  items,
 }: {
   activeItem: string;
   onNavigate: (id: string) => void;
+  items?: NavigationItem[];
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef({
@@ -227,7 +232,7 @@ export function EmployeeHorizontalNavigation({
           dragRef.current.moved = false;
         }}
       >
-        <NavigationItems activeItem={activeItem} onNavigate={onNavigate} horizontal />
+        <NavigationItems activeItem={activeItem} onNavigate={onNavigate} horizontal items={items} />
       </div>
       <button
         type="button"
@@ -249,12 +254,19 @@ export function EmployeeNavigationShell({
   activeItem,
   onNavigate,
   viewMode,
+  items,
+  menuLabel = "Employee",
+  sidebarFooter,
 }: {
   children: React.ReactNode;
   preference: EmployeeNavigationPreference;
   activeItem: string;
   onNavigate: (id: string) => void;
   viewMode: ViewMode;
+  items?: NavigationItem[];
+  menuLabel?: string;
+  /** Optional content shown beneath the module navigation in sidebar mode (e.g. page filters). */
+  sidebarFooter?: React.ReactNode;
 }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const isMobile = viewMode === "mobile";
@@ -285,7 +297,8 @@ export function EmployeeNavigationShell({
             style={{ width: viewMode === "tablet" ? 184 : 216 }}
           >
             <div className="flex-1 overflow-y-auto">
-              <NavigationItems activeItem={activeItem} onNavigate={onNavigate} horizontal={false} />
+              <NavigationItems activeItem={activeItem} onNavigate={onNavigate} horizontal={false} items={items} />
+              {sidebarFooter && <div className="mx-2 mt-2 border-t border-border px-1 pb-4 pt-4">{sidebarFooter}</div>}
             </div>
           </aside>
         )}
@@ -300,7 +313,7 @@ export function EmployeeNavigationShell({
               aria-expanded={mobileSidebarOpen}
             >
               <Menu size={13} />
-              Employee menu
+              {menuLabel} menu
             </button>
           </div>
         )}
@@ -315,22 +328,22 @@ export function EmployeeNavigationShell({
             className="absolute inset-0"
             style={{ background: "var(--c-overlay)" }}
             onClick={() => setMobileSidebarOpen(false)}
-            aria-label="Close employee navigation"
+            aria-label={`Close ${menuLabel.toLowerCase()} navigation`}
           />
           <aside
             className="relative h-full flex flex-col border-r border-border shadow-2xl"
             style={{ width: "min(82vw, 300px)", background: "var(--c-white)" }}
             role="dialog"
             aria-modal="true"
-            aria-label="Employee navigation"
+            aria-label={`${menuLabel} navigation`}
           >
             <div className="flex items-center justify-between p-4 border-b border-border">
-              <span className="text-[12px] font-bold" style={{ color: C.tertiary800 }}>Employee menu</span>
+              <span className="text-[12px] font-bold" style={{ color: C.tertiary800 }}>{menuLabel} menu</span>
               <button
                 type="button"
                 onClick={() => setMobileSidebarOpen(false)}
                 className="w-8 h-8 rounded-xl flex items-center justify-center hover:bg-muted transition-colors"
-                aria-label="Close employee navigation"
+                aria-label={`Close ${menuLabel.toLowerCase()} navigation`}
               >
                 <X size={14} style={{ color: C.tertiary400 }} />
               </button>
@@ -340,8 +353,10 @@ export function EmployeeNavigationShell({
                 activeItem={activeItem}
                 onNavigate={onNavigate}
                 horizontal={false}
+                items={items}
                 onSelected={() => setMobileSidebarOpen(false)}
               />
+              {sidebarFooter && <div className="mx-2 mt-2 border-t border-border px-2 pb-4 pt-4">{sidebarFooter}</div>}
             </div>
           </aside>
         </div>

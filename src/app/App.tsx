@@ -21,6 +21,7 @@ import svgPaths from "@/imports/Header/svg-dsmq9ulj5k";
 import { C, S, type PlanId, type ScenarioId, type ViewMode, MODULES, has, PLAN_META, SCENARIO_META } from "./tokens";
 import { ManageSubscriptionPage } from "./ManageSubscription";
 import { EmployeeModulePage } from "./EmployeeModule";
+import { ATTENDANCE_SLUGS, AttendanceModule, attendancePageFromPath, type AttendancePage } from "./attendance/AttendanceModule";
 import { AllEmployeesPage } from "./AllEmployeesPage";
 import { ALL_EMPLOYEES, EMPLOYEES, PUBLIC_HOLIDAYS, TODAY, daysBetween, formatDate, fullName, upcomingAnniversaries, upcomingBirthdays } from "./workforce";
 import { useBackHistoryFloor } from "./components/BackButton";
@@ -99,6 +100,9 @@ import { useAuth, AuthProvider } from "@/lib/authContext";
 import { buildMockSession } from "@/fixtures/auth";
 import { env } from "@/config/env";
 import AuthCallback from "@/pages/AuthCallback";
+// Attendance Concept Prototype (frontend-only presentation prototype, isolated in its own folder)
+import { ConceptModule, conceptPageFromPath } from "./attendance-concept/ConceptModule";
+import type { ConceptPage } from "./attendance-concept/state/conceptStore";
 
 
 // ─── Low-level components ─────────────────────────────────────────────────────
@@ -2049,8 +2053,8 @@ const CARD_SPAN_DEFAULT: Record<string, number> = {
   "payroll-overview":        4,
   "workforce-by-dept":       4,
   "attendance-overview":     4,
-  "workforce-demographics":  5,
-  "pending-approvals":       3,
+  "workforce-demographics":  4,
+  "pending-approvals":       4,
   "workforce-highlights":    5,
   "leave-summary":           4,
   "add-module":              3,
@@ -5508,7 +5512,7 @@ function NotchHRRewind({ isDark, externalOpen, onExternalClose }: { isDark: bool
   );
 }
 
-type AppView = "dashboard" | "module" | "subscription" | "employee" | "all-employees" | "employee-profile" | "employee-manage" | "add-employee" | "department" | "department-details" | "department-manage" | "all-departments" | "add-department" | "branch" | "branch-details" | "branch-manage" | "business-unit" | "business-unit-details" | "division" | "division-details" | "teams" | "team-details" | "bonuses" | "deductions" | "tax-reliefs" | "benefits" | "cadre" | "transfer" | "ia" | "ia1" | "ia-actual" | "docs" | "sitemap2";
+type AppView = "dashboard" | "module" | "subscription" | "employee" | "all-employees" | "employee-profile" | "employee-manage" | "add-employee" | "department" | "department-details" | "department-manage" | "all-departments" | "add-department" | "branch" | "branch-details" | "branch-manage" | "business-unit" | "business-unit-details" | "division" | "division-details" | "teams" | "team-details" | "bonuses" | "deductions" | "tax-reliefs" | "benefits" | "cadre" | "transfer" | "attendance" | "ia" | "ia1" | "ia-actual" | "docs" | "sitemap2" | "attendance-concept";
 
 // Manage Employees pages sit under the record they manage.
 const manageRecordId = (path: string, base: string) => {
@@ -5545,11 +5549,13 @@ function viewFromPath(path: string): AppView {
   if (path.startsWith("/cadres")) return "cadre";
   if (path.startsWith("/transfers")) return "transfer";
   if (path.startsWith("/employee")) return "employee";
+  if (path === "/attendance" || path.startsWith("/attendance/")) return "attendance";
   if (path.startsWith("/ia-actual")) return "ia-actual";
   if (path.startsWith("/ia1")) return "ia1";
   if (path.startsWith("/ia")) return "ia";
   if (path.startsWith("/docs")) return "docs";
   if (path.startsWith("/sitemap2")) return "sitemap2";
+  if (path === "/attendance-concept" || path.startsWith("/attendance-concept/")) return "attendance-concept";
   const moduleId = path.split("/").filter(Boolean)[0];
   if (moduleId && MODULE_DISPLAY[moduleId] && moduleId !== "dashboard" && moduleId !== "employee") return "module";
   return "employee";
@@ -5584,11 +5590,13 @@ const VIEW_PATHS: Record<AppView, string> = {
   cadre: "/cadres",
   transfer: "/transfers",
   employee: "/employee",
+  attendance: "/attendance",
   ia: "/ia",
   ia1: "/ia1",
   "ia-actual": "/ia-actual",
   docs: "/docs",
   sitemap2: "/sitemap2",
+  "attendance-concept": "/attendance-concept",
 };
 
 function AppInner() {
@@ -5608,11 +5616,13 @@ function AppInner() {
     const moduleId = window.location.pathname.split("/").filter(Boolean)[0];
     return moduleId && MODULE_DISPLAY[moduleId] ? moduleId : "dashboard";
   });
+  const [attendancePage, setAttendancePage] = useState<AttendancePage>(() => attendancePageFromPath(location.pathname));
   const [profileEmployeeId, setProfileEmployeeId] = useState<number>(() => {
     const match = window.location.pathname.match(/^\/all-employees\/(\d+)(?:\/manage)?\/?$/);
     return match ? Number(match[1]) : 1;
   });
   const [profileBackStack, setProfileBackStack] = useState<Array<{ view: AppView; employeeId?: number }>>([]);
+  const [conceptPage, setConceptPage] = useState<ConceptPage>(() => conceptPageFromPath(location.pathname));
   const [selectedDepartmentId, setSelectedDepartmentId] = useState(() => window.location.pathname.startsWith("/departments/") && !window.location.pathname.startsWith("/departments/new") ? decodeURIComponent(window.location.pathname.split("/")[2]) : "");
   const [selectedBranchId, setSelectedBranchId] = useState(() => window.location.pathname.startsWith("/branches/") ? decodeURIComponent(window.location.pathname.split("/")[2]) : "");
   const [selectedBusinessUnitId, setSelectedBusinessUnitId] = useState(() => window.location.pathname.startsWith("/business-units/") ? decodeURIComponent(window.location.pathname.slice("/business-units/".length)) : "");
@@ -5837,7 +5847,9 @@ function AppInner() {
   // ── URL ↔ appView sync ──────────────────────────────────────────────────
   useEffect(() => {
     const base = appView === "module" ? `/${selectedModule}` : VIEW_PATHS[appView] ?? "/dashboard";
-    const fullPath = appView === "employee-profile"
+    const fullPath = appView === "attendance"
+      ? `${base}/${ATTENDANCE_SLUGS[attendancePage]}`
+      : appView === "employee-profile"
       ? `${base}/${profileEmployeeId}`
       : appView === "employee-manage"
         ? `${base}/${profileEmployeeId}/manage`
@@ -5855,6 +5867,8 @@ function AppInner() {
           ? `${base}/${encodeURIComponent(selectedDivisionId)}`
         : appView === "team-details"
           ? `${base}/${encodeURIComponent(selectedTeamId)}`
+        : appView === "attendance-concept"
+          ? `${base}/${conceptPage}`
         : base;
     const isRootPreviewLanding =
       startedAtRoot && location.pathname === "/" && appView === "employee";
@@ -5868,13 +5882,17 @@ function AppInner() {
         || location.pathname.startsWith(`${currentBase}/`);
       navigate(fullPath, { replace: !isPage });
     }
-  }, [appView, selectedModule, profileEmployeeId, selectedDepartmentId, selectedBranchId, selectedBusinessUnitId, selectedDivisionId, selectedTeamId, isAuthRoute, startedAtRoot]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [appView, selectedModule, attendancePage, profileEmployeeId, selectedDepartmentId, selectedBranchId, selectedBusinessUnitId, selectedDivisionId, selectedTeamId, isAuthRoute, startedAtRoot]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const derived = viewFromPath(location.pathname);
     if (derived === "module") {
       const moduleId = location.pathname.split("/").filter(Boolean)[0];
       if (moduleId && moduleId !== selectedModule) setSelectedModule(moduleId);
+    }
+    if (derived === "attendance") {
+      const page = attendancePageFromPath(location.pathname);
+      if (page !== attendancePage) setAttendancePage(page);
     }
     if (derived === "department-details") {
       const departmentId = decodeURIComponent(location.pathname.slice("/departments/".length));
@@ -5898,6 +5916,10 @@ function AppInner() {
     }
     if (derived === "department-manage") setSelectedDepartmentId(manageRecordId(location.pathname, "departments"));
     if (derived === "branch-manage") setSelectedBranchId(manageRecordId(location.pathname, "branches"));
+    if (derived === "attendance-concept") {
+      const page = conceptPageFromPath(location.pathname);
+      if (page !== conceptPage) setConceptPage(page);
+    }
     if (derived === "employee-profile" || derived === "employee-manage") {
       const employeeId = Number(location.pathname.split("/")[2]);
       if (Number.isFinite(employeeId) && employeeId > 0 && employeeId !== profileEmployeeId) {
@@ -6007,13 +6029,21 @@ function AppInner() {
           <DashboardHeader scenario={scenario} plan={plan} viewMode={viewMode} activeModule={appView === "employee" || appView === "all-employees" || appView === "employee-profile" || appView === "employee-manage" || appView === "add-employee" || appView === "department" || appView === "department-details" || appView === "department-manage" || appView === "all-departments" || appView === "add-department" || appView === "branch" || appView === "branch-details" || appView === "branch-manage" || appView === "business-unit" || appView === "business-unit-details" || appView === "division" || appView === "division-details" || appView === "teams" || appView === "team-details" || appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre" || appView === "transfer" ? "employee" : appView === "module" ? selectedModule : appView === "dashboard" ? "dashboard" : appView} tourStep={tourStep} onTourStep={setTourStep} onTourComplete={completeTour} tourCompleted={tourCompleted} activeOrgId={activeOrgId} onLogout={() => { setAuthInitialStep("login"); logout(); setActiveOrgId("notchhr-000"); navigate("/auth/login"); }} onSwitchOrg={setPendingOrg} onStartTour={() => { setAppView("dashboard"); setTourStep(0); }} onPlanChange={setPlan} walletState={walletState} attendanceState={attendanceState} isDark={isDark} onToggleDark={() => setIsDark(d => !d)} onManageSub={() => setAppView("subscription")} onNavigate={mod => {
             if (mod === "employee") setAppView("employee");
             else if (mod === "dashboard") setAppView("dashboard");
+            else if (mod === "attendance") {
+              setAttendancePage("dashboard");
+              setAppView("attendance");
+            }
             else {
               setSelectedModule(mod);
               setAppView("module");
             }
           }} onOpenRewind={() => setRewindOpen(true)} onOpenIA={() => setAppView("ia")} onOpenIA1={() => setAppView("ia1")} onOpenIAActual={() => setAppView("ia-actual")} onOpenDocs={() => setAppView("docs")} onOpenSitemap2={() => setAppView("sitemap2")} />
           <main style={{ flex: 1, overflowY: "auto", overflowX: "hidden", background: C.bg }}>
-            {appView === "sitemap2" ? (
+            {appView === "attendance-concept" ? (
+              <ConceptModule page={conceptPage} onPageChange={page => navigate(`/attendance-concept/${page}`)} viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} />} />
+            ) : appView === "sitemap2" ? (
               <Sitemap2Page onBack={() => setAppView("dashboard")} />
             ) : appView === "docs" ? (
               <DocsPage onBack={() => setAppView("dashboard")} />
@@ -6025,6 +6055,15 @@ function AppInner() {
               <IAPage onBack={() => setAppView("dashboard")} />
             ) : appView === "subscription" ? (
               <ManageSubscriptionPage currentPlan={plan} onPlanChange={setPlan} onBack={() => setAppView("dashboard")} />
+            ) : appView === "attendance" ? (
+              <AttendanceModule
+                page={attendancePage}
+                onPageChange={page => setAttendancePage(page)}
+                viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} />}
+                organisationBranches={branches.map(branch => branch.name)}
+              />
             ) : appView === "module" ? (
               <div className="h-full overflow-y-auto p-5" style={{ background: C.bg }}>
                 <div className="mx-auto max-w-[1440px] rounded-2xl border border-border p-6" style={{ background: C.white }}>

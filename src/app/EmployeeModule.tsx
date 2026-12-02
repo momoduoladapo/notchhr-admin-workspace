@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { BackButton } from "./components/BackButton";
+import { DARK_TOOLTIP, LIGHT_HOVER_SCOPE, OVERLAY_HOVER_SCOPE } from "./components/interactionTheme";
 import {
   AlertCircle,
   BriefcaseBusiness,
@@ -52,8 +53,13 @@ import {
 import { DonutChart, MultiAreaChart, SimpleAreaChart } from "./lib/charts";
 import { C, S, type ViewMode } from "./tokens";
 
-// Regular text on this page uses the sidebar menu-item colour, including tooltip text.
-const TIP_TEXT = "text-[color:var(--c-tertiary400)]";
+// Tooltips on this page use the dark informational surface with white text (placement unchanged).
+const TIP_TEXT = DARK_TOOLTIP;
+// Light theme follows the Admin Dashboard: purple-led primary actions and lead chart series, pink as the supporting accent.
+// Dark theme keeps its existing magenta-led treatment unchanged.
+const THEME_SCOPE = `[--ov-lead:var(--c-purple)] [--ov-second:var(--c-magenta)] dark:[--ov-lead:var(--c-magenta)] dark:[--ov-second:var(--c-tertiary400)] dark:[--primary:var(--c-magenta)] dark:[--ring:var(--c-magenta)] ${LIGHT_HOVER_SCOPE}`;
+const LEAD = "var(--ov-lead)";
+const SECOND = "var(--ov-second)";
 import type { EmployeeProfileReference } from "./employeeProfileNavigation";
 
 export type EmployeeQuickAction =
@@ -144,8 +150,8 @@ function SectionHeader({ title, description, info, action }: { title: string; de
   return (
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <span className="flex items-center gap-1 text-[13px] font-bold" style={{ color: C.tertiary400 }}>{title}{info && <InfoTip className={TIP_TEXT} label={title}>{info}</InfoTip>}</span>
-        {description && <span className="mt-0.5 block text-[11px]" style={{ color: C.tertiary400 }}>{description}</span>}
+        <span className="flex items-center gap-1 text-[14px] font-semibold" style={{ color: C.tertiary400 }}>{title}{info && <InfoTip className={TIP_TEXT} label={title}>{info}</InfoTip>}</span>
+        {description && <span className="mt-0.5 block text-[12px]" style={{ color: C.tertiary400 }}>{description}</span>}
       </div>
       {action}
     </div>
@@ -153,7 +159,7 @@ function SectionHeader({ title, description, info, action }: { title: string; de
 }
 
 function EmptyNote({ children }: { children: React.ReactNode }) {
-  return <p className="py-4 text-[11px] leading-relaxed" style={{ color: C.tertiary400 }}>{children}</p>;
+  return <p className="py-4 text-[12px] leading-relaxed" style={{ color: C.tertiary400 }}>{children}</p>;
 }
 
 function MultiFilter({ label, options, selected, onChange, onOpenChange }: { label: string; options: string[]; selected: string[]; onChange: (values: string[]) => void; onOpenChange?: (open: boolean) => void }) {
@@ -168,7 +174,7 @@ function MultiFilter({ label, options, selected, onChange, onOpenChange }: { lab
           <span className="truncate">{label}{selected.length ? ` · ${selected.length}` : ""}</span><ChevronDown className="size-3" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 rounded-xl bg-white p-2 font-['Poppins']">
+      <PopoverContent align="start" className={`w-64 rounded-xl bg-white p-2 font-['Poppins'] ${OVERLAY_HOVER_SCOPE}`}>
         <Button type="button" variant={selected.length === 0 ? "soft" : "ghost"} size="sm" className="mb-1 w-full justify-start text-[11px]" onClick={() => onChange([])}>All {label}</Button>
         <div className="max-h-56 overflow-y-auto">
           {options.length === 0 && <p className="px-3 py-2 text-[11px] leading-relaxed" style={{ color: C.tertiary400 }}>No {label.toLowerCase()} is recorded on employee records.</p>}
@@ -204,7 +210,7 @@ function DateRangeFilter({ value, onChange, onOpenChange }: { value: DateRange; 
           <CalendarDays className="size-3" /> {shortPeriodLabel(value.start)} – {shortPeriodLabel(value.end)} <ChevronDown className="size-3" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 rounded-xl bg-white p-3 font-['Poppins']">
+      <PopoverContent align="end" className={`w-72 rounded-xl bg-white p-3 font-['Poppins'] ${OVERLAY_HOVER_SCOPE}`}>
         <span className="mb-2 block text-[11px] font-semibold" style={{ color: C.tertiary400 }}>Reporting period</span>
         <div className="mb-3 grid grid-cols-4 gap-1">
           {[1, 3, 6, 12].map(months => <Button key={months} type="button" variant={duration === months ? "soft" : "ghost"} size="sm" className="h-7 text-[11px]" onClick={() => onChange({ start: offsetPeriod(value.end, -(months - 1)), end: value.end })}>{months}M</Button>)}
@@ -233,7 +239,7 @@ function DistributionBars({ data, total, onSelect }: { data: Array<{ name: strin
   const restTotal = rest.reduce((sum, item) => sum + item.value, 0);
   const bar = (name: string, value: number) => (
     <span className="block w-full">
-      <span className="mb-1 flex items-center justify-between gap-3 text-[11px]"><span className="truncate font-medium">{name}</span><strong>{value.toLocaleString()}</strong></span>
+      <span className="mb-1 flex items-center justify-between gap-3 text-[12px]"><span className="truncate font-medium">{name}</span><strong>{value.toLocaleString()}</strong></span>
       <span className="block h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${percentOf(value, total)}%` }} /></span>
     </span>
   );
@@ -241,12 +247,12 @@ function DistributionBars({ data, total, onSelect }: { data: Array<{ name: strin
   return (
     <div className="grid gap-2">
       {rows.map(item => (
-        <HoverTip className={TIP_TEXT} key={item.name} content={<><strong className="block">{item.name}</strong>{employeeCount(item.value)} · {percentOf(item.value, total)}% of {total.toLocaleString()}</>}>
+        <HoverTip className={TIP_TEXT} side="right" key={item.name} content={<><strong className="block">{item.name}</strong>{employeeCount(item.value)} · {percentOf(item.value, total)}% of {total.toLocaleString()}</>}>
           <Button type="button" variant="ghost" className="h-auto w-full justify-start rounded-md p-0 text-left hover:bg-muted/50 hover:text-current dark:hover:bg-muted/50" onClick={() => onSelect?.(item.name)}>{bar(item.name, item.value)}</Button>
         </HoverTip>
       ))}
       {rest.length > 0 && (
-        <HoverTip className={TIP_TEXT} content={<><strong className="block">{rest.length} others · {employeeCount(restTotal)}</strong>{rest.map(item => <span key={item.name} className="block">{item.name}: {item.value.toLocaleString()}</span>)}</>}>
+        <HoverTip className={TIP_TEXT} side="right" content={<><strong className="block">{rest.length} others · {employeeCount(restTotal)}</strong>{rest.map(item => <span key={item.name} className="block">{item.name}: {item.value.toLocaleString()}</span>)}</>}>
           <div tabIndex={0} className="w-full rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{bar(`${rest.length} others`, restTotal)}</div>
         </HoverTip>
       )}
@@ -260,8 +266,8 @@ function CompactChartLegend({ data, onSelect }: { data: Array<{ name: string; va
   return (
     <div className="grid min-w-0 flex-1 gap-1">
       {data.map((item, index) => (
-        <HoverTip className={TIP_TEXT} key={item.name} content={<><strong className="block">{item.name}</strong>{employeeCount(item.value)} · {shares[index]}% of {total.toLocaleString()}</>}>
-          <Button type="button" variant="ghost" size="sm" className="h-8 min-w-0 justify-start gap-1.5 px-1 text-[11px]" onClick={() => onSelect?.(item.name)}>
+        <HoverTip className={TIP_TEXT} side="right" key={item.name} content={<><strong className="block">{item.name}</strong>{employeeCount(item.value)} · {shares[index]}% of {total.toLocaleString()}</>}>
+          <Button type="button" variant="ghost" size="sm" className="h-8 min-w-0 justify-start gap-1.5 px-1 text-[12px]" onClick={() => onSelect?.(item.name)}>
             <span className="size-2 flex-shrink-0 rounded-full" style={{ background: item.color }} />
             <span className="min-w-0 text-left leading-tight"><span className="block truncate">{item.name}</span><strong>{item.value.toLocaleString()} · {shares[index]}%</strong></span>
           </Button>
@@ -397,10 +403,10 @@ export function EmployeeModulePage({
   const total = analytics.present.length;
   const periodText = rangeLength(dateRange) === 1 ? periodLabel(dateRange.end) : `${periodLabel(dateRange.start)} to ${periodLabel(dateRange.end)}`;
   const employmentTypeChart = [
-    { name: "Fulltime", value: analytics.fulltime, color: C.magenta },
-    { name: "Outsourced", value: analytics.outsourced, color: C.tertiary400 },
+    { name: "Fulltime", value: analytics.fulltime, color: LEAD },
+    { name: "Outsourced", value: analytics.outsourced, color: SECOND },
   ];
-  const genderChart = analytics.gender.map((item, index) => ({ ...item, color: [C.magenta, C.tertiary400][index % 2] }));
+  const genderChart = analytics.gender.map((item, index) => ({ ...item, color: [LEAD, SECOND][index % 2] }));
   const asOf = formatDate(to);
   const turnover = (analytics.left / Math.max(1, (analytics.atStart + total) / 2)) * 100;
   const net = analytics.joins.length - analytics.left;
@@ -474,8 +480,8 @@ export function EmployeeModulePage({
   ];
   return (
     <div
-      className="flex h-full flex-col overflow-hidden"
-      style={{ background: C.bg, color: C.tertiary400, "--primary": C.magenta, "--ring": C.magenta } as React.CSSProperties}
+      className={`flex h-full flex-col overflow-hidden ${THEME_SCOPE}`}
+      style={{ background: C.bg, color: C.tertiary400 }}
     >
       <div className={`${viewMode === "mobile" ? "px-3" : "px-6"} flex-shrink-0 border-b border-border bg-white py-2`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -506,13 +512,13 @@ export function EmployeeModulePage({
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border pt-3">
                 <Filter className="size-3" style={{ color: C.tertiary400 }} />
-                <span className="text-[11px]" style={{ color: C.tertiary400 }}>{activeFilterCount ? `${activeFilterCount} active selections` : "Organisation-wide view"}</span>
+                <span className="text-[12px]" style={{ color: C.tertiary400 }}>{activeFilterCount ? `${activeFilterCount} active selections` : "Organisation-wide view"}</span>
                 {FILTER_META.flatMap(item => filters[item.key].map(value => (
-                  <Button key={`${item.key}-${value}`} type="button" variant="soft" size="sm" className="h-6 max-w-40 px-2 text-[10px]" onClick={() => setFilter(item.key, filters[item.key].filter(selected => selected !== value))} aria-label={`Remove ${item.label} filter ${value}`}>
+                  <Button key={`${item.key}-${value}`} type="button" variant="soft" size="sm" className="h-6 max-w-40 px-2 text-[11px]" onClick={() => setFilter(item.key, filters[item.key].filter(selected => selected !== value))} aria-label={`Remove ${item.label} filter ${value}`}>
                     <span className="truncate">{value}</span> ×
                   </Button>
                 )))}
-                <span className="text-[10px]" style={{ color: C.tertiary400 }}>Employee directory · {periodText}</span>
+                <span className="text-[11px]" style={{ color: C.tertiary400 }}>Employee directory · {periodText}</span>
               </div>
             </div>
           </div>
@@ -524,7 +530,7 @@ export function EmployeeModulePage({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h1 className="text-[20px] font-bold" style={{ color: C.tertiary400 }}>Employee Overview</h1>
-              <p className="mt-1 max-w-4xl text-[11px]" style={{ color: C.tertiary400 }}>Workforce intelligence across organisational structure, composition, movement, onboarding, and HR activities requiring attention.</p>
+              <p className="mt-1 max-w-4xl text-[12px]" style={{ color: C.tertiary400 }}>Workforce intelligence across organisational structure, composition, movement, onboarding, and HR activities requiring attention.</p>
             </div>
             <div className="flex gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => onQuickAction("bulk-employees-upload")}><Users /> Bulk Upload</Button>
@@ -567,7 +573,7 @@ export function EmployeeModulePage({
                 >
                   <div className={`${viewMode === "tablet" ? "col-span-2 " : ""}min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white`}>
                     <SectionHeader title="Workforce Growth Trend" description="Workforce population at each reporting month." info="Employees on record at the end of each month: everyone who had joined and had not yet left." />
-                    <SimpleAreaChart data={analytics.growth} dataKey="employees" xKey="month" height={220} stroke={C.magenta} fill={C.magenta} fillOpacity={0.06} strokeWidth={1} showGrid showXAxis interactive valueLabel="employees on record" tickColor={C.tertiary400} textColor={C.tertiary400} gridColor="var(--c-border-solid)" />
+                    <SimpleAreaChart data={analytics.growth} dataKey="employees" xKey="month" height={220} stroke={LEAD} fill={LEAD} fillOpacity={0.06} strokeWidth={1} showGrid showXAxis interactive valueLabel="employees on record" tickColor={C.tertiary400} textColor={C.tertiary400} tooltipTone="dark" gridColor="var(--c-border-solid)" />
                   </div>
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
                     <SectionHeader title="By Country" />
@@ -591,12 +597,12 @@ export function EmployeeModulePage({
                   </div>
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
                     <SectionHeader title="Employment Type" info="Every employee has exactly one type, so Fulltime and Outsourced add up to Total Employees." />
-                    <div className="flex items-center"><div className="-ml-2 flex-shrink-0"><DonutChart textColor={C.tertiary400} data={employmentTypeChart} size={viewMode === "tablet" ? 146 : 170} innerRadius={viewMode === "tablet" ? 43 : 50} outerRadius={viewMode === "tablet" ? 65 : 76} startAngle={90} gap={2} valueLabel="employees" /></div>
+                    <div className="flex items-center"><div className="-ml-2 flex-shrink-0"><DonutChart textColor={C.tertiary400} tooltipTone="dark" data={employmentTypeChart} size={viewMode === "tablet" ? 146 : 170} innerRadius={viewMode === "tablet" ? 43 : 50} outerRadius={viewMode === "tablet" ? 65 : 76} startAngle={90} gap={2} valueLabel="employees" /></div>
                     <CompactChartLegend data={employmentTypeChart} onSelect={employmentType => setFilter("employmentType", [employmentType])} /></div>
                   </div>
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
                     <SectionHeader title="Gender Distribution" />
-                    <div className="flex items-center"><div className="-ml-2 flex-shrink-0"><DonutChart textColor={C.tertiary400} data={genderChart} size={viewMode === "tablet" ? 146 : 170} innerRadius={viewMode === "tablet" ? 43 : 50} outerRadius={viewMode === "tablet" ? 65 : 76} startAngle={90} gap={2} valueLabel="employees" /></div>
+                    <div className="flex items-center"><div className="-ml-2 flex-shrink-0"><DonutChart textColor={C.tertiary400} tooltipTone="dark" data={genderChart} size={viewMode === "tablet" ? 146 : 170} innerRadius={viewMode === "tablet" ? 43 : 50} outerRadius={viewMode === "tablet" ? 65 : 76} startAngle={90} gap={2} valueLabel="employees" /></div>
                     <CompactChartLegend data={genderChart} onSelect={() => onNavigate?.("all-employees")} /></div>
                   </div>
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
@@ -616,8 +622,8 @@ export function EmployeeModulePage({
                 description={`${periodText} · Net ${net >= 0 ? "+" : "−"}${Math.abs(net)} · Turnover ${turnover.toFixed(1)}%`}
                 info="How headcount changed over the period: on record at start, plus joined, minus left, equals on record at end. Transfers, promotions, confirmations and moves to inactive are events for existing employees and do not change headcount. Turnover is leavers divided by average headcount."
                 action={
-                  <div className="flex flex-wrap justify-end gap-3 text-[11px]" style={{ color: C.tertiary400 }}>
-                    <span className="flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: C.magenta }} /> Joined</span>
+                  <div className="flex flex-wrap justify-end gap-3 text-[12px]" style={{ color: C.tertiary400 }}>
+                    <span className="flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: LEAD }} /> Joined</span>
                     <span className="flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: C.tertiary600 }} /> Left</span>
                     <span className="flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: C.tertiary300 }} /> Transfers</span>
                   </div>
@@ -626,22 +632,22 @@ export function EmployeeModulePage({
             <div className={`mb-4 grid gap-2 ${viewMode === "desktop" ? "grid-cols-4" : "grid-cols-2"}`}>
               {movementTiles.map(tile => (
                 <div key={tile.label} className="border-l-2 border-primary/30 pl-3">
-                  <span className="block text-[10px] font-semibold leading-tight" style={{ color: C.tertiary400 }}>{tile.label} <InfoTip className={TIP_TEXT} label={tile.label}>{tile.info}</InfoTip></span>
+                  <span className="block text-[11px] font-semibold leading-tight" style={{ color: C.tertiary400 }}>{tile.label} <InfoTip className={TIP_TEXT} label={tile.label}>{tile.info}</InfoTip></span>
                   <strong className="mt-1 block text-[16px]">{tile.value}</strong>
                 </div>
               ))}
             </div>
             <MultiAreaChart data={analytics.movement} xKey="month" series={[
-              { key: "joined", label: "Joined", stroke: C.magenta, fill: C.magenta, fillOpacity: 0.06, strokeWidth: 1 },
+              { key: "joined", label: "Joined", stroke: LEAD, fill: LEAD, fillOpacity: 0.06, strokeWidth: 1 },
               { key: "left", label: "Left", stroke: C.tertiary600, fill: C.tertiary600, fillOpacity: 0.04, strokeWidth: 1 },
               { key: "transfers", label: "Transfers", stroke: C.tertiary300, fill: C.tertiary300, fillOpacity: 0.03, strokeWidth: 1 },
-            ]} height={viewMode === "desktop" ? 296 : 240} showGrid showXAxis showDots={false} tickColor={C.tertiary400} textColor={C.tertiary400} gridColor="var(--c-border-solid)" />
+            ]} height={viewMode === "desktop" ? 296 : 240} showGrid showXAxis showDots={false} tickColor={C.tertiary400} textColor={C.tertiary400} tooltipTone="dark" gridColor="var(--c-border-solid)" />
             </div>
 
             <div className={`${viewMode === "desktop" ? "flex-1" : ""} min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30`}>
               <SectionHeader title="Organisation Structure" description="Current organisational footprint within the selected scope." info="How many different countries, branches, departments, divisions and teams the employees in Total Employees belong to." />
             <div className={`grid gap-2 ${viewMode === "tablet" ? "grid-cols-4" : "grid-cols-2"}`}>
-              {structure.map(([label, value, target]) => <Button key={label} type="button" variant="ghost" className="h-auto justify-start rounded-lg border border-border p-3 text-left" onClick={() => onNavigate?.(target)}><span><strong className="block text-[18px]">{value}</strong><span className="mt-1 block whitespace-normal text-[10px]" style={{ color: C.tertiary400 }}>{label}</span></span></Button>)}
+              {structure.map(([label, value, target]) => <Button key={label} type="button" variant="ghost" className="h-auto justify-start rounded-lg border border-border p-3 text-left" onClick={() => onNavigate?.(target)}><span><strong className="block text-[18px]">{value}</strong><span className="mt-1 block whitespace-normal text-[11px]" style={{ color: C.tertiary400 }}>{label}</span></span></Button>)}
             </div>
             </div>
 
@@ -655,7 +661,7 @@ export function EmployeeModulePage({
                     <Button type="button" variant="link" size="sm" onClick={() => onNavigate?.("all-employees")}>View All Employees <ChevronRight /></Button>
                     {recentPages > 1 && <>
                       <Button type="button" variant="ghost" size="icon" className="size-7" disabled={safeRecentPage <= 1} onClick={() => setRecentPage(page => Math.max(1, page - 1))} aria-label="Previous recently onboarded page"><ChevronLeft /></Button>
-                      <span className="min-w-8 text-center text-[11px]">{safeRecentPage}/{recentPages}</span>
+                      <span className="min-w-8 text-center text-[12px]">{safeRecentPage}/{recentPages}</span>
                       <Button type="button" variant="ghost" size="icon" className="size-7" disabled={safeRecentPage >= recentPages} onClick={() => setRecentPage(page => Math.min(recentPages, page + 1))} aria-label="Next recently onboarded page"><ChevronRight /></Button>
                     </>}
                   </div>
@@ -668,11 +674,11 @@ export function EmployeeModulePage({
                   <EmployeeAvatar name={fullName(record)} src={record.avatar} className="size-10" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
-                      <strong className="truncate text-[11px]" title={fullName(record)}>{fullName(record)}</strong>
-                      <span className="flex-shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">{!onRecord(record, to) ? "Left" : onboardingPending(record, to) ? "In progress" : "Complete"}</span>
+                      <strong className="truncate text-[12px] font-semibold" title={fullName(record)}>{fullName(record)}</strong>
+                      <span className="flex-shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">{!onRecord(record, to) ? "Left" : onboardingPending(record, to) ? "In progress" : "Complete"}</span>
                     </span>
-                    <span className="mt-1 block truncate text-[10px]" style={{ color: C.tertiary400 }} title={`${record.staffId} · ${record.department} · ${record.category}`}>{record.staffId} · {record.department} · {record.category}</span>
-                    <span className="mt-1 block truncate text-[10px]" style={{ color: C.tertiary400 }}>{record.branch} · {formatDate(record.joinDate)}</span>
+                    <span className="mt-1 block truncate text-[11px]" style={{ color: C.tertiary400 }} title={`${record.staffId} · ${record.department} · ${record.category}`}>{record.staffId} · {record.department} · {record.category}</span>
+                    <span className="mt-1 block truncate text-[11px]" style={{ color: C.tertiary400 }}>{record.branch} · {formatDate(record.joinDate)}</span>
                   </span>
                 </Button>
               ))}
@@ -693,9 +699,9 @@ export function EmployeeModulePage({
                   <Button key={alert.title} type="button" variant="ghost" className="h-auto min-h-28 items-start justify-start rounded-lg border border-border p-3 text-left hover:border-primary/30" onClick={() => onNavigate?.(alert.target)} aria-label={`${alert.title}: ${alert.count} records, ${alert.level} priority`}>
                     <Icon className="mt-0.5 size-4" style={{ color: priorityColor }} />
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-start justify-between gap-2"><strong className="whitespace-normal text-[11px]" style={{ color: C.tertiary400 }}>{alert.title}</strong><b className="text-[16px]" style={{ color: C.tertiary400 }}>{alert.count}</b></span>
-                      <span className="mt-2 block whitespace-normal text-[10px] font-normal leading-relaxed" style={{ color: C.tertiary400 }}>{alert.description}</span>
-                      <span className="mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: priorityBackground, color: priorityColor }}>{alert.level}</span>
+                      <span className="flex items-start justify-between gap-2"><strong className="whitespace-normal text-[12px]" style={{ color: C.tertiary400 }}>{alert.title}</strong><b className="text-[16px]" style={{ color: C.tertiary400 }}>{alert.count}</b></span>
+                      <span className="mt-2 block whitespace-normal text-[11px] font-normal leading-relaxed" style={{ color: C.tertiary400 }}>{alert.description}</span>
+                      <span className="mt-2 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: priorityBackground, color: priorityColor }}>{alert.level}</span>
                     </span>
                   </Button>
                 );

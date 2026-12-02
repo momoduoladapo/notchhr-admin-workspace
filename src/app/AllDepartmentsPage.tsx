@@ -75,7 +75,7 @@ function DepartmentDetailsDialog({
               <div className="flex items-center gap-3 text-left">
                 <DepartmentAvatar department={department} />
                 <div>
-                  <DialogTitle className="text-base" style={{ color: C.tertiary800 }}>{department.name}</DialogTitle>
+                  <DialogTitle className="text-base" style={{ color: C.tertiary400 }}>{department.name}</DialogTitle>
                   <DialogDescription className="text-xs mt-1">Frontend prototype department details</DialogDescription>
                 </div>
               </div>
@@ -92,7 +92,7 @@ function DepartmentDetailsDialog({
                   </div>
                   <div>
                     <div className="text-[9px]" style={{ color: C.tertiary400 }}>{item.label}</div>
-                    <div className="text-[11px] font-semibold mt-0.5" style={{ color: C.tertiary800 }}>{item.value}</div>
+                    <div className="text-[11px] font-semibold mt-0.5" style={{ color: C.tertiary400 }}>{item.value}</div>
                   </div>
                 </div>
               ))}
@@ -182,7 +182,7 @@ export function AllDepartmentsPage({
             {!isMobile && (
               <>
                 <ChevronRight size={9} style={{ color: C.tertiary200 }} />
-                <span className="text-[12px] font-bold" style={{ color: C.tertiary800 }}>All Departments</span>
+                <span className="text-[12px] font-bold" style={{ color: C.tertiary400 }}>All Departments</span>
               </>
             )}
           </div>
@@ -194,7 +194,7 @@ export function AllDepartmentsPage({
       <div className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>
-            <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary800 }}>All Departments</div>
+            <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary400 }}>All Departments</div>
             <p className="text-[11px] mt-1 leading-relaxed" style={{ color: C.tertiary400 }}>
               View and manage the departments currently recorded for your organisation.
             </p>
@@ -264,7 +264,7 @@ export function AllDepartmentsPage({
         <section className="rounded-2xl border border-border overflow-hidden" style={{ background: C.white }}>
           <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border">
             <div>
-              <div className="text-[13px] font-bold" style={{ color: C.tertiary800 }}>Departments</div>
+              <div className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>Departments</div>
               <p className="text-[9px] mt-0.5" style={{ color: C.tertiary400 }}>{filtered.length} department{filtered.length === 1 ? "" : "s"} found</p>
             </div>
             <div className="flex items-center gap-1">
@@ -283,7 +283,7 @@ export function AllDepartmentsPage({
               <div className="size-12 rounded-2xl flex items-center justify-center mb-3" style={{ background: C.purple100 }}>
                 <Search className="size-5" style={{ color: C.purple }} />
               </div>
-              <div className="text-[12px] font-semibold" style={{ color: C.tertiary800 }}>No departments found</div>
+              <div className="text-[12px] font-semibold" style={{ color: C.tertiary400 }}>No departments found</div>
               <p className="text-[10px] mt-1 mb-3 max-w-sm" style={{ color: C.tertiary400 }}>
                 {search ? `No department names match “${search}”. Try a different search.` : "No departments have been added yet."}
               </p>
@@ -298,7 +298,7 @@ export function AllDepartmentsPage({
               {pageDepartments.map(department => (
                 <div key={department.id} className="rounded-xl border border-border p-4 flex flex-col items-center text-center transition-colors hover:bg-muted/50">
                   <DepartmentAvatar department={department} />
-                  <div className="text-[11px] font-semibold mt-2.5 line-clamp-2" style={{ color: C.tertiary800 }}>{department.name}</div>
+                  <div className="text-[11px] font-semibold mt-2.5 line-clamp-2" style={{ color: C.tertiary400 }}>{department.name}</div>
                   <div className="w-full mt-3 pt-3 border-t border-border grid grid-cols-2 gap-2">
                     <div>
                       <div className="text-[8px] uppercase tracking-wide" style={{ color: C.tertiary400 }}>Employees</div>
@@ -336,7 +336,7 @@ export function AllDepartmentsPage({
                     <TableCell className="px-4">
                       <div className="flex items-center gap-2.5">
                         <DepartmentAvatar department={department} size="small" />
-                        <span className="text-[11px] font-semibold" style={{ color: C.tertiary800 }}>{department.name}</span>
+                        <span className="text-[11px] font-semibold" style={{ color: C.tertiary400 }}>{department.name}</span>
                       </div>
                     </TableCell>
                     <TableCell className="text-[10px]" style={{ color: C.tertiary }}>{department.manager ?? "Unavailable"}</TableCell>
