@@ -40,7 +40,8 @@ import {
   TableRow,
 } from "./components/ui/table";
 import { C, type ViewMode } from "./tokens";
-import type { DepartmentRecord } from "./departments";
+import { departmentEmployeeIds, type DepartmentRecord } from "./departments";
+import { activeCount, useEmployeeChanges } from "./employeeStore";
 
 function DepartmentAvatar({ department, size = "default" }: { department: DepartmentRecord; size?: "default" | "small" }) {
   return (
@@ -83,7 +84,7 @@ function DepartmentDetailsDialog({
             <div className="grid gap-2.5">
               {[
                 { label: "Head of Department (HOD)", value: department.manager ?? "Not assigned", icon: UserRound },
-                { label: "Employees", value: String(department.employeeCount ?? 0), icon: Users },
+                { label: "Active employees", value: String(activeCount(departmentEmployeeIds(department))), icon: Users },
                 { label: "Date created", value: formatCreatedAt(department.createdAt), icon: CalendarDays },
               ].map(item => (
                 <div key={item.label} className="rounded-xl border border-border p-3 flex items-center gap-3">
@@ -122,6 +123,7 @@ export function AllDepartmentsPage({
   navigationControl?: React.ReactNode;
   horizontalNavigation?: React.ReactNode;
 }) {
+  useEmployeeChanges();
   const [search, setSearch] = useState(() => sessionStorage.getItem("notchhr-department-search") ?? "");
   const [presentation, setPresentation] = useState<"grid" | "table">(() =>
     sessionStorage.getItem("notchhr-department-view") === "table" ? "table" : "grid"
@@ -303,7 +305,7 @@ export function AllDepartmentsPage({
                     <div>
                       <div className="text-[8px] uppercase tracking-wide" style={{ color: C.tertiary400 }}>Employees</div>
                       <div className="text-[9px] font-medium mt-0.5" style={{ color: C.tertiary }}>
-                        {department.employeeCount ?? "Unavailable"}
+                        {activeCount(departmentEmployeeIds(department))}
                       </div>
                     </div>
                     <div>
@@ -340,7 +342,7 @@ export function AllDepartmentsPage({
                       </div>
                     </TableCell>
                     <TableCell className="text-[10px]" style={{ color: C.tertiary }}>{department.manager ?? "Unavailable"}</TableCell>
-                    <TableCell className="text-[10px] text-center" style={{ color: C.tertiary }}>{department.employeeCount ?? "Unavailable"}</TableCell>
+                    <TableCell className="text-[10px] text-center" style={{ color: C.tertiary }}>{activeCount(departmentEmployeeIds(department))}</TableCell>
                     <TableCell className="px-4 text-[10px]" style={{ color: C.tertiary }}>{formatCreatedAt(department.createdAt)}</TableCell>
                     <TableCell className="px-4 text-right">
                       <Button type="button" variant="ghost" size="sm" className="h-7 text-[9px]" onClick={() => setSelectedDepartment(department)}>

@@ -77,6 +77,7 @@ import {
   StructureRecentGrid,
   StructureRecentSection,
 } from "./StructureOverviewSections";
+import { activeCount } from "./employeeStore";
 
 function EmployeeMultiSelect({
   selectedIds,
@@ -333,7 +334,7 @@ export function BusinessUnitPage({
   const [deletingBusinessUnit, setDeletingBusinessUnit] = useState<BusinessUnitRecord | null>(null);
   const [assigningBusinessUnit, setAssigningBusinessUnit] = useState<BusinessUnitRecord | null>(null);
   const isMobile = viewMode === "mobile";
-  const overviewItems = businessUnits.map(unit => ({ id: unit.id, name: unit.name, value: unit.employeeIds.length }));
+  const overviewItems = businessUnits.map(unit => ({ id: unit.id, name: unit.name, value: activeCount(unit.employeeIds) }));
   const totalPages = Math.max(1, Math.ceil(businessUnits.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pageBusinessUnits = businessUnits.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -421,7 +422,7 @@ export function BusinessUnitPage({
                 <StructureRecentCard
                   key={businessUnit.id}
                   name={businessUnit.name}
-                  summary={`${businessUnit.employeeIds.length} employees`}
+                  summary={`${activeCount(businessUnit.employeeIds)} active employees`}
                   metadata={`Added ${businessUnit.dateAdded}`}
                   actions={<BusinessUnitActions businessUnit={businessUnit} {...actions} />}
                 />
@@ -443,7 +444,7 @@ export function BusinessUnitPage({
                   <TableRow key={businessUnit.id}>
                     <TableCell className="px-4 text-[10px]">{(safePage - 1) * pageSize + index + 1}</TableCell>
                     <TableCell className="text-[11px] font-semibold">{businessUnit.name}</TableCell>
-                    <TableCell className="text-[10px] text-center">{businessUnit.employeeIds.length}</TableCell>
+                    <TableCell className="text-[10px] text-center">{activeCount(businessUnit.employeeIds)}</TableCell>
                     <TableCell className="text-[10px]">{businessUnit.dateAdded}</TableCell>
                     <TableCell className="px-4 text-right"><BusinessUnitActions businessUnit={businessUnit} {...actions} /></TableCell>
                   </TableRow>
@@ -638,7 +639,7 @@ export function BusinessUnitDetailsPage({
           <div>
             <div className="text-[18px] font-bold" style={{ color: C.tertiary400 }}>{businessUnit.name}</div>
             <div className="flex items-center gap-3 mt-1 text-[10px]" style={{ color: C.tertiary400 }}>
-              <span className="flex items-center gap-1"><Users className="size-3" /> {employees.length} employees</span>
+              <span className="flex items-center gap-1"><Users className="size-3" /> {activeCount(employees.map(employee => employee.id))} active employees{employees.length > activeCount(employees.map(employee => employee.id)) ? ` · ${employees.length - activeCount(employees.map(employee => employee.id))} inactive` : ""}</span>
               <span className="flex items-center gap-1"><CalendarDays className="size-3" /> Added {businessUnit.dateAdded}</span>
             </div>
           </div>

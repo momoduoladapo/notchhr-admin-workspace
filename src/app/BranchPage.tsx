@@ -76,6 +76,7 @@ import {
   StructureRecentGrid,
   StructureRecentSection,
 } from "./StructureOverviewSections";
+import { activeCount } from "./employeeStore";
 
 function BranchActions({
   branch,
@@ -345,7 +346,7 @@ export function BranchPage({
   const [deletingBranch, setDeletingBranch] = useState<BranchRecord | null>(null);
   const [assigningBranch, setAssigningBranch] = useState<BranchRecord | null>(null);
   const isMobile = viewMode === "mobile";
-  const overviewItems = branches.map(branch => ({ id: branch.id, name: branch.name, value: branch.employeeIds.length }));
+  const overviewItems = branches.map(branch => ({ id: branch.id, name: branch.name, value: activeCount(branch.employeeIds) }));
   const totalPages = Math.max(1, Math.ceil(branches.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pageBranches = branches.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -423,7 +424,7 @@ export function BranchPage({
                 <StructureRecentCard
                   key={branch.id}
                   name={branch.name}
-                  summary={`${branch.employeeIds.length} employees`}
+                  summary={`${activeCount(branch.employeeIds)} active employees`}
                   metadata={`Added ${branch.dateAdded}`}
                   actions={<BranchActions branch={branch} {...actions} />}
                 />
@@ -445,7 +446,7 @@ export function BranchPage({
                   <TableRow key={branch.id}>
                     <TableCell className="px-4 text-[10px]">{(safePage - 1) * pageSize + index + 1}</TableCell>
                     <TableCell className="text-[11px] font-semibold">{branch.name}</TableCell>
-                    <TableCell className="text-[10px] text-center">{branch.employeeIds.length}</TableCell>
+                    <TableCell className="text-[10px] text-center">{activeCount(branch.employeeIds)}</TableCell>
                     <TableCell className="text-[10px]">{branch.dateAdded}</TableCell>
                     <TableCell className="px-4 text-right"><BranchActions branch={branch} {...actions} /></TableCell>
                   </TableRow>
@@ -673,7 +674,7 @@ export function BranchDetailsPage({
           <div>
             <div className="text-[18px] font-bold" style={{ color: C.tertiary400 }}>{branch.name}</div>
             <div className="flex items-center gap-3 mt-1 text-[10px]" style={{ color: C.tertiary400 }}>
-              <span className="flex items-center gap-1"><Users className="size-3" /> {employees.length} employees</span>
+              <span className="flex items-center gap-1"><Users className="size-3" /> {activeCount(employees.map(employee => employee.id))} active employees{employees.length > activeCount(employees.map(employee => employee.id)) ? ` · ${employees.length - activeCount(employees.map(employee => employee.id))} inactive` : ""}</span>
               <span className="flex items-center gap-1"><CalendarDays className="size-3" /> Added {branch.dateAdded}</span>
             </div>
           </div>

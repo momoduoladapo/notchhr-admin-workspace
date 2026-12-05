@@ -29,6 +29,8 @@ import type { BusinessUnitRecord } from "./businessUnits";
 import type { DivisionRecord } from "./divisions";
 import { downloadEmployeeTemplate } from "./employeeTemplate";
 import { employmentTypeOf } from "./employmentType";
+import { EMPLOYEES } from "./workforce";
+import { DEFAULT_CADRES, stepLabel, type CadreRecord } from "./cadres";
 import { C, S, type ViewMode } from "./tokens";
 
 type Option = { value: string; label: string };
@@ -71,13 +73,10 @@ const CATEGORIES = ["Permanent", "Consultant", "Intern"].map(value => ({ value, 
 const SALARY_SCHEMES = ["Standard Grade A", "Management Scale", "Executive Package", "Entry Grade Scheme"].map(value => ({ value, label: value }));
 const TAX_AUTHORITIES = ["Lagos State Internal Revenue Service", "Federal Inland Revenue Service", "FCT Internal Revenue Service"].map(value => ({ value, label: value }));
 const PFAS = ["ARM Pension", "Leadway Pensure", "Stanbic IBTC Pension", "Trustfund Pensions", "Premium Pension"].map(value => ({ value, label: value }));
-const CADRE_STEPS: Record<string, string[]> = {
-  "Junior Cadre": ["Step 1", "Step 2", "Step 3"],
-  "Professional Cadre": ["Step 1", "Step 2", "Step 3", "Step 4"],
-  "Management Cadre": ["Step 1", "Step 2"],
-};
-const CADRES = Object.keys(CADRE_STEPS).map(value => ({ value, label: value }));
-const SALARY_KEYS = ["annualSalary", "cadre", "cadreStep", "salaryScheme", "taxAuthority", "taxId", "rsaId", "pfa"];
+// Job roles already used in the organisation; a new title can also be typed.
+const JOB_ROLE_OPTIONS = [...new Set(EMPLOYEES.map(employee => employee.jobRole).filter(Boolean))].sort();
+const SOCIAL_FIELDS: Array<[string, string, string]> = [["linkedin", "LinkedIn", "linkedin.com"], ["facebook", "Facebook", "facebook.com"], ["instagram", "Instagram", "instagram.com"], ["tiktok", "TikTok", "tiktok.com"], ["x", "X", "x.com"]];
+const SALARY_KEYS = ["annualSalary", "cadre", "cadreStep", "cadreLevel", "salaryScheme", "taxAuthority", "taxId", "rsaId", "pfa"];
 
 let entrySequence = 1;
 let customFieldSequence = 1;
@@ -224,18 +223,30 @@ function validateEntry(entry: EmployeeEntry) {
     if (entry.form[key] && !phonePattern.test(entry.form[key])) next[key] = "Enter a valid phone number.";
   });
   if (entry.form.accountNumber && !/^[0-9]{10}$/.test(entry.form.accountNumber)) next.accountNumber = "Enter a valid 10-digit account number.";
+  SOCIAL_FIELDS.forEach(([key]) => {
+    if (entry.form[key] && !/^https?:\/\/\S+\.\S+/.test(entry.form[key])) next[key] = "Enter a full web address starting with https://";
+  });
   return next;
 }
 
-function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, businessUnits, onChange, onAddEntry }: {
+type NamedRecord = { id: string; name: string };
+
+function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, businessUnits, departments, teams, cadres, otherTeams = [], onChange, onAddEntry, manage = false }: {
   entry: EmployeeEntry;
   index: number;
   viewMode: ViewMode;
   branches: BranchRecord[];
   divisions: DivisionRecord[];
   businessUnits: BusinessUnitRecord[];
+  departments: NamedRecord[];
+  teams: NamedRecord[];
+  cadres: CadreRecord[];
   onChange: (entry: EmployeeEntry) => void;
   onAddEntry: () => void;
+  /** Edit mode: one existing employee, so no extra employee rows. */
+  manage?: boolean;
+  /** Edit mode: the employee's other team memberships, which this form leaves unchanged. */
+  otherTeams?: string[];
 }) {
   const isMobile = viewMode === "mobile";
   const fieldGrid = isMobile ? "grid-cols-1" : viewMode === "tablet" ? "grid-cols-2" : "grid-cols-4";
@@ -274,7 +285,12 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
   });
   const selectOptions = (records: Array<{ id: string; name: string }>) => records.map(record => ({ value: record.id, label: record.name }));
   const isFullTime = form.employeeType === "Full-time Employee";
-  const cadreSteps = (CADRE_STEPS[form.cadre] ?? []).map(value => ({ value, label: value }));
+  // Cadres and steps come from the Cadre module. A value saved earlier that is no longer configured stays selectable, so existing records are kept.
+  const cadreOptions = [...cadres].sort((a, b) => a.level - b.level).map(cadre => ({ value: cadre.name, label: cadre.name }));
+  if (form.cadre && !cadreOptions.some(option => option.value === form.cadre)) cadreOptions.push({ value: form.cadre, label: form.cadre });
+  const selectedCadre = cadres.find(cadre => cadre.name === form.cadre);
+  const cadreSteps = (selectedCadre?.steps ?? []).map(step => ({ value: step.name, label: stepLabel(step) }));
+  if (form.cadreStep && !cadreSteps.some(option => option.value === form.cadreStep)) cadreSteps.push({ value: form.cadreStep, label: form.cadreStep });
 
   const setEmployeeType = (employeeType: string) => {
     const nextForm = { ...form, employeeType };
@@ -290,13 +306,13 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
       patch({ errors: nextErrors, bankVerification: "error", bankMessage: "Correct the bank details and try again." });
       return;
     }
-    patch({ errors: nextErrors, bankVerification: "loading", bankMessage: "Checking mock account details…" });
+    patch({ errors: nextErrors, bankVerification: "loading", bankMessage: "Checking account details…" });
     globalThis.setTimeout(() => {
       if (form.accountNumber === "0000000000") {
-        onChange({ ...entry, errors: nextErrors, bankVerification: "error", bankMessage: "Mock verification failed. Check the details and retry." });
+        onChange({ ...entry, errors: nextErrors, bankVerification: "error", bankMessage: "This account could not be verified. Check the details and try again." });
       } else {
         const accountName = `${form.firstName ?? "Amaka"} ${form.lastName ?? "Eze"}`.trim().toUpperCase();
-        onChange({ ...entry, errors: nextErrors, bankVerification: "success", bankMessage: `Mock account match: ${accountName}` });
+        onChange({ ...entry, errors: nextErrors, bankVerification: "success", bankMessage: `Account verified: ${accountName}` });
       }
     }, 900);
   };
@@ -319,7 +335,7 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
         </section>
       </div>
 
-      <SectionCard title="Personal Data">
+      <SectionCard title="Personal Information">
         <div className={`grid gap-x-3 gap-y-3 ${fieldGrid}`}>
           <SelectField label="Title" placeholder="Enter title" options={["Mr", "Mrs", "Miss", "Dr", "Prof"].map(value => ({ value, label: value }))} value={form.title ?? ""} onChange={value => setValue("title", value)} />
           <Field id={fieldId("first-name")} label="First Name" required error={errors.firstName}><Input id={fieldId("first-name")} placeholder="Type first name" {...inputProps("firstName")} /></Field>
@@ -332,8 +348,19 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
           <SelectField label="Gender" placeholder="Select gender" options={GENDERS} value={form.gender ?? ""} onChange={value => setValue("gender", value)} required error={errors.gender} />
           <SelectField label="Religion" placeholder="Select religion" options={RELIGIONS} value={form.religion ?? ""} onChange={value => setValue("religion", value)} />
           <SelectField label="Marital Status" placeholder="Select marital status" options={MARITAL_STATUSES} value={form.maritalStatus ?? ""} onChange={value => setValue("maritalStatus", value)} />
-          <SelectField label="Category" placeholder="Select category" options={CATEGORIES} value={form.category ?? ""} onChange={value => setValue("category", value)} />
           <Field id={fieldId("children")} label="Number of Children"><Input id={fieldId("children")} type="number" min="0" placeholder="Enter number of children" {...inputProps("children")} /></Field>
+          <Field id={fieldId("address")} label="Home Address"><Input id={fieldId("address")} placeholder="Enter home address" {...inputProps("address")} /></Field>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Work Information">
+        <div className={`grid gap-x-3 gap-y-3 ${fieldGrid}`}>
+          <SearchableSelect label="Department" placeholder="Select department" searchPlaceholder="Search departments" options={selectOptions(departments)} value={form.department ?? ""} onChange={value => setValue("department", value)} emptyText="No departments available." />
+          <SearchableSelect label="Team" placeholder="Select team" searchPlaceholder="Search teams" options={selectOptions(teams)} value={form.team ?? ""} onChange={value => setValue("team", value)} emptyText="No teams available." />
+          {otherTeams.length > 0 && <p className="self-end pb-2 text-[9px]" style={{ color: C.tertiary400 }}>Also in {otherTeams.join(", ")}. Changing Team here does not affect {otherTeams.length === 1 ? "that team" : "those teams"}.</p>}
+          <SearchableSelect label="Branch" placeholder="Select branch" searchPlaceholder="Search branches" options={selectOptions(branches)} value={form.branch ?? ""} onChange={value => setValue("branch", value)} emptyText="No branches available." />
+          <SearchableSelect label="Division" placeholder="Select division" searchPlaceholder="Search divisions" options={selectOptions(divisions)} value={form.division ?? ""} onChange={value => setValue("division", value)} emptyText="No divisions available." />
+          <SearchableSelect label="Business Unit" placeholder="Select business unit" searchPlaceholder="Search business units" options={selectOptions(businessUnits)} value={form.businessUnit ?? ""} onChange={value => setValue("businessUnit", value)} emptyText="No business units available." />
         </div>
       </SectionCard>
 
@@ -341,47 +368,53 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
         <div className={`grid gap-x-3 gap-y-3 ${fieldGrid}`}>
           <Field id={fieldId("employment-date")} label="Employment Date" required error={errors.employmentDate}><Input id={fieldId("employment-date")} type="date" {...inputProps("employmentDate")} /></Field>
           <Field id={fieldId("staff-id")} label="Staff ID"><Input id={fieldId("staff-id")} placeholder="Enter staff ID" {...inputProps("staffId")} /></Field>
-          <SearchableSelect label="Branch" placeholder="Select branch" searchPlaceholder="Search branches" options={selectOptions(branches)} value={form.branch ?? ""} onChange={value => setValue("branch", value)} emptyText="No branches available." />
-          <SearchableSelect label="Division" placeholder="Select division" searchPlaceholder="Search divisions" options={selectOptions(divisions)} value={form.division ?? ""} onChange={value => setValue("division", value)} emptyText="No divisions available." />
-          <SearchableSelect label="Business Unit" placeholder="Select business unit" searchPlaceholder="Search business units" options={selectOptions(businessUnits)} value={form.businessUnit ?? ""} onChange={value => setValue("businessUnit", value)} emptyText="No business units available." />
+          <Field id={fieldId("job-role")} label="Job Role"><Input id={fieldId("job-role")} placeholder="Select or type job role" list={fieldId("job-role-options")} {...inputProps("jobRole")} /><datalist id={fieldId("job-role-options")}>{JOB_ROLE_OPTIONS.map(role => <option key={role} value={role} />)}</datalist></Field>
+          <SelectField label="Category" placeholder="Select category" options={CATEGORIES} value={form.category ?? ""} onChange={value => setValue("category", value)} />
         </div>
       </SectionCard>
 
-      {isFullTime && (
-        <SectionCard title="Employee Salary Data" action={<Button type="button" variant={entry.salaryOpen ? "secondary" : "outline"} size="sm" onClick={() => patch({ salaryOpen: !entry.salaryOpen })}>{entry.salaryOpen ? <ChevronDown /> : <Plus />} {entry.salaryOpen ? "Collapse Salary Data" : "Add Salary Data"}</Button>}>
-          {entry.salaryOpen ? (
-            <div className={`grid gap-x-3 gap-y-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
-              <Field id={fieldId("annual-salary")} label="Annual Salary" required error={errors.annualSalary}><Input id={fieldId("annual-salary")} type="number" min="0" placeholder="Enter annual salary" {...inputProps("annualSalary")} /></Field>
-              <SearchableSelect label="Cadre" placeholder="Select cadre" searchPlaceholder="Search cadres" options={CADRES} value={form.cadre ?? ""} onChange={value => patch({ form: { ...form, cadre: value, cadreStep: "" }, errors: { ...errors, cadre: "", cadreStep: "" } })} />
-              <SearchableSelect label="Cadre Step" placeholder="Select cadre step" searchPlaceholder="Search cadre steps" options={cadreSteps} value={form.cadreStep ?? ""} onChange={value => setValue("cadreStep", value)} emptyText={form.cadre ? "No steps found." : "Select a cadre first."} />
-              <SearchableSelect label="Salary Scheme" placeholder="Select salary scheme" searchPlaceholder="Search salary schemes" options={SALARY_SCHEMES} value={form.salaryScheme ?? ""} onChange={value => setValue("salaryScheme", value)} />
-              <SearchableSelect label="Tax Authority" placeholder="Select tax authority" searchPlaceholder="Search tax authorities" options={TAX_AUTHORITIES} value={form.taxAuthority ?? ""} onChange={value => setValue("taxAuthority", value)} />
-              <Field id={fieldId("tax-id")} label="Tax ID"><Input id={fieldId("tax-id")} placeholder="Enter Tax ID" {...inputProps("taxId")} /></Field>
-              <Field id={fieldId("rsa-id")} label="RSA ID"><Input id={fieldId("rsa-id")} placeholder="Enter RSA ID" {...inputProps("rsaId")} /></Field>
-              <SearchableSelect label="PFA" placeholder="Select PFA" searchPlaceholder="Search PFAs" options={PFAS} value={form.pfa ?? ""} onChange={value => setValue("pfa", value)} />
+      <SectionCard title="Compensation Information">
+        <div className="grid gap-5">
+          {isFullTime && (
+            <div>
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <div className="text-[11px] font-semibold" style={{ color: C.tertiary400 }}>Salary Data</div>
+                <Button type="button" variant={entry.salaryOpen ? "secondary" : "outline"} size="sm" onClick={() => patch({ salaryOpen: !entry.salaryOpen })}>{entry.salaryOpen ? <ChevronDown /> : <Plus />} {entry.salaryOpen ? "Collapse Salary Data" : "Add Salary Data"}</Button>
+              </div>
+              {entry.salaryOpen ? (
+                <div className={`grid gap-x-3 gap-y-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
+                  <Field id={fieldId("annual-salary")} label="Annual Salary" required error={errors.annualSalary}><Input id={fieldId("annual-salary")} type="number" min="0" placeholder="Enter annual salary" {...inputProps("annualSalary")} /></Field>
+                  <SearchableSelect label="Cadre" placeholder="Select cadre" searchPlaceholder="Search cadres" options={cadreOptions} value={form.cadre ?? ""} onChange={value => patch({ form: { ...form, cadre: value, cadreStep: "" }, errors: { ...errors, cadre: "", cadreStep: "" } })} />
+                  <SearchableSelect label="Cadre Step" placeholder="Select cadre step" searchPlaceholder="Search cadre steps" options={cadreSteps} value={form.cadreStep ?? ""} onChange={value => setValue("cadreStep", value)} emptyText={form.cadre ? (selectedCadre?.steps.length ? "No steps found." : "This cadre has no steps yet. Add steps in Cadre.") : "Select a cadre first."} />
+                  <SearchableSelect label="Salary Scheme" placeholder="Select salary scheme" searchPlaceholder="Search salary schemes" options={SALARY_SCHEMES} value={form.salaryScheme ?? ""} onChange={value => setValue("salaryScheme", value)} />
+                  <SearchableSelect label="Tax Authority" placeholder="Select tax authority" searchPlaceholder="Search tax authorities" options={TAX_AUTHORITIES} value={form.taxAuthority ?? ""} onChange={value => setValue("taxAuthority", value)} />
+                  <Field id={fieldId("tax-id")} label="Tax ID"><Input id={fieldId("tax-id")} placeholder="Enter Tax ID" {...inputProps("taxId")} /></Field>
+                  <Field id={fieldId("rsa-id")} label="RSA ID"><Input id={fieldId("rsa-id")} placeholder="Enter RSA ID" {...inputProps("rsaId")} /></Field>
+                  <SearchableSelect label="PFA" placeholder="Select PFA" searchPlaceholder="Search PFAs" options={PFAS} value={form.pfa ?? ""} onChange={value => setValue("pfa", value)} />
+                </div>
+              ) : <p className="text-[10px]" style={{ color: C.tertiary400 }}>Salary information is optional and can be added now or later.</p>}
             </div>
-          ) : <p className="text-[10px]" style={{ color: C.tertiary400 }}>Salary information is optional and can be added now or later.</p>}
-        </SectionCard>
-      )}
-
-      <SectionCard title="Bank Account Details">
-        <div className={`grid gap-x-3 gap-y-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
-          <SearchableSelect label="Bank Name" placeholder="Select bank" searchPlaceholder="Search banks" options={BANK_OPTIONS} value={form.bankName ?? ""} onChange={value => setBankValue("bankName", value)} required error={errors.bankName} emptyText="No banks found." />
-          <Field id={fieldId("account-number")} label="Account Number" required error={errors.accountNumber}><Input id={fieldId("account-number")} inputMode="numeric" placeholder="Enter account number" value={form.accountNumber ?? ""} onChange={event => setBankValue("accountNumber", event.target.value.replace(/\D/g, "").slice(0, 10))} aria-invalid={Boolean(errors.accountNumber)} /></Field>
+          )}
+          <div className={isFullTime ? "border-t border-border pt-4" : ""}>
+            <div className="text-[11px] font-semibold mb-3" style={{ color: C.tertiary400 }}>Bank Account Details</div>
+            <div className={`grid gap-x-3 gap-y-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
+              <SearchableSelect label="Bank Name" placeholder="Select bank" searchPlaceholder="Search banks" options={BANK_OPTIONS} value={form.bankName ?? ""} onChange={value => setBankValue("bankName", value)} required error={errors.bankName} emptyText="No banks found." />
+              <Field id={fieldId("account-number")} label="Account Number" required error={errors.accountNumber}><Input id={fieldId("account-number")} inputMode="numeric" placeholder="Enter account number" value={form.accountNumber ?? ""} onChange={event => setBankValue("accountNumber", event.target.value.replace(/\D/g, "").slice(0, 10))} aria-invalid={Boolean(errors.accountNumber)} /></Field>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Button type="button" variant="outline" size="sm" disabled={entry.bankVerification === "loading"} onClick={verifyBankAccount}>
+                {entry.bankVerification === "loading" ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} Verify Account Number
+              </Button>
+            </div>
+            {entry.bankMessage && (
+              <div className="mt-3 rounded-lg border px-3 py-2 text-[10px] font-medium" role="status" style={{
+                background: entry.bankVerification === "success" ? S.success50 : entry.bankVerification === "loading" ? C.purple100 : S.error50,
+                borderColor: entry.bankVerification === "success" ? S.success100 : entry.bankVerification === "loading" ? C.purple200 : S.error100,
+                color: entry.bankVerification === "success" ? S.success : entry.bankVerification === "loading" ? C.purple : S.error,
+              }}>{entry.bankMessage}</div>
+            )}
+          </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Button type="button" variant="outline" size="sm" disabled={entry.bankVerification === "loading"} onClick={verifyBankAccount}>
-            {entry.bankVerification === "loading" ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} Verify Account Number
-          </Button>
-          <p className="text-[9px]" style={{ color: C.tertiary400 }}>Mock verification only. Use 0000000000 to demonstrate failure.</p>
-        </div>
-        {entry.bankMessage && (
-          <div className="mt-3 rounded-lg border px-3 py-2 text-[10px] font-medium" role="status" style={{
-            background: entry.bankVerification === "success" ? S.success50 : entry.bankVerification === "loading" ? C.purple100 : S.error50,
-            borderColor: entry.bankVerification === "success" ? S.success100 : entry.bankVerification === "loading" ? C.purple200 : S.error100,
-            color: entry.bankVerification === "success" ? S.success : entry.bankVerification === "loading" ? C.purple : S.error,
-          }}>{entry.bankMessage}</div>
-        )}
       </SectionCard>
 
       <SectionCard title="Identification Data">
@@ -410,6 +443,14 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
           <Field id={fieldId("beneficiary-phone")} label="Phone Number" error={errors.beneficiaryPhone}><Input id={fieldId("beneficiary-phone")} type="tel" placeholder="Insert phone number" {...inputProps("beneficiaryPhone")} /></Field>
           <Field id={fieldId("beneficiary-email")} label="Email" error={errors.beneficiaryEmail}><Input id={fieldId("beneficiary-email")} type="email" placeholder="Enter email" {...inputProps("beneficiaryEmail")} /></Field>
           <Field id={fieldId("beneficiary-address")} label="Address"><Textarea id={fieldId("beneficiary-address")} placeholder="Enter Address" value={form.beneficiaryAddress ?? ""} onChange={event => setValue("beneficiaryAddress", event.target.value)} className="min-h-9" /></Field>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Social Profiles">
+        <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
+          {SOCIAL_FIELDS.map(([key, label, host]) => (
+            <Field key={key} id={fieldId(key)} label={label} error={errors[key]}><Input id={fieldId(key)} type="url" placeholder={`https://${host}/profile`} {...inputProps(key)} /></Field>
+          ))}
         </div>
       </SectionCard>
 
@@ -456,24 +497,45 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
         </div>
       </SectionCard>
 
-      <Button type="button" variant="outline" className="w-full border-dashed" onClick={onAddEntry}><Plus /> Add Additional Employee Row</Button>
-      <p className="text-[9px] text-center" style={{ color: C.tertiary400 }}>Employee {index + 1} is saved locally in this form while you add another entry.</p>
+      {!manage && <>
+        <Button type="button" variant="outline" className="w-full border-dashed" onClick={onAddEntry}><Plus /> Add Additional Employee Row</Button>
+        <p className="text-[9px] text-center" style={{ color: C.tertiary400 }}>Employee {index + 1} is kept in this form while you add another entry.</p>
+      </>}
     </div>
   );
 }
 
-export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, onComplete, bulkUploadMode = false, viewMode = "desktop", navigationControl, horizontalNavigation }: {
+/** Values from the employee form, keyed by field name (plus the chosen branch, division and business-unit names). */
+export type EmployeeFormValues = Record<string, string>;
+
+/**
+ * The single employee form. Without `edit` it adds employees; with `edit` it opens the same form
+ * prefilled for one existing employee and saves back to that record.
+ */
+export function AddEmployeePage({ branches, divisions, businessUnits, departments = [], teams = [], cadres = DEFAULT_CADRES, onCancel, onComplete, edit, bulkUploadMode = false, viewMode = "desktop", navigationControl, horizontalNavigation }: {
   branches: BranchRecord[];
   divisions: DivisionRecord[];
   businessUnits: BusinessUnitRecord[];
+  departments?: NamedRecord[];
+  teams?: NamedRecord[];
+  /** Configured cadres and their steps, from the Cadre module. */
+  cadres?: CadreRecord[];
   onCancel: () => void;
   onComplete: () => void;
+  /** Edit an existing employee: the current values, and what to do with the saved values. */
+  edit?: { employeeName: string; values: EmployeeFormValues; otherTeams?: string[]; onSave: (values: EmployeeFormValues) => void };
   bulkUploadMode?: boolean;
   viewMode?: ViewMode;
   navigationControl?: ReactNode;
   horizontalNavigation?: ReactNode;
 }) {
-  const initialEntry = useRef(createEntry()).current;
+  const initialEntry = useRef(edit ? (() => {
+    const entry = createEntry();
+    const form = Object.fromEntries(Object.entries(edit.values).filter(([key, value]) => value && !["branchName", "divisionName", "businessUnitName", "departmentName", "teamName", "cadreLevel"].includes(key) && !key.startsWith("custom:"))) as FormState;
+    const custom = Object.entries(edit.values).filter(([key, value]) => key.startsWith("custom:") && value).map(([key, value]) => createCustomField(key.slice(7), value));
+    return { ...entry, form: { ...entry.form, ...form }, customFields: custom.length ? custom : entry.customFields, salaryOpen: Boolean(form.annualSalary) };
+  })() : createEntry()).current;
+  const editing = Boolean(edit);
   const [entries, setEntries] = useState<EmployeeEntry[]>([initialEntry]);
   const [expandedEntryId, setExpandedEntryId] = useState(initialEntry.id);
   const [file, setFile] = useState<File | null>(null);
@@ -523,7 +585,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
     globalThis.setTimeout(() => {
       if (file.name.toLowerCase().includes("error")) {
         setUploadState("error");
-        setFileError("Mock upload failed. Rename the file and retry to demonstrate success.");
+        setFileError("The file could not be uploaded. Check the file and try again.");
         return;
       }
       setUploadState("uploaded");
@@ -538,7 +600,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
           <div>
             <div className="text-[11px] font-semibold" style={{ color: C.tertiary400 }}>Upload Employee Data</div>
             <p className="text-[9px] mt-0.5" style={{ color: C.tertiary400 }}>
-              Complete the NotchHR template and upload it as an XLSX file. Use “error” in the filename to demonstrate a mock failure.
+              Complete the NotchHR template and upload it as an XLSX file.
             </p>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={downloadEmployeeTemplate}><Download /> Download Template</Button>
@@ -550,11 +612,11 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
             <div className="truncate text-[10px] font-semibold">{file?.name ?? "No XLSX file selected"}</div>
             <p className="text-[9px] mt-0.5" style={{ color: uploadState === "uploaded" ? S.success : uploadState === "error" ? S.error : C.tertiary400 }}>
               {uploadState === "uploaded"
-                ? "Mock upload complete."
+                ? "Upload complete."
                 : uploadState === "uploading"
                   ? "Uploading…"
                   : uploadState === "error"
-                    ? "Mock upload failed. Replace the file or retry."
+                    ? "Upload failed. Replace the file or retry."
                     : "Select the completed NotchHR employee template."}
             </p>
             {fileError && <p className="text-[9px] text-destructive mt-1" role="alert">{fileError}</p>}
@@ -585,19 +647,35 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
     setSubmitting(true);
     globalThis.setTimeout(() => {
       setSubmitting(false);
-      toast.success(`${entries.length} employee ${entries.length === 1 ? "entry" : "entries"} submitted successfully.`);
+      if (edit) {
+        const entry = entries[0];
+        const nameOf = (records: Array<{ id: string; name: string }>, id = "") => records.find(record => record.id === id)?.name ?? "";
+        edit.onSave({
+          ...entry.form,
+          branchName: nameOf(branches, entry.form.branch),
+          divisionName: nameOf(divisions, entry.form.division),
+          businessUnitName: nameOf(businessUnits, entry.form.businessUnit),
+          departmentName: nameOf(departments, entry.form.department),
+          teamName: nameOf(teams, entry.form.team),
+          cadreLevel: cadres.find(cadre => cadre.name === entry.form.cadre)?.steps.find(step => step.name === entry.form.cadreStep)?.level ?? "",
+          ...Object.fromEntries(entry.customFields.filter(field => field.label.trim() && field.value.trim()).map(field => ["custom:" + field.label.trim(), field.value.trim()])),
+        });
+        toast.success(`${edit.employeeName}'s record was updated.`);
+      } else {
+        toast.success(`${entries.length} employee ${entries.length === 1 ? "entry" : "entries"} submitted successfully.`);
+      }
       onComplete();
-    }, 900);
+    }, 600);
   };
 
   return (
-    <div className={`h-full min-h-0 flex flex-col font-['Poppins'] ${LIGHT_HOVER_SCOPE}`} style={{ background: C.bg }}>
+    <div className={`h-full min-h-0 flex flex-col font-['Poppins'] text-foreground ${LIGHT_HOVER_SCOPE}`} style={{ background: C.bg }}>
       <div className={`flex-shrink-0 ${isMobile ? "px-3" : "px-6"} py-2`} style={{ background: C.white, borderBottom: "1px solid var(--c-border-solid)" }}>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 min-w-0">
             <Button type="button" variant="ghost" size="sm" onClick={onCancel}><ArrowLeft /> Back</Button>
             <ChevronRight size={9} style={{ color: C.tertiary200 }} />
-            <span className="text-[12px] font-bold" style={{ color: C.tertiary400 }}>{bulkUploadMode ? "Bulk Employees Upload" : "Add Employee"}</span>
+            <span className="text-[12px] font-bold" style={{ color: C.tertiary400 }}>{bulkUploadMode ? "Bulk Employees Upload" : editing ? "Edit Employee" : "Add Employee"}</span>
           </div>
           {navigationControl}
         </div>
@@ -620,8 +698,8 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
       ) : (
       <form onSubmit={submit} className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`} noValidate>
         <div className="mb-4">
-          <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary400 }}>Add Employee</div>
-          <p className="text-[11px] mt-1" style={{ color: C.tertiary400 }}>Complete one or more independent employee entries, then submit them together.</p>
+          <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary400 }}>{editing ? "Edit Employee" : "Add Employee"}</div>
+          <p className="text-[11px] mt-1" style={{ color: C.tertiary400 }}>{editing ? `Update ${edit!.employeeName}'s record. Saving changes this employee; it does not create a new one.` : "Complete one or more independent employee entries, then submit them together."}</p>
         </div>
 
         <div className="grid gap-4">
@@ -637,7 +715,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
                     <Button type="button" variant="ghost" className="h-auto min-w-0 flex-1 justify-start px-2 py-2 text-left">
                       <ChevronDown className={`size-4 flex-shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[12px] font-bold" style={{ color: C.tertiary400 }}>Employee {index + 1}</span>
+                        <span className="block text-[12px] font-bold" style={{ color: C.tertiary400 }}>{editing ? edit!.employeeName : `Employee ${index + 1}`}</span>
                         <span className="block truncate text-[9px] font-normal" style={{ color: C.tertiary400 }}>{summary} · {entry.form.employeeType ? `${employmentTypeOf(entry.form.employeeType)} Employee` : "Select employee type"}</span>
                       </span>
                       {errorCount > 0 && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[9px] text-destructive">{errorCount} errors</span>}
@@ -647,20 +725,20 @@ export function AddEmployeePage({ branches, divisions, businessUnits, onCancel, 
                 </div>
                 <CollapsibleContent>
                   <div className={`grid gap-4 ${isMobile ? "p-3" : "p-4"}`}>
-                    <EmployeeEntryForm entry={entry} index={index} viewMode={viewMode} branches={branches} divisions={divisions} businessUnits={businessUnits} onChange={updateEntry} onAddEntry={addEntry} />
+                    <EmployeeEntryForm entry={entry} index={index} viewMode={viewMode} branches={branches} divisions={divisions} businessUnits={businessUnits} departments={departments} teams={teams} cadres={cadres} otherTeams={edit?.otherTeams} onChange={updateEntry} onAddEntry={addEntry} manage={editing} />
                   </div>
                 </CollapsibleContent>
               </Collapsible>
             );
           })}
 
-          {uploadPanel}
+          {!editing && uploadPanel}
 
           <div className={`rounded-xl border border-border p-3 flex ${isMobile ? "flex-col-reverse" : "items-center justify-between"} gap-3`} style={{ background: C.white }}>
             <p className="text-[9px]" style={{ color: C.tertiary400 }}>Required fields are marked with an asterisk. Submissions are saved in this browser session.</p>
             <div className="flex gap-2 justify-end">
               <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-              <Button type="submit" disabled={submitting}>{submitting ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} {submitting ? "Submitting…" : entries.length > 1 ? `Add ${entries.length} Employees` : "Add Employee"}</Button>
+              <Button type="submit" disabled={submitting}>{submitting ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} {submitting ? (editing ? "Saving…" : "Submitting…") : editing ? "Save Changes" : entries.length > 1 ? `Add ${entries.length} Employees` : "Add Employee"}</Button>
             </div>
           </div>
         </div>

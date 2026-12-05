@@ -32,7 +32,7 @@ export function StructureRecentSection({
     <section className="mb-4 rounded-2xl border border-border p-4" style={{ background: C.white }}>
       <div className={`mb-4 flex ${viewMode === "mobile" ? "flex-col" : "items-start justify-between"} gap-4`}>
         <div className="min-w-0">
-          <div className="text-[13px] font-bold" style={{ color: C.tertiary800 }}>{title}</div>
+          <div className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>{title}</div>
           <p className="mt-1 text-[10px]" style={{ color: C.tertiary400 }}>{description}</p>
         </div>
         <div className={`flex flex-shrink-0 items-center gap-2 ${viewMode === "mobile" ? "w-full" : ""}`}>{controls}</div>
@@ -95,7 +95,7 @@ export function StructureRecentCard({
       >
         {initials}
       </div>
-      <div className="line-clamp-2 text-[9px] font-semibold leading-snug" style={{ color: C.tertiary800 }} title={name}>{name}</div>
+      <div className="line-clamp-2 text-[9px] font-semibold leading-snug" style={{ color: C.tertiary400 }} title={name}>{name}</div>
       <div className="mt-1 text-[8px]" style={{ color: C.tertiary400 }}>{summary}</div>
       {metadata && <div className="mt-0.5 text-[8px]" style={{ color: C.tertiary400 }}>{metadata}</div>}
     </div>
@@ -146,7 +146,7 @@ export function StructureOverviewOverall({
 
   return (
     <section className="mb-4 rounded-2xl border border-border p-3" style={{ background: C.white }}>
-      <div className="mb-3 text-[12px] font-bold" style={{ color: C.tertiary800 }}>Overall</div>
+      <div className="mb-3 text-[12px] font-bold" style={{ color: C.tertiary400 }}>Overall</div>
       <div className="grid gap-2.5" style={{ gridTemplateColumns: columns }}>
         {stats.map(stat => (
           <div key={stat.label} className="flex items-center gap-3 rounded-xl border border-border p-3" style={{ background: C.tertiary50 }}>
@@ -154,7 +154,7 @@ export function StructureOverviewOverall({
               <stat.icon size={16} style={{ color: stat.color }} />
             </div>
             <div className="min-w-0">
-              <div className="mb-1.5 text-[18px] font-bold leading-none" style={{ color: C.tertiary800 }}>{stat.value}</div>
+              <div className="mb-1.5 text-[18px] font-bold leading-none" style={{ color: C.tertiary400 }}>{stat.value}</div>
               <div className="text-[9px] font-medium leading-snug" style={{ color: C.tertiary400 }}>{stat.label}</div>
             </div>
           </div>
@@ -186,7 +186,7 @@ export function StructureOverviewStrength({
     <section className="mt-4 rounded-2xl border border-border p-4" style={{ background: C.white }}>
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
-          <div className="text-[13px] font-bold" style={{ color: C.tertiary800 }}>{title}</div>
+          <div className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>{title}</div>
           <p className="mt-1 text-[10px]" style={{ color: C.tertiary400 }}>{description}</p>
         </div>
         <span className="flex-shrink-0 rounded-full px-2 py-1 text-[9px] font-semibold" style={{ background: C.tertiary100, color: C.tertiary }}>
@@ -198,7 +198,7 @@ export function StructureOverviewStrength({
           <div key={item.id}>
             <div className="mb-1.5 flex items-center justify-between gap-3">
               <span className="truncate text-[10px] font-semibold" style={{ color: C.tertiary }}>{item.name}</span>
-              <span className="text-[11px] font-bold tabular-nums" style={{ color: C.tertiary800 }}>{item.value}</span>
+              <span className="text-[11px] font-bold tabular-nums" style={{ color: C.tertiary400 }}>{item.value}</span>
             </div>
             <div className="h-2 overflow-hidden rounded-full" style={{ background: C.tertiary100 }}>
               <div className="h-full rounded-full" style={{ width: `${(item.value / maximum) * 100}%`, background: colors[index] }} />

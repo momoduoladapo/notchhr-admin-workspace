@@ -77,6 +77,7 @@ import {
   StructureRecentGrid,
   StructureRecentSection,
 } from "./StructureOverviewSections";
+import { activeCount } from "./employeeStore";
 
 function EmployeeMultiSelect({
   selectedIds,
@@ -329,7 +330,7 @@ export function DivisionPage({
   const [deletingDivision, setDeletingDivision] = useState<DivisionRecord | null>(null);
   const [assigningDivision, setAssigningDivision] = useState<DivisionRecord | null>(null);
   const isMobile = viewMode === "mobile";
-  const overviewItems = divisions.map(division => ({ id: division.id, name: division.name, value: division.employeeIds.length }));
+  const overviewItems = divisions.map(division => ({ id: division.id, name: division.name, value: activeCount(division.employeeIds) }));
   const totalPages = Math.max(1, Math.ceil(divisions.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pageDivisions = divisions.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -410,7 +411,7 @@ export function DivisionPage({
                 <StructureRecentCard
                   key={division.id}
                   name={division.name}
-                  summary={`${division.employeeIds.length} employees`}
+                  summary={`${activeCount(division.employeeIds)} active employees`}
                   metadata={`Added ${division.dateAdded}`}
                   actions={<DivisionActions division={division} {...actions} />}
                 />
@@ -432,7 +433,7 @@ export function DivisionPage({
                   <TableRow key={division.id}>
                     <TableCell className="px-4 text-[10px]">{(safePage - 1) * pageSize + index + 1}</TableCell>
                     <TableCell className="text-[11px] font-semibold">{division.name}</TableCell>
-                    <TableCell className="text-[10px] text-center">{division.employeeIds.length}</TableCell>
+                    <TableCell className="text-[10px] text-center">{activeCount(division.employeeIds)}</TableCell>
                     <TableCell className="text-[10px]">{division.dateAdded}</TableCell>
                     <TableCell className="px-4 text-right"><DivisionActions division={division} {...actions} /></TableCell>
                   </TableRow>
@@ -627,7 +628,7 @@ export function DivisionDetailsPage({
           <div>
             <div className="text-[18px] font-bold" style={{ color: C.tertiary400 }}>{division.name}</div>
             <div className="flex items-center gap-3 mt-1 text-[10px]" style={{ color: C.tertiary400 }}>
-              <span className="flex items-center gap-1"><Users className="size-3" /> {employees.length} employees</span>
+              <span className="flex items-center gap-1"><Users className="size-3" /> {activeCount(employees.map(employee => employee.id))} active employees{employees.length > activeCount(employees.map(employee => employee.id)) ? ` · ${employees.length - activeCount(employees.map(employee => employee.id))} inactive` : ""}</span>
               <span className="flex items-center gap-1"><CalendarDays className="size-3" /> Added {division.dateAdded}</span>
             </div>
           </div>

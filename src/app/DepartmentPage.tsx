@@ -14,6 +14,8 @@ import type { DepartmentRecord } from "./departments";
 import { StructureRecentCard, StructureRecentGrid, StructureRecentSection } from "./StructureOverviewSections";
 import { EMPLOYEES } from "./AllEmployeesPage";
 import { EmployeeAssignmentPage } from "./ManageEmployeesPage";
+import { AddDepartmentPage } from "./AddDepartmentPage";
+import { activeCount, useEmployeeChanges } from "./employeeStore";
 import type { EmployeeProfileReference } from "./employeeProfileNavigation";
 import { toast } from "./lib/toast";
 
@@ -44,7 +46,6 @@ export function DepartmentPage({
   const [editingDepartment, setEditingDepartment] = useState<DepartmentRecord | null>(null);
   const [assigningDepartment, setAssigningDepartment] = useState<DepartmentRecord | null>(null);
   const [deletingDepartment, setDeletingDepartment] = useState<DepartmentRecord | null>(null);
-  const [departmentName, setDepartmentName] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(6);
   const departmentActions = (department: DepartmentRecord) => (
@@ -55,20 +56,31 @@ export function DepartmentPage({
       <DropdownMenuContent align="end" className="w-48 bg-white">
         <DropdownMenuItem onSelect={() => onViewDepartment(department.id)}><Eye /> View Department</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setAssigningDepartment(department)}><UserPlus /> Add Employee</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => { setDepartmentName(department.name); setEditingDepartment(department); }}><Edit3 /> Edit Department</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setEditingDepartment(department)}><Edit3 /> Edit Department</DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onSelect={() => setDeletingDepartment(department)}><Trash2 /> Delete Department</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
+  // Headcounts update when an employee status changes (subscribed before any early return).
+  useEmployeeChanges();
+  if (editingDepartment) {
+    return (
+      <AddDepartmentPage departments={departments} initial={editingDepartment} viewMode={viewMode} navigationControl={navigationControl} horizontalNavigation={horizontalNavigation}
+        onCancel={() => setEditingDepartment(null)}
+        onCreate={updated => { onChange(departments.map(item => item.id === updated.id ? updated : item)); setEditingDepartment(null); }} />
+    );
+  }
   const isMobile = viewMode === "mobile";
+  // Headcounts count active employees only.
+  const activeIn = (department: DepartmentRecord) => activeCount(getDepartmentEmployeeIds(department));
   const statColumns = isMobile ? "repeat(2, minmax(0, 1fr))" : viewMode === "tablet" ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))";
-  const representedEmployees = departments.reduce((total, department) => total + (department.employeeCount ?? 0), 0);
-  const assignedDepartments = departments.filter(department => (department.employeeCount ?? 0) > 0);
-  const emptyDepartments = departments.filter(department => (department.employeeCount ?? 0) === 0);
+  const representedEmployees = activeCount(departments.flatMap(getDepartmentEmployeeIds));
+  const assignedDepartments = departments.filter(department => activeIn(department) > 0);
+  const emptyDepartments = departments.filter(department => activeIn(department) === 0);
   const strengthDepartments = [...assignedDepartments]
-    .sort((a, b) => (b.employeeCount ?? 0) - (a.employeeCount ?? 0))
+    .sort((a, b) => activeIn(b) - activeIn(a))
     .slice(0, 6);
-  const largestDepartment = Math.max(...strengthDepartments.map(department => department.employeeCount ?? 0), 1);
+  const largestDepartment = Math.max(...strengthDepartments.map(activeIn), 1);
   const barColors = [C.purple, C.magenta, C.purple300, C.tertiary400, C.tertiary, C.purple200];
   const departmentStats = [
     { label: "Total Employees", value: String(representedEmployees), icon: User, background: C.purple100, color: C.purple },
@@ -191,7 +203,7 @@ export function DepartmentPage({
                 <StructureRecentCard
                   key={department.id}
                   name={department.name}
-                  summary={`${department.employeeCount ?? 0} employees`}
+                  summary={`${activeIn(department)} active employees`}
                   metadata={`Added ${formatDepartmentDate(department.createdAt)}`}
                   actions={departmentActions(department)}
                   onOpen={() => onViewDepartment(department.id)}
@@ -214,7 +226,7 @@ export function DepartmentPage({
                   <TableRow key={department.id}>
                     <TableCell className="px-4 text-[10px]">{(safePage - 1) * pageSize + index + 1}</TableCell>
                     <TableCell className="text-[11px] font-semibold">{department.name}</TableCell>
-                    <TableCell className="text-[10px] text-center">{department.employeeCount ?? 0}</TableCell>
+                    <TableCell className="text-[10px] text-center">{activeIn(department)}</TableCell>
                     <TableCell className="text-[10px]">{formatDepartmentDate(department.createdAt)}</TableCell>
                     <TableCell className="px-4 text-right">{departmentActions(department)}</TableCell>
                   </TableRow>
@@ -256,13 +268,13 @@ export function DepartmentPage({
               <div key={department.name}>
                 <div className="flex items-center justify-between gap-3 mb-1.5">
                   <span className="text-[10px] font-semibold truncate" style={{ color: C.tertiary }}>{department.name}</span>
-                  <span className="text-[11px] font-bold tabular-nums" style={{ color: C.tertiary400 }}>{department.employeeCount}</span>
+                  <span className="text-[11px] font-bold tabular-nums" style={{ color: C.tertiary400 }}>{activeIn(department)}</span>
                 </div>
                 <div className="h-2 rounded-full overflow-hidden" style={{ background: C.tertiary100 }}>
                   <div
                     className="h-full rounded-full"
                     style={{
-                      width: `${((department.employeeCount ?? 0) / largestDepartment) * 100}%`,
+                      width: `${(activeIn(department) / largestDepartment) * 100}%`,
                       background: barColors[index],
                     }}
                   />
@@ -275,19 +287,6 @@ export function DepartmentPage({
           </div>
         </section>
       </div>
-      <Dialog open={Boolean(editingDepartment)} onOpenChange={open => { if (!open) setEditingDepartment(null); }}>
-        <DialogContent className="bg-white font-['Poppins'] sm:max-w-md">
-          <DialogHeader><DialogTitle>Edit Department</DialogTitle><DialogDescription>Update the selected department name.</DialogDescription></DialogHeader>
-          <Input value={departmentName} onChange={event => setDepartmentName(event.target.value)} aria-label="Department name" />
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setEditingDepartment(null)}>Cancel</Button>
-            <Button type="button" disabled={!departmentName.trim()} onClick={() => {
-              if (editingDepartment) onChange(departments.map(item => item.id === editingDepartment.id ? { ...item, name: departmentName.trim() } : item));
-              setEditingDepartment(null);
-            }}>Save</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
       <Dialog open={Boolean(assigningDepartment)} onOpenChange={open => { if (!open) setAssigningDepartment(null); }}>
         <DialogContent className="bg-white font-['Poppins'] sm:max-w-md">
           <DialogHeader><DialogTitle>Add Employee</DialogTitle><DialogDescription>Add one employee to {assigningDepartment?.name} using realistic prototype data.</DialogDescription></DialogHeader>
@@ -446,8 +445,17 @@ export function DepartmentDetailsPage({
   const [search, setSearch] = useState("");
   const [removingEmployee, setRemovingEmployee] = useState<DepartmentEmployee | null>(null);
   const [transferringEmployee, setTransferringEmployee] = useState<DepartmentEmployee | null>(null);
+  const [editing, setEditing] = useState(false);
   const isMobile = viewMode === "mobile";
+  useEmployeeChanges();
   if (!department) return <DepartmentNotFound onBack={onBack} />;
+  if (editing) {
+    return (
+      <AddDepartmentPage departments={departments} initial={department} viewMode={viewMode} navigationControl={navigationControl} horizontalNavigation={horizontalNavigation} onViewEmployee={onViewEmployee}
+        onCancel={() => setEditing(false)}
+        onCreate={updated => { onChange(departments.map(item => item.id === updated.id ? updated : item)); setEditing(false); }} />
+    );
+  }
   const employeeIds = getDepartmentEmployeeIds(department);
   const employees = employeeIds
     .map(id => EMPLOYEES.find(employee => employee.id === id))
@@ -479,12 +487,15 @@ export function DepartmentDetailsPage({
           <div>
             <div className="text-[18px] font-bold" style={{ color: C.tertiary400 }}>{department.name}</div>
             <div className="mt-1 flex flex-wrap items-center gap-3 text-[10px]" style={{ color: C.tertiary400 }}>
-              <span className="flex items-center gap-1"><Users className="size-3" /> {employees.length} employees</span>
+              <span className="flex items-center gap-1"><Users className="size-3" /> {activeCount(employeeIds)} active employees{employees.length > activeCount(employeeIds) ? ` · ${employees.length - activeCount(employeeIds)} inactive` : ""}</span>
               <span className="flex items-center gap-1"><CalendarDays className="size-3" /> Added {dateAdded}</span>
               <span>HOD: {department.manager ?? "Not assigned"}</span>
             </div>
           </div>
-          <Button type="button" size="sm" onClick={onManageEmployees}><UserPlus /> Manage Employees</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}><Edit3 /> Edit Department</Button>
+            <Button type="button" size="sm" onClick={onManageEmployees}><UserPlus /> Manage Employees</Button>
+          </div>
         </div>
 
         <section className="overflow-hidden rounded-2xl border border-border" style={{ background: C.white }}>

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { BackButton } from "./components/BackButton";
 import {
   AlertTriangle,
@@ -48,14 +48,26 @@ import {
 import { Textarea } from "./components/ui/textarea";
 import { EmployeeAvatar } from "./components/EmployeeAvatar";
 import { CADRE_NAMES, EMPLOYEES, employeeById, formatDate, leaveOn, onboardingStage, TODAY } from "./workforce";
+import { saveEmployeeSalary, updateEmployee, useEmployeeChanges, withChanges } from "./employeeStore";
+import { HISTORY_CATEGORIES, buildEmployeeHistory, type HistoryCategory } from "./employeeHistory";
+import { AddEmployeePage, type EmployeeFormValues } from "./AddEmployeePage";
+import type { BranchRecord } from "./branches";
+import { departmentEmployeeIds, type DepartmentRecord } from "./departments";
+import type { TeamRecord } from "./teams";
+import type { BusinessUnitRecord } from "./businessUnits";
+import type { DivisionRecord } from "./divisions";
 import { NOT_RECORDED, UNCLASSIFIED, employmentTypeOf } from "./employmentType";
-import { ManageEmployeesLayout } from "./ManageEmployeesPage";
 import { toast } from "./lib/toast";
 import {
   readEmployeeProfileReference,
   type EmployeeProfileReference,
 } from "./employeeProfileNavigation";
 import { createEmployeeProfileData, type ProfileLoan } from "./employeeProfileData";
+import { ProfileCompensationRecords } from "./CompensationRecords";
+import { stepLabel, type CadreRecord } from "./cadres";
+import { SetupSalaryDialog, type SalarySetupResult } from "./SetupSalaryDialog";
+import type { SalarySetup } from "./salarySetup";
+import { formatKobo, nairaToKobo } from "./money";
 import { C, S, type ViewMode } from "./tokens";
 
 type SocialField = "linkedin" | "facebook" | "instagram" | "tiktok" | "x";
@@ -109,14 +121,7 @@ type SalaryConfiguration = {
   method: string;
   bank: string;
   accountNumber: string;
-};
-type SalaryDraft = Omit<SalaryConfiguration, "basic" | "housing" | "transport" | "other" | "deductions"> & {
-  employeeId: string;
-  basic: string;
-  housing: string;
-  transport: string;
-  other: string;
-  deductions: string;
+  setup?: SalarySetup;
 };
 type ChatMessage = { id: number; direction: "incoming" | "outgoing"; text: string; sentAt: string };
 type RelationshipEmployee = { id: number; name: string; role: string; department: string };
@@ -131,6 +136,8 @@ const EMPTY_LOAN_DRAFT = {
   status: "Active" as ProfileLoan["status"],
 };
 
+// Salary inputs accept two decimal places, so prefilled amounts are rounded to the kobo.
+const kobo = (value: number) => String(Math.round(value * 100) / 100);
 const formatNaira = (value: number) =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", minimumFractionDigits: 2 }).format(value);
 
@@ -475,64 +482,21 @@ function AnnualLeaveChart({ balances }: { balances: ReadonlyArray<{ type: string
   );
 }
 
-function ManageBiodataForm({ biodata, employment, viewMode, onCancel, onSave }: {
-  biodata: Biodata;
-  employment: ReadonlyArray<readonly [string, string]>;
-  viewMode: ViewMode;
-  onCancel: () => void;
-  onSave: (biodata: Biodata) => void;
-}) {
-  const [draft, setDraft] = useState<Biodata>(biodata);
-  const update = (field: keyof Biodata, value: string) => setDraft(current => ({ ...current, [field]: value }));
-  const fieldGrid = viewMode === "mobile" ? "grid-cols-1" : "grid-cols-2";
-  return (
-    <form
-      className="grid gap-4"
-      onSubmit={event => {
-        event.preventDefault();
-        onSave(draft);
-      }}
-    >
-      <Card>
-        <SectionHead title="Employment Information" />
-        <div className={`grid gap-x-6 ${fieldGrid}`}>
-          {employment.map(([label, value]) => <ProfileField key={label} label={label} value={value} />)}
-        </div>
-      </Card>
-      <Card>
-        <SectionHead title="Employee Biodata" />
-        <div className={`grid gap-3 ${fieldGrid}`}>
-          {(["phone", "email", "birthday", "address", "gender"] as const).map(field => (
-            <label key={field} className="grid gap-1 text-[10px] font-semibold capitalize">{field}<Input required value={draft[field]} onChange={event => update(field, event.target.value)} /></label>
-          ))}
-        </div>
-      </Card>
-      <Card>
-        <SectionHead title="Social Profiles" />
-        <div className={`grid gap-3 ${fieldGrid}`}>
-          {SOCIAL_PROFILES.map(({ field, label }) => (
-            <label key={field} className="grid gap-1 text-[10px] font-semibold">
-              {label}
-              <Input type="url" value={draft[field]} onChange={event => update(field, event.target.value)} placeholder={`https://${field === "x" ? "x.com" : `${field}.com`}/profile`} />
-            </label>
-          ))}
-        </div>
-      </Card>
-      <div className="flex justify-end gap-2 rounded-2xl border border-border p-3" style={{ background: C.white }}>
-        <Button type="button" variant="outline" size="sm" onClick={onCancel}>Cancel</Button>
-        <Button type="submit" size="sm">Save Changes</Button>
-      </div>
-    </form>
-  );
-}
 
-export function EmployeeProfilePage({ employeeId, managing = false, onManage, onCloseManage, onBack, onViewEmployee, viewMode = "desktop", navigationControl, horizontalNavigation }: { employeeId: number; managing?: boolean; onManage: () => void; onCloseManage: () => void; onBack: () => void; onViewEmployee?: (employee: EmployeeProfileReference) => void; viewMode?: ViewMode; navigationControl?: React.ReactNode; horizontalNavigation?: React.ReactNode }) {
+export function EmployeeProfilePage({ employeeId, managing = false, onManage, onCloseManage, onBack, onViewEmployee, branches = [], divisions = [], businessUnits = [], departments = [], teams = [], cadres, onAssignStructures, viewMode = "desktop", navigationControl, horizontalNavigation }: { employeeId: number; managing?: boolean; onManage: () => void; onCloseManage: () => void; onBack: () => void; onViewEmployee?: (employee: EmployeeProfileReference) => void; branches?: BranchRecord[]; divisions?: DivisionRecord[]; businessUnits?: BusinessUnitRecord[]; departments?: DepartmentRecord[]; teams?: TeamRecord[]; cadres?: CadreRecord[]; onAssignStructures?: (employeeId: number, ids: { branch?: string; division?: string; businessUnit?: string; department?: string; team?: { from: string; to: string } }) => void; viewMode?: ViewMode; navigationControl?: React.ReactNode; horizontalNavigation?: React.ReactNode }) {
   const [profileMode, setProfileMode] = useState<"hr" | "manager">("hr");
   const [leaveTablePage, setLeaveTablePage] = useState(1);
   const [trainingTablePage, setTrainingTablePage] = useState(1);
   const storedReference = readEmployeeProfileReference(employeeId);
   const referenceNames = storedReference?.name.trim().split(/\s+/) ?? [];
-  const record = employeeById(employeeId);
+  // The current record, with any changes saved in this session (status, job role).
+  const employeeChanges = useEmployeeChanges();
+  const masterRecord = employeeById(employeeId);
+  const record = masterRecord ? withChanges(masterRecord, employeeChanges[employeeId]) : undefined;
+  const employeeHistory = masterRecord ? buildEmployeeHistory(masterRecord, employeeChanges[employeeId]) : [];
+  const [historyFilter, setHistoryFilter] = useState<HistoryCategory | "All">("All");
+  const [historySalaryVisible, setHistorySalaryVisible] = useState(false);
+  const shownHistory = historyFilter === "All" ? employeeHistory : employeeHistory.filter(event => event.categories.includes(historyFilter));
   const employee = record ?? {
     id: employeeId,
     firstName: referenceNames[0] || "Employee",
@@ -602,13 +566,19 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
   const [inviteSent, setInviteSent] = useState(false);
   const [currentCadre, setCurrentCadre] = useState(employee.cadre || "No Cadre");
   const [suggestedCadre, setSuggestedCadre] = useState(profileData.suggestedCadre);
+  // Cadre options come from the Cadre module when available; the cadre saved on the record follows edits made in Manage Employee.
+  const cadreNames = cadres ? [...cadres].sort((a, b) => a.level - b.level).map(cadre => cadre.name) : CADRE_NAMES;
+  const savedStep = employeeChanges[employeeId]?.details?.cadreStep ?? "";
+  const savedStepRecord = cadres?.find(cadre => cadre.name === employee.cadre)?.steps.find(step => step.name === savedStep);
+  const currentStepText = savedStepRecord ? stepLabel(savedStepRecord) : savedStep;
+  useEffect(() => { if (employee.cadre) setCurrentCadre(employee.cadre); }, [employee.cadre]);
   const [cadreSelection, setCadreSelection] = useState(CADRE_NAMES.includes(employee.cadre) ? employee.cadre : CADRE_NAMES[CADRE_NAMES.length - 1]);
   const [promotionSelection, setPromotionSelection] = useState(CADRE_NAMES.includes(profileData.suggestedCadre) ? profileData.suggestedCadre : CADRE_NAMES[0]);
   const [salaryActionStatus, setSalaryActionStatus] = useState<Record<string, string>>({});
   const [visibleSalaryFields, setVisibleSalaryFields] = useState({ monthly: false, gross: false });
   const [salarySetupOpen, setSalarySetupOpen] = useState(false);
   const [salaryConfigurations, setSalaryConfigurations] = useState<Record<number, SalaryConfiguration>>({
-    [employee.id]: {
+    [employee.id]: employeeChanges[employee.id]?.salary ?? {
       basic: profileData.salary.monthly * 0.65,
       housing: profileData.salary.monthly * 0.15,
       transport: profileData.salary.monthly * 0.1,
@@ -619,18 +589,6 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
       bank: "Access Bank",
       accountNumber: "0123456789",
     },
-  });
-  const [salaryDraft, setSalaryDraft] = useState<SalaryDraft>({
-    employeeId: String(employee.id),
-    basic: String(profileData.salary.monthly * 0.65),
-    housing: String(profileData.salary.monthly * 0.15),
-    transport: String(profileData.salary.monthly * 0.1),
-    other: String(profileData.salary.monthly * 0.1),
-    deductions: String(profileData.salary.monthly * 0.05),
-    frequency: "Monthly",
-    method: "Bank Transfer",
-    bank: "Access Bank",
-    accountNumber: "0123456789",
   });
   const [chatRecipient, setChatRecipient] = useState<{ name: string; role: string } | null>(null);
   const [conversations, setConversations] = useState<Record<string, ChatMessage[]>>({});
@@ -710,52 +668,23 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
     setChatRecipient({ name, role });
   };
 
-  const openSalarySetup = (employeeId = employee.id) => {
-    const selectedEmployee = EMPLOYEES.find(item => item.id === employeeId) ?? employee;
-    const selectedProfile = createEmployeeProfileData(selectedEmployee);
-    const existing = salaryConfigurations[employeeId] ?? {
-      basic: selectedProfile.salary.monthly * 0.65,
-      housing: selectedProfile.salary.monthly * 0.15,
-      transport: selectedProfile.salary.monthly * 0.1,
-      other: selectedProfile.salary.monthly * 0.1,
-      deductions: selectedProfile.salary.monthly * 0.05,
-      frequency: "Monthly",
-      method: "Bank Transfer",
-      bank: "Access Bank",
-      accountNumber: "",
-    };
-    setSalaryDraft({
-      employeeId: String(employeeId),
-      basic: String(existing.basic),
-      housing: String(existing.housing),
-      transport: String(existing.transport),
-      other: String(existing.other),
-      deductions: String(existing.deductions),
-      frequency: existing.frequency,
-      method: existing.method,
-      bank: existing.bank,
-      accountNumber: existing.accountNumber,
-    });
-    setSalarySetupOpen(true);
-  };
+  const openSalarySetup = () => setSalarySetupOpen(true);
 
-  const saveSalarySetup = (event: FormEvent) => {
-    event.preventDefault();
-    const selectedEmployeeId = Number(salaryDraft.employeeId);
+  // Setup Salary saves into the same salary record as before; the full setup is kept alongside it.
+  const saveSalarySetup = (result: SalarySetupResult) => {
+    const previous = currentSalary;
     const configuration: SalaryConfiguration = {
-      basic: Number(salaryDraft.basic),
-      housing: Number(salaryDraft.housing),
-      transport: Number(salaryDraft.transport),
-      other: Number(salaryDraft.other),
-      deductions: Number(salaryDraft.deductions),
-      frequency: salaryDraft.frequency,
-      method: salaryDraft.method,
-      bank: salaryDraft.bank,
-      accountNumber: salaryDraft.accountNumber,
+      ...previous,
+      ...result.monthly,
+      method: result.payment.method,
+      bank: result.payment.bank,
+      accountNumber: result.payment.accountNumber,
+      setup: result.setup,
     };
-    if (!selectedEmployeeId || Object.values(configuration).slice(0, 5).some(value => !Number.isFinite(value as number))) return;
-    setSalaryConfigurations(current => ({ ...current, [selectedEmployeeId]: configuration }));
+    saveEmployeeSalary(employee.id, configuration, previous);
+    setSalaryConfigurations(current => ({ ...current, [employee.id]: configuration }));
     setSalarySetupOpen(false);
+    toast.success(`Salary saved for ${employeeName}.`);
   };
 
   const sendMessage = () => {
@@ -838,8 +767,13 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
     accountNumber: "",
   };
   const currentMonthlyGross = currentSalary.basic + currentSalary.housing + currentSalary.transport + currentSalary.other;
-  const annualSalary = formatNaira(currentMonthlyGross * 12);
-  const monthlySalary = formatNaira(currentMonthlyGross);
+  // Other Allowances from the salary before Setup Salary (Gross). It was counted in the gross, so Setup Salary keeps it
+  // as a separate line and counts it once. Setups saved before this was kept already folded it away, so they have none.
+  const legacyOtherKobo = currentSalary.setup
+    ? (currentSalary.setup.legacyOtherMonthlyKobo !== undefined ? BigInt(currentSalary.setup.legacyOtherMonthlyKobo) : 0n)
+    : nairaToKobo(currentSalary.other);
+  const annualSalary = currentSalary.setup ? formatKobo(BigInt(currentSalary.setup.annualGrossKobo)) : formatNaira(currentMonthlyGross * 12);
+  const monthlySalary = currentSalary.setup ? formatKobo(BigInt(currentSalary.setup.monthlyGrossKobo)) : formatNaira(currentMonthlyGross);
   // Team Members are colleagues in the same team; direct reports are managed separately.
   const profileSubordinates = profileData.teammates;
   const teamPageSize = 8;
@@ -861,10 +795,6 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
   const visibleLeaveHistory = leaveYear === "All"
     ? profileData.leaves
     : profileData.leaves.filter(item => String(new Date(item.start).getFullYear()) === leaveYear);
-  const salaryDraftMonthlyGross = ["basic", "housing", "transport", "other"].reduce(
-    (total, key) => total + (Number(salaryDraft[key as keyof Pick<SalaryDraft, "basic" | "housing" | "transport" | "other">]) || 0),
-    0,
-  );
   const visibleDeductions = profileData.deductions.filter(item => !isOutsourced || item.type !== "Pension Contribution");
   const profileDiscipline = [...profileData.discipline, ...profileData.grievances];
   const filteredDiscipline = profileDiscipline.filter(item => Object.values(item).join(" ").toLowerCase().includes(disciplineSearch.toLowerCase()));
@@ -934,48 +864,81 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
     </div>
   );
 
+  // Manage Employee / Edit Record: the Add Employee form in Edit mode, prefilled with everything held for this employee.
   // Rendered in place of the profile so unsaved in-session profile changes are kept.
   if (managing) {
+    const idOf = (records: Array<{ id: string; name: string }>, name?: string) => records.find(item => item.name === name)?.id ?? "";
+    const payment = salaryConfigurations[employee.id];
+    const known: EmployeeFormValues = {
+      employeeType: isOutsourced ? "Outsourced Employee" : "Full-time Employee",
+      firstName: employee.firstName,
+      lastName: employee.lastName,
+      companyEmail: biodata.email || employee.email,
+      phone: biodata.phone,
+      gender: biodata.gender,
+      dateOfBirth: record?.dateOfBirth ?? "",
+      address: biodata.address,
+      linkedin: biodata.linkedin, facebook: biodata.facebook, instagram: biodata.instagram, tiktok: biodata.tiktok, x: biodata.x,
+      employmentDate: record?.joinDate ?? "",
+      staffId: employee.staffId && employee.staffId !== "No Staff ID" ? employee.staffId : "",
+      jobRole: employee.jobRole,
+      branch: idOf(branches, employee.branch),
+      division: idOf(divisions, record?.division),
+      businessUnit: idOf(businessUnits, record?.businessUnit),
+      ...(isOutsourced ? {} : { cadre: employee.cadre, annualSalary: String(profileData.salary.annual), pfa: profileData.pension.pfa, rsaId: profileData.pension.rsaId }),
+      bankName: payment?.bank ?? "",
+      accountNumber: payment?.accountNumber ?? "",
+    };
+    // Values saved earlier in this session take precedence; unchanged fields keep their existing values.
+    // Department and team come from the current department and team records.
+    const departmentId = departments.find(item => departmentEmployeeIds(item).includes(employeeId))?.id ?? "";
+    const teamId = teams.find(item => item.employeeIds.includes(String(employeeId)))?.id ?? "";
+    const values = { ...Object.fromEntries(Object.entries(known).filter(([, value]) => value)), ...employeeChanges[employeeId]?.details, department: departmentId, team: teamId };
     return (
-      <ManageEmployeesLayout
-        backLabel={employeeName}
-        title="Manage Employees"
-        description={`Update the biodata held for ${employeeName}.`}
-        onBack={onCloseManage}
+      <AddEmployeePage
+        branches={branches}
+        divisions={divisions}
+        businessUnits={businessUnits}
+        departments={departments}
+        teams={teams}
+        cadres={cadres}
         viewMode={viewMode}
         navigationControl={navigationControl}
         horizontalNavigation={horizontalNavigation}
-      >
-        <ManageBiodataForm
-          biodata={biodata}
-          employment={[
-            ["Employment Type", employmentTypeText],
-            ["Work Arrangement", workArrangement],
-            ["Staff ID", employee.staffId || "No Staff ID"],
-            ["Job Role", employee.jobRole || "No job role"],
-            ["Department", employee.department || "No Department"],
-            ["Branch", employee.branch || "No Branch"],
-            ["Cadre", currentCadre],
-            ["Date Joined", employee.createdAt],
-            ...(record ? [
-              ["Division", record.division],
-              ["Business Unit", record.businessUnit],
-              ["Reports To", manager?.name ?? "Not assigned"],
-              ["Onboarding", onboardingStage(record)],
-              ["Probation", profileData.probation],
-              ["Documents", record.missingDocuments.length ? `Missing: ${record.missingDocuments.join(", ")}` : record.documentStatus],
-              ["Leave Status", leaveOn(record, TODAY) ? `On ${leaveOn(record, TODAY)!.type} until ${formatDate(leaveOn(record, TODAY)!.end)}` : "Not on leave"],
-            ] as const : []),
-          ]}
-          viewMode={viewMode}
-          onCancel={onCloseManage}
-          onSave={next => {
-            setBiodata(next);
-            toast.success("Employee biodata updated.");
-            onCloseManage();
-          }}
-        />
-      </ManageEmployeesLayout>
+        onCancel={onCloseManage}
+        onComplete={onCloseManage}
+        edit={{
+          employeeName,
+          values,
+          otherTeams: teams.filter(item => item.id !== teamId && item.employeeIds.includes(String(employeeId))).map(item => item.name),
+          onSave: saved => {
+            if (record) {
+              // Department and team names are kept in step by the department and team records themselves.
+              const { departmentName: _department, teamName: _team, ...details } = saved;
+              updateEmployee(employeeId, { jobRole: saved.jobRole, details }, { department: record.department, branch: saved.branchName || record.branch });
+              onAssignStructures?.(employeeId, {
+                branch: saved.branch, division: saved.division, businessUnit: saved.businessUnit,
+                ...(saved.department && saved.department !== departmentId ? { department: saved.department } : {}),
+                ...(saved.team && saved.team !== teamId ? { team: { from: teamId, to: saved.team } } : {}),
+              });
+            }
+            setBiodata(current => ({
+              ...current,
+              email: saved.companyEmail || current.email,
+              phone: saved.phone || current.phone,
+              gender: saved.gender || current.gender,
+              address: saved.address ?? current.address,
+              birthday: saved.dateOfBirth ? formatDate(saved.dateOfBirth) : current.birthday,
+              linkedin: saved.linkedin ?? "", facebook: saved.facebook ?? "", instagram: saved.instagram ?? "", tiktok: saved.tiktok ?? "", x: saved.x ?? "",
+            }));
+            if ((saved.bankName || saved.accountNumber) && payment) {
+              const updated = { ...payment, bank: saved.bankName || payment.bank, accountNumber: saved.accountNumber || payment.accountNumber };
+              saveEmployeeSalary(employee.id, updated, payment);
+              setSalaryConfigurations(current => ({ ...current, [employee.id]: updated }));
+            }
+          },
+        }}
+      />
     );
   }
 
@@ -1147,9 +1110,60 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
           )}
           {activeTab === "history" && (
             <div className="mt-2">
-              {profileActivities.map(([activity, details]) => (
-                <ProfileField key={activity} label={activity} value={details} />
-              ))}
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px]" style={{ color: C.tertiary400 }}>Recorded changes at this company, newest first, with effective dates.</p>
+                {employeeHistory.some(event => event.salary) && (
+                  <button type="button" onClick={() => setHistorySalaryVisible(value => !value)} className="inline-flex items-center gap-1 text-[10px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded" style={{ color: C.tertiary400 }} aria-pressed={historySalaryVisible}>
+                    {historySalaryVisible ? <EyeOff className="size-3" /> : <Eye className="size-3" />} {historySalaryVisible ? "Hide salary amounts" : "Show salary amounts"}
+                  </button>
+                )}
+              </div>
+              <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter employee history">
+                {(["All", ...HISTORY_CATEGORIES] as const).map(category => {
+                  const count = category === "All" ? employeeHistory.length : employeeHistory.filter(event => event.categories.includes(category)).length;
+                  const selected = historyFilter === category;
+                  return (
+                    <button key={category} type="button" aria-pressed={selected} onClick={() => setHistoryFilter(category)}
+                      className="rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      style={selected ? { background: "var(--ov-lead, var(--c-purple))", borderColor: "var(--ov-lead, var(--c-purple))", color: "#fff" } : { borderColor: "var(--c-border-solid)", color: C.tertiary400 }}>
+                      {category} <span className="tabular-nums opacity-80">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {shownHistory.length === 0 ? (
+                <p className="py-4 text-[11px]" style={{ color: C.tertiary400 }}>
+                  {historyFilter === "All" ? "No history is recorded for this employee." : `No ${historyFilter.toLowerCase()} changes are on record for this employee.`}
+                </p>
+              ) : (
+                <ol className="grid gap-0" aria-label="Employee history">
+                  {shownHistory.map((event, index) => {
+                    const latest = index === 0;
+                    return (
+                      <li key={event.date + "-" + event.title + "-" + index} className="relative border-l-2 pb-4 pl-4 last:pb-1" style={{ borderColor: latest ? "var(--ov-lead, var(--c-purple))" : "var(--c-border-solid)" }}>
+                        <span className="absolute -left-[5px] top-1 size-2 rounded-full" style={{ background: latest ? "var(--ov-lead, var(--c-purple))" : "var(--c-border-solid)" }} aria-hidden="true" />
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <span className="text-[12px] font-semibold" style={{ color: C.tertiary400 }}>{event.title}</span>
+                          <span className="text-[10px] tabular-nums" style={{ color: C.tertiary400 }}>Effective {formatDate(event.date)}</span>
+                        </div>
+                        {event.details.map(detail => (
+                          <div key={detail} className="text-[10px]" style={{ color: C.tertiary400 }}>{detail}</div>
+                        ))}
+                        {event.salary && (
+                          <div className="text-[10px] tabular-nums" style={{ color: C.tertiary400 }}>
+                            {historySalaryVisible ? `${formatNaira(event.salary.from)} to ${formatNaira(event.salary.to)}` : "₦ •••••• to ₦ ••••••"}
+                          </div>
+                        )}
+                        {event.categories.length > 0 && (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {event.categories.map(category => <span key={category} className="rounded-full border border-border px-1.5 text-[8px]" style={{ color: C.tertiary400 }}>{category}</span>)}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
             </div>
           )}
         </Card>
@@ -1309,9 +1323,13 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
                   ])} />
               )}
               {compensationTab === "benefits" && <DataTable fullWidth columns={["Reference Number", "Benefit", "Amount", "Date", "Status"]} rows={profileData.benefits.map(item => [item.reference, item.name, formatNaira(item.amount), item.date, <Status key={item.reference} value={item.status} />])} />}
+              {compensationTab === "benefits" && <ProfileCompensationRecords kind="benefits" employeeId={employee.id} />}
               {compensationTab === "bonuses" && <DataTable fullWidth columns={["Reference Number", "Bonus", "Amount", "Date", "Status"]} rows={profileData.bonuses.map(item => [item.reference, item.type, formatNaira(item.amount), item.date, <Status key={item.reference} value={item.status} />])} />}
+              {compensationTab === "bonuses" && <ProfileCompensationRecords kind="bonuses" employeeId={employee.id} />}
               {compensationTab === "deductions" && <DataTable fitContainer allowWidthToggle={false} columns={["Reference Number", "Deduction", "Amount", "Date", "Status"]} rows={visibleDeductions.map(item => [item.reference, item.type, formatNaira(item.amount), item.date, <Status key={item.reference} value={item.status} />])} />}
+              {compensationTab === "deductions" && <ProfileCompensationRecords kind="deductions" employeeId={employee.id} />}
               {compensationTab === "taxRelief" && !vendorPaidTab && <DataTable fullWidth columns={["Relief Type", "Amount", "Status"]} rows={profileData.taxReliefs.map(item => [item.type, formatNaira(item.amount), <Status key={item.type} value={item.status} />])} />}
+              {compensationTab === "taxRelief" && !vendorPaidTab && <ProfileCompensationRecords kind="tax-relief" employeeId={employee.id} />}
             </Card>}
             <Card className="h-full min-w-0">
               <SectionHead title="Cadre" action={<ActionDropdown label="Cadre actions" items={[
@@ -1319,6 +1337,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
                 { label: "Promote Employee", icon: UserCheck, onSelect: () => setQuickPanel("promotion") },
               ]} />} />
               <InfoRow label="Current Cadre" value={currentCadre} />
+              {currentStepText && currentCadre === employee.cadre && <InfoRow label="Cadre Step" value={currentStepText} />}
               <InfoRow label="Suggested Cadre" value={suggestedCadre} />
             </Card>
             </div>
@@ -1495,57 +1514,16 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
 
       {deleteState && <Modal title="Confirm Delete" onClose={() => setDeleteState(null)} width={440}><div className="flex gap-3"><AlertTriangle style={{ color: S.error }} /><p className="text-xs">Delete <strong>{deleteState.label}</strong>? This action cannot be undone.</p></div><div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => setDeleteState(null)}>Cancel</Button><Button variant="destructive" onClick={confirmDelete}>Delete</Button></div></Modal>}
       {detail && <Modal title={detail.title} onClose={() => setDetail(null)} width={480}>{detail.rows.map(([label, value]) => <InfoRow key={label} label={label} value={value} />)}</Modal>}
-      {salarySetupOpen && (
-        <Modal title="Set Up Salary" onClose={() => setSalarySetupOpen(false)} width={680}>
-          <form className="grid gap-4" onSubmit={saveSalarySetup}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {([
-                ["basic", "Monthly Basic Salary"],
-                ["housing", "Housing Allowance"],
-                ["transport", "Transport Allowance"],
-                ["other", "Other Allowances"],
-                ["deductions", "Monthly Deductions"],
-              ] as const).map(([field, label]) => (
-                <label key={field} className="grid gap-1 text-[10px] font-semibold">
-                  {label}
-                  <Input required type="number" min="0" step="0.01" value={salaryDraft[field]} onChange={event => setSalaryDraft(current => ({ ...current, [field]: event.target.value }))} />
-                </label>
-              ))}
-              <label className="grid gap-1 text-[10px] font-semibold">
-                Payment Frequency
-                <Select value={salaryDraft.frequency} onValueChange={value => setSalaryDraft(current => ({ ...current, frequency: value }))}>
-                  <SelectTrigger className="bg-white"><SelectValue /></SelectTrigger>
-                  <SelectContent className="bg-white font-['Poppins']"><SelectItem value="Monthly">Monthly</SelectItem><SelectItem value="Biweekly">Biweekly</SelectItem></SelectContent>
-                </Select>
-              </label>
-              <label className="grid gap-1 text-[10px] font-semibold">
-                Payment Method
-                <Select value={salaryDraft.method} onValueChange={value => setSalaryDraft(current => ({ ...current, method: value }))}>
-                  <SelectTrigger className="bg-white"><SelectValue /></SelectTrigger>
-                  <SelectContent className="bg-white font-['Poppins']"><SelectItem value="Bank Transfer">Bank Transfer</SelectItem><SelectItem value="Payroll Wallet">Payroll Wallet</SelectItem></SelectContent>
-                </Select>
-              </label>
-              <label className="grid gap-1 text-[10px] font-semibold">
-                Bank
-                <Input required value={salaryDraft.bank} onChange={event => setSalaryDraft(current => ({ ...current, bank: event.target.value }))} placeholder="Enter bank name" />
-              </label>
-              <label className="grid gap-1 text-[10px] font-semibold">
-                Account Number
-                <Input required inputMode="numeric" value={salaryDraft.accountNumber} onChange={event => setSalaryDraft(current => ({ ...current, accountNumber: event.target.value.replace(/\D/g, "").slice(0, 10) }))} placeholder="10-digit account number" />
-              </label>
-            </div>
-            <div className="grid gap-2 rounded-xl border border-border p-3 sm:grid-cols-3">
-              <InfoRow label="Monthly Gross" value={formatNaira(salaryDraftMonthlyGross)} />
-              <InfoRow label="Monthly Net" value={formatNaira(Math.max(0, salaryDraftMonthlyGross - (Number(salaryDraft.deductions) || 0)))} />
-              <InfoRow label="Annual Gross" value={formatNaira(salaryDraftMonthlyGross * 12)} />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setSalarySetupOpen(false)}>Cancel</Button>
-              <Button type="submit">Save Salary</Button>
-            </div>
-          </form>
-        </Modal>
-      )}
+      <SetupSalaryDialog
+        open={salarySetupOpen}
+        employeeName={employeeName}
+        setup={currentSalary.setup}
+        fallback={{ basic: kobo(currentSalary.basic), housing: kobo(currentSalary.housing), transport: kobo(currentSalary.transport) }}
+        legacyOtherKobo={legacyOtherKobo}
+        payment={{ method: currentSalary.method, bank: currentSalary.bank, accountNumber: currentSalary.accountNumber }}
+        onOpenChange={setSalarySetupOpen}
+        onSave={saveSalarySetup}
+      />
       {chatRecipient && (
         <Modal title="Employee Message" onClose={() => setChatRecipient(null)} width={520}>
           <div className="mb-4 flex items-center gap-3 border-b border-border pb-4">
@@ -1801,7 +1779,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
         <Modal title="Manage Current Cadre" onClose={() => setQuickPanel(null)} width={480}>
           <InfoRow label="Current Cadre" value={currentCadre} />
           <label className="mt-4 grid gap-1 text-[10px] font-semibold">Select Cadre
-            <Select value={cadreSelection} onValueChange={setCadreSelection}><SelectTrigger className="bg-white"><SelectValue /></SelectTrigger><SelectContent className="bg-white font-['Poppins']">{CADRE_NAMES.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
+            <Select value={cadreSelection} onValueChange={setCadreSelection}><SelectTrigger className="bg-white"><SelectValue /></SelectTrigger><SelectContent className="bg-white font-['Poppins']">{cadreNames.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
           </label>
           <div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => setQuickPanel(null)}>Cancel</Button><Button onClick={() => { setCurrentCadre(cadreSelection); setQuickPanel(null); }}>Save Cadre</Button></div>
         </Modal>
@@ -1811,7 +1789,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
           <InfoRow label="Current Cadre" value={currentCadre} />
           <InfoRow label="Suggested Cadre" value={suggestedCadre} />
           <label className="mt-4 grid gap-1 text-[10px] font-semibold">Promotion Cadre
-            <Select value={promotionSelection} onValueChange={setPromotionSelection}><SelectTrigger className="bg-white"><SelectValue /></SelectTrigger><SelectContent className="bg-white font-['Poppins']">{CADRE_NAMES.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
+            <Select value={promotionSelection} onValueChange={setPromotionSelection}><SelectTrigger className="bg-white"><SelectValue /></SelectTrigger><SelectContent className="bg-white font-['Poppins']">{cadreNames.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
           </label>
           <div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => setQuickPanel(null)}>Cancel</Button><Button onClick={() => { setCurrentCadre(promotionSelection); setSuggestedCadre("No Suggestion"); setQuickPanel(null); }}>Promote</Button></div>
         </Modal>

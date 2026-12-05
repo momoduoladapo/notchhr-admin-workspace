@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { BackButton } from "./components/BackButton";
 import {
   Search, ChevronDown, ChevronRight,
@@ -6,7 +6,7 @@ import {
   Upload, Users, UserPlus, Building2, CreditCard,
   CheckCircle2, XCircle, FileSpreadsheet, Edit3, X,
   AlertTriangle, CheckCheck, DollarSign, FileText,
-  LayoutList, LayoutGrid, Filter,
+  LayoutList, LayoutGrid, Filter, Briefcase,
 } from "lucide-react";
 import { C, S, type ViewMode } from "./tokens";
 import { TableSkeleton } from "@/components/ui/LoadingSkeleton";
@@ -17,6 +17,9 @@ import { EmployeeAvatar } from "./components/EmployeeAvatar";
 import { EMPLOYEES, FORMER_EMPLOYEES, type Employee } from "./workforce";
 import { categoryLabel, employmentTypeOf } from "./employmentType";
 import { MODULE_THEME_SCOPE } from "./components/interactionTheme";
+import { InfoTip } from "./components/InfoTip";
+import { setEmployeeStatus, useEmployees } from "./employeeStore";
+import type { DepartmentRecord } from "./departments";
 import {
   Select,
   SelectContent,
@@ -213,6 +216,7 @@ function SuccessState({ msg, onClose }: { msg: string; onClose: () => void }) {
 
 // ─── Menu configs ──────────────────────────────────────────────────────────────
 const BULK_ITEMS: DItem[] = [
+  { label: "Add to department",                      group: "Employee assignment",    icon: Briefcase       },
   { label: "Add to branch",                          group: "Employee assignment",    icon: Building2       },
   { label: "Add to team",                            group: "Employee assignment",    icon: Users           },
   { label: "Add to salary scheme",                   group: "Employee assignment",    icon: DollarSign      },
@@ -233,7 +237,7 @@ const ACTION_ITEMS: DItem[] = [
   { label: "upload custom salary", group: "Salary",  icon: DollarSign },
 ];
 
-type ModalKind = "add-branch"|"add-team"|"add-salary"|"assign-license"|"verify-bank"|"confirm"|"activate"|"deactivate"|"validate-rsa"|"import"|"bulk-edit"|"upload-salary"|"success"|null;
+type ModalKind = "add-department"|"add-branch"|"add-team"|"add-salary"|"assign-license"|"verify-bank"|"confirm"|"activate"|"deactivate"|"validate-rsa"|"import"|"bulk-edit"|"upload-salary"|"success"|null;
 type EmployeeFilterKey =
   | "status"
   | "gender"
@@ -278,8 +282,23 @@ const COMPACT_COL_W: Record<string, number> = {
   annualSalary: 90, category: 56, actions: 36,
 };
 
+// Rows per page. Larger pages are for reviewing or bulk-selecting many employees at once.
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 200, 500];
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
-export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMode = "desktop", navigationControl, horizontalNavigation }: { onBack: () => void; onViewProfile?: (id: number) => void; onAddEmployee?: () => void; viewMode?: ViewMode; navigationControl?: React.ReactNode; horizontalNavigation?: React.ReactNode }) {
+export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManageEmployee, departments, onAssignDepartment, viewMode = "desktop", navigationControl, horizontalNavigation }: { onBack: () => void; onViewProfile?: (id: number) => void; onAddEmployee?: () => void; onManageEmployee?: (id: number) => void; departments?: DepartmentRecord[]; onAssignDepartment?: (employeeIds: number[], departmentId: string) => void; viewMode?: ViewMode; navigationControl?: React.ReactNode; horizontalNavigation?: React.ReactNode }) {
+  // Current employees with any session changes (status, job role), and their department from the Department records.
+  const currentEmployees = useEmployees();
+  const departmentByEmployee = useMemo(() => {
+    const map = new Map<number, string>();
+    if (!departments) return map;
+    departments.forEach(department => {
+      const ids = department.employeeIds ?? currentEmployees.filter(employee => employee.department.toLowerCase() === department.name.toLowerCase()).map(employee => employee.id);
+      ids.forEach(id => { if (!map.has(id)) map.set(id, department.name); });
+    });
+    return map;
+  }, [departments, currentEmployees]);
+  const employees = useMemo(() => departments ? currentEmployees.map(employee => ({ ...employee, department: departmentByEmployee.get(employee.id) ?? "" })) : currentEmployees, [currentEmployees, departments, departmentByEmployee]);
   const [search, setSearch]         = useState(() => sessionStorage.getItem("notchhr-all-employees-search") ?? "");
   const [selected, setSelected]     = useState<number[]>([]);
   const [rowMenu, setRowMenu]       = useState<number|null>(null);
@@ -291,6 +310,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
   const [salaryFile, setSalaryFile] = useState<File|null>(null);
   const [bulkDept, setBulkDept]     = useState("");
   const [bulkBranch, setBulkBranch] = useState("");
+  const [bulkDepartmentId, setBulkDepartmentId] = useState("");
   const [noSelWarn, setNoSelWarn]   = useState(false);
   const [viewLayout, setViewLayout] = useState<"list"|"grid">(() => sessionStorage.getItem("notchhr-all-employees-layout") === "grid" ? "grid" : "list");
   const [gridSelectionMode, setGridSelectionMode] = useState(false);
@@ -307,7 +327,12 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
     const stored = Number(sessionStorage.getItem("notchhr-all-employees-page"));
     return Number.isFinite(stored) && stored > 0 ? stored : 1;
   });
-  const PAGE_SIZE = 10;
+  const [pageSize, setPageSizeState] = useState(() => {
+    const stored = Number(sessionStorage.getItem("notchhr-all-employees-page-size"));
+    return PAGE_SIZE_OPTIONS.includes(stored) ? stored : 10;
+  });
+  const setPageSize = (size: number) => { setPageSizeState(size); setCurrentPage(1); sessionStorage.setItem("notchhr-all-employees-page-size", String(size)); };
+  const PAGE_SIZE = pageSize;
   const [sortKey, setSortKey]   = useState<string>("");
   const [sortDir, setSortDir]   = useState<"asc"|"desc">("asc");
 
@@ -366,7 +391,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
 
   // The directory lists current employees. Choosing a leaver status (for example
   // Resigned) under Termination Status lists former employees instead.
-  const directory = FORMER_EMPLOYEES.some(e => e.terminationStatus === employeeFilters.terminationStatus) ? FORMER_EMPLOYEES : EMPLOYEES;
+  const directory = FORMER_EMPLOYEES.some(e => e.terminationStatus === employeeFilters.terminationStatus) ? FORMER_EMPLOYEES : employees;
   const filtered = directory.filter(e => {
     const q = search.toLowerCase();
     const matchQ = !q
@@ -385,7 +410,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
   });
   const employeeFilterOptions = EMPLOYEE_FILTER_META.reduce((options, { key }) => ({
     ...options,
-    [key]: [...new Set((key === "terminationStatus" ? [...EMPLOYEES, ...FORMER_EMPLOYEES] : EMPLOYEES).map(employee => employee[key as keyof typeof employee]).filter(Boolean).map(String))].sort(),
+    [key]: [...new Set((key === "terminationStatus" ? [...employees, ...FORMER_EMPLOYEES] : employees).map(employee => employee[key as keyof typeof employee]).filter(Boolean).map(String))].sort(),
   }), {} as Record<EmployeeFilterKey, string[]>);
   const activeEmployeeFilterCount = EMPLOYEE_FILTER_META.filter(({ key }) => employeeFilters[key] !== "All").length;
 
@@ -403,6 +428,35 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
   const safePage   = Math.min(currentPage, totalPages);
   const pageRows   = sorted.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
+  // One pager for the list, full-width and grid views: rows per page, position and page controls.
+  const renderPager = (variant: "table" | "grid") => (
+    <div className={`flex flex-wrap items-center justify-between gap-3 ${variant === "grid" ? "mt-3 px-1" : "px-4 py-3 border-t border-border"}`}>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-[10px]" style={{ color: C.tertiary400 }}>
+          Rows per page
+          <Select value={String(pageSize)} onValueChange={value => setPageSize(Number(value))}>
+            <SelectTrigger size="sm" className="h-7 w-[76px] text-[10px]" aria-label="Rows per page"><SelectValue /></SelectTrigger>
+            <SelectContent className="font-['Poppins']">{PAGE_SIZE_OPTIONS.map(option => <SelectItem key={option} value={String(option)}>{option}</SelectItem>)}</SelectContent>
+          </Select>
+        </label>
+        <span className="text-[10px]" style={{ color: C.tertiary400 }}>
+          Showing {isLoadingData ? "…" : `${sorted.length ? (safePage - 1) * PAGE_SIZE + 1 : 0}–${Math.min(safePage * PAGE_SIZE, sorted.length)} of ${sorted.length}`} employees
+        </span>
+      </div>
+      <div className="flex items-center gap-2">
+        <button disabled={safePage <= 1} onClick={() => setCurrentPage(p => Math.max(1, p - 1))} aria-label="Previous employee page"
+          className="w-7 h-7 rounded-lg flex items-center justify-center border transition-colors disabled:opacity-40" style={{ background: C.purple100, borderColor: C.purple200 }}>
+          <ChevronLeft size={13} style={{ color: "var(--ov-lead, var(--c-purple))" }} />
+        </button>
+        <span className="text-[11px] font-semibold px-2" style={{ color: C.tertiary400 }}>{safePage} of {totalPages}</span>
+        <button disabled={safePage >= totalPages} onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} aria-label="Next employee page"
+          className="w-7 h-7 rounded-lg flex items-center justify-center border transition-colors disabled:opacity-40" style={{ background: C.purple100, borderColor: C.purple200 }}>
+          <ChevronRight size={13} style={{ color: "var(--ov-lead, var(--c-purple))" }} />
+        </button>
+      </div>
+    </div>
+  );
+
   const toggleSort = (key: string) => {
     if (sortKey === key) setSortDir(d => d === "asc" ? "desc" : "asc");
     else { setSortKey(key); setSortDir("asc"); }
@@ -414,7 +468,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
     : setSelected(s => [...new Set([...s, ...pageRows.map(e => e.id)])]);
   const toggle = (id: number) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
 
-  const close = () => { setModal(null); setModalMsg(""); setLoading(false); setImportFile(null); setSalaryFile(null); setBulkDept(""); setBulkBranch(""); };
+  const close = () => { setModal(null); setModalMsg(""); setLoading(false); setImportFile(null); setSalaryFile(null); setBulkDept(""); setBulkBranch(""); setBulkDepartmentId(""); };
   const succeed = (msg: string) => { setLoading(false); setModal("success"); setModalMsg(msg); };
   const confirm = (msg: string) => { setLoading(true); setTimeout(() => succeed(msg), 900); };
   const needSel = () => { setNoSelWarn(true); setTimeout(() => setNoSelWarn(false), 2500); };
@@ -423,11 +477,18 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
   const overallColumns = viewMode === "desktop"
     ? "repeat(4, minmax(0, 1fr))"
     : "repeat(2, minmax(0, 1fr))";
+  // Overall figures: current employees only (exited employees are not on this list). Active + Inactive always equals Total Employees. Selecting a card filters the list.
+  const onboarded = employees.length;
+  const activeTotal = employees.filter(employee => employee.status === "Active Employee").length;
+  const inactiveTotal = onboarded - activeTotal;
+  const completeProfiles = employees.filter(employee => employee.profile === 100).length;
+  const share = (value: number) => (onboarded ? `${((value / onboarded) * 100).toFixed(1)}%` : "0%");
+  const fulltimeTotal = employees.filter(employee => employee.category === "Fulltime").length;
   const employeeStats = [
-    { label: "Total Employees", value: EMPLOYEES.length, icon: Users, background: C.purple100, color: "var(--ov-lead, var(--c-purple))" },
-    { label: "Active Employees", value: EMPLOYEES.filter(employee => employee.status === "Active Employee").length, icon: CheckCircle2, background: S.success50, color: S.success },
-    { label: "Inactive Employees", value: EMPLOYEES.filter(employee => employee.status === "Inactive Employee").length, icon: XCircle, background: S.error50, color: S.error },
-    { label: "Complete Profiles", value: EMPLOYEES.filter(employee => employee.profile === 100).length, icon: CheckCheck, background: S.info50, color: S.info },
+    { label: "Total Employees", value: onboarded, icon: Users, sub: `${fulltimeTotal} Fulltime · ${onboarded - fulltimeTotal} Outsourced`, info: "Current employees, active or temporarily inactive. Employees who have exited are not included.", filter: "All" },
+    { label: "Active Employees", value: activeTotal, icon: CheckCircle2, sub: `${share(activeTotal)} of employees`, info: "Employees with system access who count towards department, branch and team headcounts.", filter: "Active Employee" },
+    { label: "Inactive Employees", value: inactiveTotal, icon: XCircle, sub: `${share(inactiveTotal)} of employees`, info: "Employees whose access is paused. They are not counted in organisational headcounts.", filter: "Inactive Employee" },
+    { label: "Complete Profiles", value: completeProfiles, icon: CheckCheck, sub: `${onboarded - completeProfiles} profiles need attention`, info: "Employees whose profile information is 100% complete.", filter: null },
   ];
 
   const handleBulk = (item: DItem) => {
@@ -435,7 +496,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
     if (item.label === "Custom salary template for ivory coast") { downloadXlsx("notchhr-salary-template-ivory-coast.xlsx"); return; }
     if (n === 0) { needSel(); return; }
     const map: Record<string, ModalKind> = {
-      "Add to branch": "add-branch", "Add to team": "add-team", "Add to salary scheme": "add-salary",
+      "Add to department": "add-department", "Add to branch": "add-branch", "Add to team": "add-team", "Add to salary scheme": "add-salary",
       "Assign license": "assign-license", "Verify bank accounts": "verify-bank", "Confirm employees": "confirm",
       "Activate Employees": "activate", "Deactivate Employees": "deactivate", "Validate RSA": "validate-rsa",
     };
@@ -485,20 +546,30 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
             </Button>
           </div>
 
-          <section className="rounded-2xl border border-border p-3 mb-3 flex-shrink-0" style={{ background: C.white }}>
-            <div className="text-[12px] font-bold mb-3" style={{ color: C.tertiary400 }}>Overall</div>
-            <div className="grid gap-2.5" style={{ gridTemplateColumns: overallColumns }}>
-              {employeeStats.map(stat => (
-                <div key={stat.label} className="rounded-xl border border-border p-3 flex items-center gap-3" style={{ background: C.tertiary50 }}>
-                  <div className="size-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: stat.background }}>
-                    <stat.icon size={16} style={{ color: stat.color }} />
+          <section className="flex-shrink-0" aria-label="Overall">
+            <div className="grid gap-1.5" style={{ gridTemplateColumns: overallColumns }}>
+              {employeeStats.map(stat => {
+                const selectedFilter = stat.filter !== null && employeeFilters.status === stat.filter;
+                return (
+                  <div key={stat.label} className="relative min-h-28 min-w-0 rounded-[4px] border bg-white p-3 transition-colors hover:border-primary/30" style={{ borderColor: selectedFilter && stat.filter !== "All" ? "var(--ov-lead, var(--c-purple))" : "var(--c-border-solid)" }}>
+                    {stat.filter !== null && (
+                      <button type="button" className="absolute inset-0 cursor-pointer rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-pressed={selectedFilter} aria-label={`${stat.label}: ${stat.value}. ${stat.filter === "All" ? "Show all employees" : `Show ${stat.label.toLowerCase()} only`}`}
+                        onClick={() => setEmployeeFilters(current => ({ ...current, status: stat.filter === "All" || current.status === stat.filter ? "All" : stat.filter! }))} />
+                    )}
+                    <span className="pointer-events-none flex h-full flex-col justify-between gap-1">
+                      <span className="flex items-center gap-1 text-[11px] font-semibold leading-tight" style={{ color: C.tertiary400 }}>
+                        {stat.label}<span className="pointer-events-auto relative z-10 inline-flex"><InfoTip label={stat.label}>{stat.info}</InfoTip></span>
+                      </span>
+                      <span className="flex items-center justify-between gap-2">
+                        <strong className="text-[24px] leading-none" style={{ color: C.tertiary400 }}>{stat.value.toLocaleString()}</strong>
+                        <span className="flex size-7 flex-shrink-0 items-center justify-center rounded-md bg-muted"><stat.icon className="size-4" style={{ color: C.tertiary400 }} /></span>
+                      </span>
+                      <span className="block text-[10px] font-medium leading-tight" style={{ color: C.tertiary400 }}>{stat.sub}</span>
+                    </span>
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-[18px] font-bold leading-none mb-1.5" style={{ color: C.tertiary400 }}>{stat.value}</div>
-                    <div className="text-[9px] font-medium leading-snug" style={{ color: C.tertiary400 }}>{stat.label}</div>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
 
@@ -651,20 +722,21 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
 
             if (isC) {
               const compactHeaders = [
-                { key: "firstName", label: "Employee", width: "20%" },
-                { key: "email", label: "Email", width: "20%" },
-                { key: "jobRole", label: "Job Title", width: "14%" },
-                { key: "category", label: "Employment Type", width: "11%" },
-                { key: "department", label: "Department", width: "12%" },
-                { key: "branch", label: "Work Location", width: "11%" },
-                { key: "status", label: "Status", width: "8%" },
+                { key: "firstName", label: "Employee", width: "18%" },
+                { key: "staffId", label: "Staff ID", width: "9%" },
+                { key: "email", label: "Email", width: "18%" },
+                { key: "jobRole", label: "Job Title", width: "13%" },
+                { key: "category", label: "Employment Type", width: "10%" },
+                { key: "department", label: "Department", width: "11%" },
+                { key: "branch", label: "Work Location", width: "10%" },
+                { key: "status", label: "Status", width: "7%" },
                 { key: "actions", label: "Actions", width: "4%" },
               ];
 
               return (
                 <div className="rounded-2xl border border-border overflow-hidden flex-shrink-0" style={{ background: "var(--c-white)" }}>
                   <div className="overflow-x-auto">
-                    <table className="w-full border-collapse table-fixed" style={{ minWidth: 780 }}>
+                    <table className="w-full border-collapse table-fixed" style={{ minWidth: 880 }}>
                       <colgroup>
                         {compactHeaders.map(header => <col key={header.key} style={{ width: header.width }} />)}
                       </colgroup>
@@ -696,10 +768,10 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                       </thead>
                       <tbody>
                         {isLoadingData ? (
-                          <TableSkeleton rows={5} cols={8} />
+                          <TableSkeleton rows={5} cols={9} />
                         ) : pageRows.length === 0 ? (
                           <tr>
-                            <td colSpan={8} className="px-4 py-12 text-center text-[12px]" style={{ color: C.tertiary400 }}>
+                            <td colSpan={9} className="px-4 py-12 text-center text-[12px]" style={{ color: C.tertiary400 }}>
                               No employees match your search.
                             </td>
                           </tr>
@@ -742,6 +814,9 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                                     </div>
                                   </div>
                                 </div>
+                              </td>
+                              <td className="px-3 py-2.5 text-[10px]">
+                                <div className="truncate tabular-nums" style={{ color: C.tertiary400 }} title={emp.staffId || "No Staff ID"}><Cell value={emp.staffId} /></div>
                               </td>
                               <td className="px-3 py-2.5 text-[10px]">
                                 <div className="truncate" style={{ color: C.tertiary400 }} title={emp.email}>
@@ -788,7 +863,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                                         <button
                                           className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted"
                                           style={{ color: C.tertiary400 }}
-                                          onClick={() => setRowMenu(null)}
+                                          onClick={() => { setRowMenu(null); onManageEmployee?.(emp.id); }}
                                         >
                                           <Edit3 size={12} style={{ color: C.tertiary400 }} /> Edit Record
                                         </button>
@@ -804,30 +879,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                     </table>
                   </div>
 
-                  <div className="flex items-center justify-between px-4 py-3 border-t border-border">
-                    <span className="text-[10px]" style={{ color: C.tertiary400 }}>
-                      Showing {isLoadingData ? "…" : `${Math.min((safePage - 1) * PAGE_SIZE + 1, sorted.length)}–${Math.min(safePage * PAGE_SIZE, sorted.length)} of ${sorted.length}`} employees
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        disabled={safePage <= 1}
-                        onClick={() => setCurrentPage(page => Math.max(1, page - 1))}
-                        className="w-7 h-7 rounded-lg flex items-center justify-center border border-border transition-colors hover:bg-muted disabled:opacity-40"
-                        aria-label="Previous employee page"
-                      >
-                        <ChevronLeft size={13} style={{ color: C.tertiary400 }} />
-                      </button>
-                      <span className="text-[11px] font-semibold px-2" style={{ color: C.tertiary400 }}>{safePage} of {totalPages}</span>
-                      <button
-                        disabled={safePage >= totalPages}
-                        onClick={() => setCurrentPage(page => Math.min(totalPages, page + 1))}
-                        className="w-7 h-7 rounded-lg flex items-center justify-center border border-border transition-colors hover:bg-muted disabled:opacity-40"
-                        aria-label="Next employee page"
-                      >
-                        <ChevronRight size={13} style={{ color: C.tertiary400 }} />
-                      </button>
-                    </div>
-                  </div>
+                  {renderPager("table")}
                 </div>
               );
             }
@@ -836,6 +888,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
               { key: "selection", width: 28 },
               { key: "firstName", width: 104 },
               { key: "lastName", width: 88 },
+              { key: "staffId", width: 94 },
               { key: "email", width: 178 },
               { key: "type", width: 68 },
               { key: "jobRole", width: 176 },
@@ -849,7 +902,6 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
               { key: "terminationStatus", width: 94 },
               { key: "annualSalary", width: 108 },
               { key: "category", width: 78 },
-              { key: "staffId", width: 94 },
               { key: "createdAt", width: 98 },
               { key: "actions", width: 40 },
             ];
@@ -884,6 +936,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
 
                         {[
                           { k: "lastName",     label: "Last Name"     },
+                          { k: "staffId",      label: "Staff ID"      },
                           { k: "email",        label: "Email"         },
                           { k: "type",         label: "Type"          },
                           { k: "jobRole",      label: "Job Role"      },
@@ -897,7 +950,6 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                           { k: "terminationStatus", label: "Termination" },
                           { k: "annualSalary", label: "Annual Salary" },
                           { k: "category",     label: "Category"      },
-                          { k: "staffId",      label: "Employee ID"   },
                           { k: "createdAt",    label: "Date Joined"   },
                         ].map(({ k, label }) => (
                           <th key={k} className={`${pad} text-left text-[10px] font-bold uppercase tracking-normal whitespace-nowrap cursor-pointer select-none`}
@@ -957,12 +1009,13 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                               </div>
                             </td>
 
-                            <td className={`${pad} text-[11px]`} style={{ color: C.tertiary, ...trunc }} title={emp.lastName}>{emp.lastName}</td>
+                            <td className={`${pad} text-[11px]`} style={{ color: C.tertiary400, ...trunc }} title={emp.lastName}>{emp.lastName}</td>
+                            <td className={`${pad} text-[11px] tabular-nums`} style={{ color: C.tertiary400, ...trunc }}>{emp.staffId}</td>
                             <td className={`${pad} text-[11px]`} style={{ color: C.tertiary400, ...trunc }} title={emp.email}>{emp.email}</td>
                             <td className={`${pad} text-[11px]`} style={trunc}>
                               <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold" style={{ background: C.purple100, color: "var(--ov-lead, var(--c-purple))" }}>{emp.type}</span>
                             </td>
-                            <td className={`${pad} text-[11px]`} style={{ color: C.tertiary, ...trunc }} title={emp.jobRole || "—"}><Cell value={emp.jobRole} /></td>
+                            <td className={`${pad} text-[11px]`} style={{ color: C.tertiary400, ...trunc }} title={emp.jobRole || "—"}><Cell value={emp.jobRole} /></td>
                             <td className={`${pad} text-[11px]`} style={trunc} title={emp.team || "—"}><Cell value={emp.team} /></td>
                             <td className={`${pad} text-[11px]`} style={trunc} title={emp.cadre || "—"}><Cell value={emp.cadre} /></td>
                             <td className={`${pad} text-[11px]`} style={trunc} title={emp.department || "—"}><Cell value={emp.department} /></td>
@@ -971,9 +1024,8 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                             <td className={`${pad} text-[11px]`} style={trunc} title={emp.country || "—"}><Cell value={emp.country} /></td>
                             <td className={`${pad}`} style={trunc}><StatusBadge status={emp.status} /></td>
                             <td className={`${pad}`} style={trunc}><TermBadge status={emp.terminationStatus} /></td>
-                            <td className={`${pad} text-[11px] font-medium`} style={{ color: C.tertiary, ...trunc }} title={emp.annualSalary || "—"}><Cell value={emp.annualSalary} /></td>
+                            <td className={`${pad} text-[11px] font-medium`} style={{ color: C.tertiary400, ...trunc }} title={emp.annualSalary || "—"}><Cell value={emp.annualSalary} /></td>
                             <td className={`${pad} text-[11px]`} style={trunc} title={categoryLabel(emp.category) || "—"}><Cell value={categoryLabel(emp.category)} /></td>
-                            <td className={`${pad} text-[11px]`} style={{ color: C.tertiary, ...trunc }}>{emp.staffId}</td>
                             <td className={`${pad} text-[11px]`} style={{ color: C.tertiary400, ...trunc }}>{emp.createdAt}</td>
 
                             {/* Actions */}
@@ -992,7 +1044,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                                         <Eye size={12} style={{ color: C.tertiary400 }} /> View Profile
                                       </button>
                                       <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }}
-                                        onClick={() => setRowMenu(null)}>
+                                        onClick={() => { setRowMenu(null); onManageEmployee?.(emp.id); }}>
                                         <Edit3 size={12} style={{ color: C.tertiary400 }} /> Edit Record
                                       </button>
                                     </div>
@@ -1008,24 +1060,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                 </div>
 
                 {/* Pagination */}
-                <div className="flex items-center justify-between px-4 py-3 border-t border-border">
-                  <span className="text-[10px]" style={{ color: C.tertiary400 }}>
-                    Showing {isLoadingData ? "…" : `${Math.min((safePage - 1) * PAGE_SIZE + 1, sorted.length)}–${Math.min(safePage * PAGE_SIZE, sorted.length)} of ${sorted.length}`} employees
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button disabled={safePage <= 1} onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                      className="w-7 h-7 rounded-lg flex items-center justify-center border transition-colors disabled:opacity-40"
-                      style={{ background: C.purple100, borderColor: C.purple200 }}>
-                      <ChevronLeft size={13} style={{ color: "var(--ov-lead, var(--c-purple))" }} />
-                    </button>
-                    <span className="text-[11px] font-semibold px-2" style={{ color: C.tertiary400 }}>{safePage} of {totalPages}</span>
-                    <button disabled={safePage >= totalPages} onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                      className="w-7 h-7 rounded-lg flex items-center justify-center border transition-colors disabled:opacity-40"
-                      style={{ background: C.purple100, borderColor: C.purple200 }}>
-                      <ChevronRight size={13} style={{ color: "var(--ov-lead, var(--c-purple))" }} />
-                    </button>
-                  </div>
-                </div>
+                {renderPager("table")}
               </div>
             );
           })()}
@@ -1095,7 +1130,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
                                   <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }} onClick={() => { setRowMenu(null); onViewProfile?.(emp.id); }}>
                                     <Eye size={12} style={{ color: C.tertiary400 }} /> View Profile
                                   </button>
-                                  <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }} onClick={() => setRowMenu(null)}>
+                                  <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }} onClick={() => { setRowMenu(null); onManageEmployee?.(emp.id); }}>
                                     <Edit3 size={12} style={{ color: C.tertiary400 }} /> Edit Record
                                   </button>
                                 </div>
@@ -1151,22 +1186,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
               )}
 
               {/* Pagination */}
-              <div className="flex items-center justify-between mt-3 px-1">
-                <span className="text-[10px]" style={{ color: C.tertiary400 }}>
-                  Showing {isLoadingData ? "…" : `${Math.min((safePage - 1) * PAGE_SIZE + 1, sorted.length)}–${Math.min(safePage * PAGE_SIZE, sorted.length)} of ${sorted.length}`} employees
-                </span>
-                <div className="flex items-center gap-2">
-                  <button disabled={safePage <= 1} onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center border transition-colors disabled:opacity-40" style={{ background: C.purple100, borderColor: C.purple200 }}>
-                    <ChevronLeft size={13} style={{ color: "var(--ov-lead, var(--c-purple))" }} />
-                  </button>
-                  <span className="text-[11px] font-semibold px-2" style={{ color: C.tertiary400 }}>{safePage} of {totalPages}</span>
-                  <button disabled={safePage >= totalPages} onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center border transition-colors disabled:opacity-40" style={{ background: C.purple100, borderColor: C.purple200 }}>
-                    <ChevronRight size={13} style={{ color: "var(--ov-lead, var(--c-purple))" }} />
-                  </button>
-                </div>
-              </div>
+              {renderPager("grid")}
             </div>
           )}
         </div>
@@ -1175,6 +1195,28 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
       {/* ── Modals ── */}
       {modal === "success" && (
         <Modal title="Done" onClose={close} width={380}><SuccessState msg={modalMsg} onClose={close} /></Modal>
+      )}
+
+      {modal === "add-department" && (
+        <Modal title="Add to Department" onClose={close}>
+          <div className="px-5 py-4 flex flex-col gap-4">
+            <p className="text-[11px]" style={{ color: C.tertiary400 }}>{n} employee(s) will move to the selected department. Each employee belongs to one department, so they are removed from their current department.</p>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[10px] font-semibold" style={{ color: C.tertiary400 }}>Select Department</span>
+              <Select value={bulkDepartmentId || undefined} onValueChange={setBulkDepartmentId}>
+                <SelectTrigger className="w-full text-[11px]" aria-label="Select department"><SelectValue placeholder={departments?.length ? "Choose a department" : "No departments available"} /></SelectTrigger>
+                <SelectContent className="font-['Poppins']">{(departments ?? []).map(department => <SelectItem key={department.id} value={department.id}>{department.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </label>
+          </div>
+          <MFooter onCancel={close} onConfirm={() => {
+            if (!bulkDepartmentId || !onAssignDepartment) return;
+            const target = departments?.find(department => department.id === bulkDepartmentId);
+            onAssignDepartment(selected, bulkDepartmentId);
+            succeed(`${n} employee(s) added to ${target?.name ?? "the department"}.`);
+            setSelected([]);
+          }} label="Add to Department" loading={loading} />
+        </Modal>
       )}
 
       {modal === "add-branch" && (
@@ -1252,7 +1294,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
       {modal === "activate" && (
         <Modal title="Activate Employees" onClose={close}>
           <div className="px-5 py-4"><p className="text-[11px]" style={{ color: C.tertiary400 }}>Activate {n} selected employee(s)? They will gain system access.</p></div>
-          <MFooter onCancel={close} onConfirm={() => confirm(`${n} employee(s) activated.`)} label="Activate" loading={loading} />
+          <MFooter onCancel={close} onConfirm={() => { setEmployeeStatus(selected, "Active Employee"); confirm(`${n} employee(s) activated.`); setSelected([]); }} label="Activate" loading={loading} />
         </Modal>
       )}
 
@@ -1265,7 +1307,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, viewMod
             </div>
             <p className="text-[11px]" style={{ color: C.tertiary400 }}>Deactivate {n} selected employee(s)?</p>
           </div>
-          <MFooter onCancel={close} onConfirm={() => confirm(`${n} employee(s) deactivated.`)} label="Deactivate" danger loading={loading} />
+          <MFooter onCancel={close} onConfirm={() => { setEmployeeStatus(selected, "Inactive Employee"); confirm(`${n} employee(s) deactivated.`); setSelected([]); }} label="Deactivate" danger loading={loading} />
         </Modal>
       )}
 

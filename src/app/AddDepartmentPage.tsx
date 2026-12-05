@@ -48,7 +48,8 @@ import {
 } from "./components/ui/table"
 import { toast } from "./lib/toast"
 import { C, type ViewMode } from "./tokens"
-import { getDepartmentInitials, type DepartmentRecord } from "./departments"
+import { departmentEmployeeIds, getDepartmentInitials, type DepartmentRecord } from "./departments"
+import { isActiveEmployee } from "./employeeStore"
 import { EmployeeAvatar } from "./components/EmployeeAvatar"
 import type { EmployeeProfileReference } from "./employeeProfileNavigation"
 import { EMPLOYEES } from "./workforce"
@@ -504,8 +505,13 @@ function RichTextEditor({
   )
 }
 
+/**
+ * Add Department, and Edit Department when `initial` is given: the same fields either way,
+ * including the Head of Department (HOD).
+ */
 export function AddDepartmentPage({
   departments,
+  initial,
   onCreate,
   onCancel,
   viewMode = "desktop",
@@ -514,6 +520,8 @@ export function AddDepartmentPage({
   onViewEmployee,
 }: {
   departments: DepartmentRecord[]
+  /** The department being edited. Omit to add a new department. */
+  initial?: DepartmentRecord
   onCreate: (department: DepartmentRecord) => void
   onCancel: () => void
   viewMode?: ViewMode
@@ -521,12 +529,20 @@ export function AddDepartmentPage({
   horizontalNavigation?: React.ReactNode
   onViewEmployee?: (employee: EmployeeProfileReference) => void
 }) {
-  const [name, setName] = useState("")
-  const [description, setDescription] = useState("")
-  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<number[]>([])
-  const [roles, setRoles] = useState<string[]>([])
+  const editing = Boolean(initial)
+  const [name, setName] = useState(initial?.name ?? "")
+  const [description, setDescription] = useState(initial?.description ?? "")
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<number[]>(() => (initial ? departmentEmployeeIds(initial) : []))
+  const [roles, setRoles] = useState<string[]>(initial?.jobRoles ?? [])
   const [manualRole, setManualRole] = useState("")
-  const [assignments, setAssignments] = useState<Record<number, string>>({})
+  const [assignments, setAssignments] = useState<Record<number, string>>(() =>
+    Object.fromEntries(Object.entries(initial?.employeeAssignments ?? {}).filter(([, role]) => role).map(([id, role]) => [Number(id), role])),
+  )
+  // Head of Department: chosen from the department's active employees.
+  const [hodId, setHodId] = useState<number | null>(() => {
+    if (!initial?.manager) return null
+    return MOCK_EMPLOYEES.find((employee) => employee.name === initial.manager && departmentEmployeeIds(initial).includes(employee.id))?.id ?? null
+  })
   const [errors, setErrors] = useState<{
     name?: string
     description?: string
@@ -541,9 +557,11 @@ export function AddDepartmentPage({
     [selectedEmployeeIds],
   )
 
+  const hodOptions = selectedEmployees.filter((employee) => isActiveEmployee(employee.id))
   const toggleEmployee = (employeeId: number) => {
     setSelectedEmployeeIds((current) => {
       if (current.includes(employeeId)) {
+        if (hodId === employeeId) setHodId(null)
         setAssignments((existing) => {
           const next = { ...existing }
           delete next[employeeId]
@@ -601,12 +619,14 @@ export function AddDepartmentPage({
     else if (
       departments.some(
         (department) =>
+          department.id !== initial?.id &&
           department.name.toLowerCase() === normalizedName.toLowerCase(),
       )
     ) {
       nextErrors.name = "A department with this name already exists."
     }
-    if (!plainDescription)
+    // Departments created before descriptions existed can be edited without adding one.
+    if (!plainDescription && !(editing && !initial?.description))
       nextErrors.description = "Department Description is required."
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors)
@@ -620,24 +640,21 @@ export function AddDepartmentPage({
         assignments[employee.id] ?? "",
       ]),
     )
-    const manager =
-      selectedEmployees.find((employee) => {
-        const role = assignments[employee.id]?.toLowerCase() ?? ""
-        return role.includes("manager") || role.includes("head")
-      })?.name ?? null
+    const manager = hodOptions.find((employee) => employee.id === hodId)?.name ?? null
     onCreate({
-      id: `department-${Date.now()}`,
+      ...initial,
+      id: initial?.id ?? `department-${Date.now()}`,
       name: normalizedName,
       initials: getDepartmentInitials(normalizedName),
       employeeCount: selectedEmployees.length,
       manager,
-      createdAt: new Date().toISOString(),
+      createdAt: initial ? initial.createdAt : new Date().toISOString(),
       description,
       jobRoles: roles,
       employeeIds: selectedEmployeeIds,
       employeeAssignments: assignmentEntries,
     })
-    toast.success(`${normalizedName} was added successfully.`)
+    toast.success(editing ? `${normalizedName} was updated.` : `${normalizedName} was added successfully.`)
   }
 
   return (
@@ -679,7 +696,7 @@ export function AddDepartmentPage({
               className="text-[12px] font-bold"
               style={{ color: C.tertiary400 }}
             >
-              New Department
+              {editing ? "Edit Department" : "New Department"}
             </span>
           </div>
           {navigationControl}
@@ -697,11 +714,12 @@ export function AddDepartmentPage({
             className="text-[18px] font-bold leading-tight"
             style={{ color: C.tertiary400 }}
           >
-            Add Department
+            {editing ? "Edit Department" : "Add Department"}
           </div>
           <p className="text-[11px] mt-1" style={{ color: C.tertiary400 }}>
-            Create a department, select employees, define job roles, and
-            complete role assignments.
+            {editing
+              ? "Update the department details, employees, Head of Department, job roles and role assignments."
+              : "Create a department, select employees, choose the Head of Department, define job roles, and complete role assignments."}
           </p>
         </div>
 
@@ -721,7 +739,7 @@ export function AddDepartmentPage({
                 ? "grid-cols-1"
                 : viewMode === "tablet"
                   ? "grid-cols-2"
-                  : "grid-cols-3"
+                  : "grid-cols-4"
             }`}
           >
             <div className="grid gap-2">
@@ -764,8 +782,36 @@ export function AddDepartmentPage({
               <Label className="text-[10px]">Add Employee(s)</Label>
               <EmployeeSelector
                 selectedIds={selectedEmployeeIds}
-                onConfirm={setSelectedEmployeeIds}
+                onConfirm={(ids) => {
+                  setSelectedEmployeeIds(ids)
+                  if (hodId !== null && !ids.includes(hodId)) setHodId(null)
+                }}
               />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="department-hod" className="text-[10px]">
+                Head of Department (HOD)
+              </Label>
+              <Select
+                value={hodId === null ? "none" : String(hodId)}
+                onValueChange={(value) => setHodId(value === "none" ? null : Number(value))}
+                disabled={hodOptions.length === 0}
+              >
+                <SelectTrigger id="department-hod" className="w-full">
+                  <SelectValue placeholder={hodOptions.length ? "Select HOD" : "Add employees first"} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Not assigned</SelectItem>
+                  {hodOptions.map((employee) => (
+                    <SelectItem key={employee.id} value={String(employee.id)}>
+                      {employee.name}{employee.jobRole ? ` · ${employee.jobRole}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[9px]" style={{ color: C.tertiary400 }}>
+                Chosen from this department’s active employees.
+              </p>
             </div>
           </div>
 
@@ -1015,7 +1061,7 @@ export function AddDepartmentPage({
               Cancel
             </Button>
             <Button type="submit">
-              <Check /> Create Department
+              <Check /> {editing ? "Save Changes" : "Create Department"}
             </Button>
           </div>
         </div>

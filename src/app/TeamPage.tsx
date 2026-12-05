@@ -64,7 +64,7 @@ import {
   TableRow,
 } from "./components/ui/table";
 import { toast } from "./lib/toast";
-import { BRANCH_EMPLOYEES, type BranchEmployee } from "./branches";
+import type { BranchEmployee } from "./branches";
 import { EmployeeAvatar } from "./components/EmployeeAvatar";
 import type { EmployeeProfileReference } from "./employeeProfileNavigation";
 import type { TeamRecord } from "./teams";
@@ -76,20 +76,33 @@ import {
   StructureRecentGrid,
   StructureRecentSection,
 } from "./StructureOverviewSections";
+import { activeCount, useEmployees } from "./employeeStore";
+import { fullName } from "./workforce";
 
+/** Searches the whole Employee Directory (all eligible employees, not only those shown first) by name, email, Staff ID, job role or department. */
 function EmployeeMultiSelect({
   selectedIds,
   onChange,
+  teams = [],
+  currentTeamId,
 }: {
   selectedIds: string[];
   onChange: (ids: string[]) => void;
+  teams?: TeamRecord[];
+  currentTeamId?: string;
 }) {
   const [search, setSearch] = useState("");
-  const filtered = BRANCH_EMPLOYEES.filter(employee => {
-    const query = search.toLowerCase();
-    return `${employee.firstName} ${employee.lastName}`.toLowerCase().includes(query)
-      || employee.email.toLowerCase().includes(query);
+  const directory = useEmployees();
+  const teamOf = new Map<string, string[]>();
+  teams.forEach(team => {
+    if (team.id === currentTeamId) return;
+    team.employeeIds.forEach(id => teamOf.set(id, [...(teamOf.get(id) ?? []), team.name]));
   });
+  const terms = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const filtered = directory.filter(employee => {
+    const haystack = [fullName(employee), employee.email, employee.staffId, employee.jobRole, employee.department].join(" ").toLowerCase();
+    return terms.every(term => haystack.includes(term));
+  }).map(employee => ({ id: String(employee.id), name: fullName(employee), email: employee.email, staffId: employee.staffId, jobRole: employee.jobRole, department: employee.department, active: employee.status === "Active Employee" }));
   const toggle = (employeeId: string) => {
     onChange(selectedIds.includes(employeeId)
       ? selectedIds.filter(id => id !== employeeId)
@@ -107,19 +120,29 @@ function EmployeeMultiSelect({
       <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-2">
         <div className="relative mb-2">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 pointer-events-none" style={{ color: C.tertiary400 }} />
-          <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search employees by name or email" className="h-8 pl-9 text-xs" />
+          <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by name, email, Staff ID, job role or department" aria-label="Search employees" className="h-8 pl-9 text-xs" />
+        </div>
+        <div className="px-1 pb-1 text-[9px]" style={{ color: C.tertiary400 }} aria-live="polite">
+          {search ? `${filtered.length} of ${directory.length} employees match` : `${directory.length} employees in the directory`}
         </div>
         <div className="max-h-64 overflow-y-auto grid gap-1">
-          {filtered.map(employee => (
-            <Label key={employee.id} className="rounded-lg px-2 py-2 cursor-pointer hover:bg-muted">
-              <Checkbox checked={selectedIds.includes(employee.id)} onCheckedChange={() => toggle(employee.id)} />
-              <EmployeeAvatar name={`${employee.firstName} ${employee.lastName}`} className="size-8" />
-              <div className="min-w-0">
-                <div className="text-[11px] font-semibold truncate" style={{ color: C.tertiary400 }}>{employee.firstName} {employee.lastName}</div>
-                <div className="text-[9px] font-normal truncate" style={{ color: C.tertiary400 }}>{employee.email}</div>
-              </div>
-            </Label>
-          ))}
+          {filtered.map(employee => {
+            const otherTeams = teamOf.get(employee.id);
+            return (
+              <Label key={employee.id} className="rounded-lg px-2 py-2 cursor-pointer hover:bg-muted">
+                <Checkbox checked={selectedIds.includes(employee.id)} onCheckedChange={() => toggle(employee.id)} />
+                <EmployeeAvatar name={employee.name} className="size-8" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-[11px] font-semibold truncate" style={{ color: C.tertiary400 }}>{employee.name}</span>
+                    {!employee.active && <span className="shrink-0 rounded-full border border-border px-1.5 text-[8px] font-medium" style={{ color: C.tertiary400 }}>Inactive</span>}
+                  </div>
+                  <div className="text-[9px] font-normal truncate" style={{ color: C.tertiary400 }}>{[employee.staffId, employee.jobRole, employee.department].filter(Boolean).join(" · ")}</div>
+                  {otherTeams && <div className="text-[9px] font-normal truncate" style={{ color: C.tertiary400 }}>Currently in {otherTeams.join(", ")}</div>}
+                </div>
+              </Label>
+            );
+          })}
           {filtered.length === 0 && <div className="py-8 text-center text-xs text-muted-foreground">No employees match your search.</div>}
         </div>
       </PopoverContent>
@@ -134,7 +157,8 @@ function SelectedEmployeeChips({
   employeeIds: string[];
   onChange: (ids: string[]) => void;
 }) {
-  const selectedEmployees = BRANCH_EMPLOYEES.filter(employee => employeeIds.includes(employee.id));
+  const directory = useEmployees();
+  const selectedEmployees = directory.filter(employee => employeeIds.includes(String(employee.id))).map(employee => ({ id: String(employee.id), firstName: employee.firstName, lastName: employee.lastName }));
   if (!selectedEmployees.length) return null;
   return (
     <div className="flex flex-wrap gap-2">
@@ -222,10 +246,10 @@ function TeamFormDialog({
           </div>
           <div className="grid gap-2">
             <Label className="text-xs">Add Employee(s)</Label>
-            <EmployeeMultiSelect selectedIds={employeeIds} onChange={setEmployeeIds} />
+            <EmployeeMultiSelect selectedIds={employeeIds} onChange={setEmployeeIds} teams={teams} currentTeamId={team?.id} />
             <SelectedEmployeeChips employeeIds={employeeIds} onChange={setEmployeeIds} />
           </div>
-          {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
+          {error &&<p className="text-xs text-destructive" role="alert">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit">{team ? "Save Changes" : "Add Team"}</Button>
@@ -238,10 +262,12 @@ function TeamFormDialog({
 
 function AddEmployeesDialog({
   team,
+  teams,
   onOpenChange,
   onSave,
 }: {
   team: TeamRecord | null;
+  teams: TeamRecord[];
   onOpenChange: (open: boolean) => void;
   onSave: (ids: string[]) => void;
 }) {
@@ -256,7 +282,7 @@ function AddEmployeesDialog({
         </DialogHeader>
         {team && (
           <div className="grid gap-3">
-            <EmployeeMultiSelect selectedIds={employeeIds} onChange={setEmployeeIds} />
+            <EmployeeMultiSelect selectedIds={employeeIds} onChange={setEmployeeIds} teams={teams} currentTeamId={team.id} />
             <SelectedEmployeeChips employeeIds={employeeIds} onChange={setEmployeeIds} />
           </div>
         )}
@@ -329,7 +355,7 @@ export function TeamPage({
   const [deletingTeam, setDeletingTeam] = useState<TeamRecord | null>(null);
   const [assigningTeam, setAssigningTeam] = useState<TeamRecord | null>(null);
   const isMobile = viewMode === "mobile";
-  const overviewItems = teams.map(team => ({ id: team.id, name: team.name, value: team.employeeIds.length }));
+  const overviewItems = teams.map(team => ({ id: team.id, name: team.name, value: activeCount(team.employeeIds) }));
   const filteredTeams = teams.filter(team => team.name.toLowerCase().includes(search.toLowerCase()));
   const totalPages = Math.max(1, Math.ceil(filteredTeams.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -419,7 +445,7 @@ export function TeamPage({
                 <StructureRecentCard
                   key={team.id}
                   name={team.name}
-                  summary={`${team.employeeIds.length} employees`}
+                  summary={`${activeCount(team.employeeIds)} active employees`}
                   metadata={`Added ${team.dateAdded}`}
                   actions={<TeamActions team={team} {...actions} />}
                 />
@@ -441,7 +467,7 @@ export function TeamPage({
                   <TableRow key={team.id}>
                     <TableCell className="px-4 text-[10px]">{(safePage - 1) * pageSize + index + 1}</TableCell>
                     <TableCell className="text-[11px] font-semibold">{team.name}</TableCell>
-                    <TableCell className="text-[10px] text-center">{team.employeeIds.length}</TableCell>
+                    <TableCell className="text-[10px] text-center">{activeCount(team.employeeIds)}</TableCell>
                     <TableCell className="text-[10px]">{team.dateAdded}</TableCell>
                     <TableCell className="px-4 text-right"><TeamActions team={team} {...actions} /></TableCell>
                   </TableRow>
@@ -479,6 +505,7 @@ export function TeamPage({
       <TeamFormDialog open={formOpen} team={editingTeam} teams={teams} onOpenChange={setFormOpen} onSave={saveTeam} />
       <AddEmployeesDialog
         team={assigningTeam}
+        teams={teams}
         onOpenChange={open => {
           if (!open) setAssigningTeam(null);
         }}
@@ -596,6 +623,7 @@ export function TeamDetailsPage({
   const [addingEmployees, setAddingEmployees] = useState(false);
   const [removingEmployee, setRemovingEmployee] = useState<BranchEmployee | null>(null);
   const [transferringEmployee, setTransferringEmployee] = useState<BranchEmployee | null>(null);
+  const directory = useEmployees();
   const isMobile = viewMode === "mobile";
 
   if (!team) {
@@ -609,9 +637,11 @@ export function TeamDetailsPage({
     );
   }
 
+  // Current employees only (exited employees are not team members), with their latest details and status.
   const employees = team.employeeIds
-    .map(id => BRANCH_EMPLOYEES.find(employee => employee.id === id))
-    .filter((employee): employee is BranchEmployee => Boolean(employee));
+    .map(id => directory.find(employee => String(employee.id) === id))
+    .filter((employee): employee is NonNullable<typeof employee> => Boolean(employee))
+    .map(employee => ({ id: String(employee.id), firstName: employee.firstName, lastName: employee.lastName, email: employee.email, jobRole: employee.jobRole, active: employee.status === "Active Employee" }));
   const filtered = employees.filter(employee => {
     const query = search.toLowerCase();
     return `${employee.firstName} ${employee.lastName}`.toLowerCase().includes(query)
@@ -636,7 +666,7 @@ export function TeamDetailsPage({
           <div>
             <div className="text-[18px] font-bold" style={{ color: C.tertiary400 }}>{team.name}</div>
             <div className="flex items-center gap-3 mt-1 text-[10px]" style={{ color: C.tertiary400 }}>
-              <span className="flex items-center gap-1"><Users className="size-3" /> {employees.length} employees</span>
+              <span className="flex items-center gap-1"><Users className="size-3" /> {activeCount(employees.map(employee => employee.id))} active employees{employees.length > activeCount(employees.map(employee => employee.id)) ? ` · ${employees.length - activeCount(employees.map(employee => employee.id))} inactive` : ""}</span>
               <span className="flex items-center gap-1"><CalendarDays className="size-3" /> Added {team.dateAdded}</span>
             </div>
           </div>
@@ -672,6 +702,7 @@ export function TeamDetailsPage({
                   <TableHead className="text-[10px]">Last Name</TableHead>
                   <TableHead className="text-[10px]">Employee Email</TableHead>
                   <TableHead className="text-[10px]">Job Role</TableHead>
+                  <TableHead className="text-[10px]">Status</TableHead>
                   <TableHead className="w-16 px-4 text-[10px] text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
@@ -683,6 +714,7 @@ export function TeamDetailsPage({
                     <TableCell className="text-[10px]">{employee.lastName}</TableCell>
                     <TableCell className="text-[10px] max-w-72 truncate" title={employee.email}>{employee.email}</TableCell>
                     <TableCell className="text-[10px]">{employee.jobRole}</TableCell>
+                    <TableCell className="text-[10px]">{employee.active ? "Active" : <span className="rounded-full border border-border px-1.5 py-0.5 text-[9px] font-medium" title="Temporarily inactive: stays in the team but is not counted in its active headcount">Inactive</span>}</TableCell>
                     <TableCell className="px-4 text-right" onClick={event => event.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -704,6 +736,7 @@ export function TeamDetailsPage({
 
       <AddEmployeesDialog
         team={addingEmployees ? team : null}
+        teams={teams}
         onOpenChange={setAddingEmployees}
         onSave={updateTeamEmployees}
       />

@@ -38,21 +38,22 @@ import { DepartmentDetailsPage, DepartmentManageEmployeesPage, DepartmentPage } 
 import { AllDepartmentsPage } from "./AllDepartmentsPage";
 import { AddDepartmentPage } from "./AddDepartmentPage";
 import { AddEmployeePage } from "./AddEmployeePage";
-import { DEFAULT_DEPARTMENTS, type DepartmentRecord } from "./departments";
+import { DEFAULT_DEPARTMENTS, assignEmployeesToDepartment, departmentEmployeeIds, type DepartmentRecord } from "./departments";
+import { useMembershipHistory } from "./employeeStore";
 import { BranchDetailsPage, BranchManageEmployeesPage, BranchPage } from "./BranchPage";
-import { DEFAULT_BRANCHES, type BranchRecord } from "./branches";
+import { DEFAULT_BRANCHES, moveEmployeeTo, type BranchRecord } from "./branches";
 import { BusinessUnitDetailsPage, BusinessUnitPage } from "./BusinessUnitPage";
 import { DEFAULT_BUSINESS_UNITS, type BusinessUnitRecord } from "./businessUnits";
 import { DivisionDetailsPage, DivisionPage } from "./DivisionPage";
 import { DEFAULT_DIVISIONS, type DivisionRecord } from "./divisions";
 import { TeamDetailsPage, TeamPage } from "./TeamPage";
-import { DEFAULT_TEAMS, type TeamRecord } from "./teams";
+import { replaceTeamMembership, DEFAULT_TEAMS, type TeamRecord } from "./teams";
 import { BonusesPage } from "./BonusesPage";
 import { DeductionsPage } from "./DeductionsPage";
 import { TaxReliefsPage } from "./TaxReliefsPage";
 import { BenefitsPage } from "./BenefitsPage";
 import { CadrePage } from "./CadrePage";
-import { DEFAULT_CADRES, type CadreRecord } from "./cadres";
+import { DEFAULT_CADRES, normaliseCadres, type CadreRecord } from "./cadres";
 import { EmployeeTransferPage } from "./EmployeeTransferPage";
 import {
   storeEmployeeProfileReference,
@@ -5683,12 +5684,14 @@ function AppInner() {
     try {
       const stored = sessionStorage.getItem("notchhr-cadres-prototype-v1");
       if (!stored) return DEFAULT_CADRES;
-      const parsed = JSON.parse(stored);
-      return Array.isArray(parsed) ? parsed : DEFAULT_CADRES;
+      return normaliseCadres(JSON.parse(stored)) ?? DEFAULT_CADRES;
     } catch {
       return DEFAULT_CADRES;
     }
   });
+  // Department and team moves are added to each employee's Employee History.
+  useMembershipHistory("Department", departments, departmentEmployeeIds);
+  useMembershipHistory("Team", teams, team => team.employeeIds);
   const [rewindOpen, setRewindOpen] = useState(false);
   const [pendingOrg, setPendingOrg] = useState<OrgAccount | null>(null);
   const [bulkEmployeeUploadMode, setBulkEmployeeUploadMode] = useState(false);
@@ -6097,6 +6100,9 @@ function AppInner() {
                       setBulkEmployeeUploadMode(false);
                       setAppView("add-employee");
                     }}
+                    onManageEmployee={id => openManagePage(`/all-employees/${id}/manage`)}
+                    departments={departments}
+                    onAssignDepartment={(employeeIds, departmentId) => setDepartments(current => assignEmployeesToDepartment(current, employeeIds, departmentId))}
                   />
                 ) : appView === "employee-profile" || appView === "employee-manage" ? (
                   <EmployeeProfilePage
@@ -6107,6 +6113,20 @@ function AppInner() {
                     viewMode={viewMode}
                     employeeId={profileEmployeeId}
                     onViewEmployee={openEmployeeProfile}
+                    branches={branches}
+                    divisions={divisions}
+                    businessUnits={businessUnits}
+                    departments={departments}
+                    teams={teams}
+                    cadres={cadres}
+                    onAssignStructures={(employeeId, ids) => {
+                      if (ids.department) setDepartments(current => assignEmployeesToDepartment(current, [employeeId], ids.department!));
+                      // An employee can belong to several teams: only the edited team membership changes.
+                      if (ids.team) setTeams(current => replaceTeamMembership(current, employeeId, ids.team!.from, ids.team!.to));
+                      if (ids.branch) setBranches(current => moveEmployeeTo(current, employeeId, ids.branch!));
+                      if (ids.division) setDivisions(current => moveEmployeeTo(current, employeeId, ids.division!));
+                      if (ids.businessUnit) setBusinessUnits(current => moveEmployeeTo(current, employeeId, ids.businessUnit!));
+                    }}
                     navigationControl={<EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} />}
                     horizontalNavigation={employeeNavigation === "horizontal" ? <EmployeeHorizontalNavigation activeItem="all-employees" onNavigate={navigateEmployeeItem} /> : null}
                     onBack={closeEmployeeProfile}
@@ -6116,6 +6136,9 @@ function AppInner() {
                     branches={branches}
                     divisions={divisions}
                     businessUnits={businessUnits}
+                    departments={departments}
+                    teams={teams}
+                    cadres={cadres}
                     bulkUploadMode={bulkEmployeeUploadMode}
                     onCancel={() => setAppView(bulkEmployeeUploadMode ? "employee" : "all-employees")}
                     onComplete={() => setAppView("all-employees")}

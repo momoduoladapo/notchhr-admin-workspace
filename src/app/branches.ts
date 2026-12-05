@@ -26,3 +26,14 @@ export const employeeIdsWhere = (field: "branch" | "division" | "team" | "busine
 export const DEFAULT_BRANCHES: BranchRecord[] = [...BRANCH_SPECS]
   .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   .map(branch => ({ id: branch.id, name: branch.name, employeeIds: employeeIdsWhere("branch", branch.name), dateAdded: formatDate(branch.createdAt) }));
+
+/** Moves one employee into a single branch, division, business unit or team record (and out of the others of that kind). */
+export function moveEmployeeTo<T extends { id: string; employeeIds: string[] }>(records: T[], employeeId: number, targetId: string): T[] {
+  const id = String(employeeId);
+  if (!targetId || !records.some(record => record.id === targetId)) return records;
+  return records.map(record => {
+    const has = record.employeeIds.includes(id);
+    if (record.id === targetId) return has ? record : { ...record, employeeIds: [...record.employeeIds, id] };
+    return has ? { ...record, employeeIds: record.employeeIds.filter(item => item !== id) } : record;
+  });
+}
