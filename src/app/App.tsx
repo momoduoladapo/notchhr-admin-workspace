@@ -16,6 +16,10 @@ import {
 import { toast, Toaster } from "./lib/toast";
 import { DonutChart, SimpleAreaChart } from "./lib/charts";
 import imgLogo from "@/imports/Header/1e98815916c2da691000efb84bd865b81ff2aff7.png";
+import { ProductSwitcher } from "./components/ProductSwitcher";
+import { useScreenViewMode } from "./attendance-concept/ui/kit";
+import { ExperienceSwitchLink, ModuleHeaderControls } from "./components/ExperienceSwitch";
+import { attendanceConceptPath, attendanceExistingPath, eventsConceptPath, eventsExistingPath, volunteeringConceptPath, volunteeringExistingPath } from "./moduleExperiences";
 import svgPaths from "@/imports/Header/svg-dsmq9ulj5k";
 
 import { C, S, type PlanId, type ScenarioId, type ViewMode, MODULES, has, PLAN_META, SCENARIO_META } from "./tokens";
@@ -23,23 +27,24 @@ import { ManageSubscriptionPage } from "./ManageSubscription";
 import { EmployeeModulePage } from "./EmployeeModule";
 import { ATTENDANCE_SLUGS, AttendanceModule, attendancePageFromPath, type AttendancePage } from "./attendance/AttendanceModule";
 import { AllEmployeesPage } from "./AllEmployeesPage";
-import { ALL_EMPLOYEES, EMPLOYEES, PUBLIC_HOLIDAYS, TODAY, daysBetween, formatDate, fullName, upcomingAnniversaries, upcomingBirthdays } from "./workforce";
+import { ALL_EMPLOYEES, EMPLOYEES, PUBLIC_HOLIDAYS, TODAY, daysBetween, formatDate, fullName, headcountOn, joinedBetween, leftBetween, upcomingAnniversaries, upcomingBirthdays } from "./workforce";
 import { useBackHistoryFloor } from "./components/BackButton";
 import { EmployeeAvatar } from "./components/EmployeeAvatar";
 import { HoverTip } from "./components/InfoTip";
 import { Button } from "./components/ui/button";
 import {
-  APPROVAL_GROUPS, APPROVAL_TOTAL, CURRENTLY_ON_LEAVE, CURRENT_MONTH, CURRENT_YEAR, DASHBOARD_KPIS, DIRECTORY_PREVIEW, ENPS, LEARNING,
+  APPROVAL_GROUPS, APPROVAL_TOTAL, CURRENTLY_ON_LEAVE, CURRENT_MONTH, CURRENT_YEAR, dashboardKpis, DIRECTORY_PREVIEW, ENPS, LEARNING,
   NOTIFICATION_TEXT, PERFORMANCE, SPARK_LABELS, WALLET_BALANCE, attendanceData, dashboardPeriod, demographicData, departmentData,
   formatNaira, growthData, isFutureMonth, leaveData, payrollData, signed, type Slice,
 } from "./dashboardMetrics";
 import { EmployeeProfilePage } from "./EmployeeProfilePage";
+import { PROFILE_SUBPAGE_PATHS, profileSubpageFromPath } from "./EmployeeProfileSubpages";
 import { DepartmentDetailsPage, DepartmentManageEmployeesPage, DepartmentPage } from "./DepartmentPage";
 import { AllDepartmentsPage } from "./AllDepartmentsPage";
 import { AddDepartmentPage } from "./AddDepartmentPage";
 import { AddEmployeePage } from "./AddEmployeePage";
-import { DEFAULT_DEPARTMENTS, assignEmployeesToDepartment, departmentEmployeeIds, type DepartmentRecord } from "./departments";
-import { useMembershipHistory } from "./employeeStore";
+import { DEFAULT_DEPARTMENTS, assignDepartmentEmployees, assignEmployeesToDepartment, departmentEmployeeIds, type DepartmentRecord } from "./departments";
+import { statusWithChanges, useAllEmployeeRecords, useEmployees, useMembershipHistory } from "./employeeStore";
 import { BranchDetailsPage, BranchManageEmployeesPage, BranchPage } from "./BranchPage";
 import { DEFAULT_BRANCHES, moveEmployeeTo, type BranchRecord } from "./branches";
 import { BusinessUnitDetailsPage, BusinessUnitPage } from "./BusinessUnitPage";
@@ -103,6 +108,10 @@ import { env } from "@/config/env";
 import AuthCallback from "@/pages/AuthCallback";
 // Attendance Concept Prototype (frontend-only presentation prototype, isolated in its own folder)
 import { ConceptModule, conceptPageFromPath } from "./attendance-concept/ConceptModule";
+import { EventsModule } from "./events/EventsModule";
+import { EventsConceptModule, eventsConceptPageFromPath, type EventsConceptPage } from "./events-concept/EventsConceptModule";
+import { VolunteeringModule, volunteeringPageFromPath, type VolunteeringPage } from "./volunteering/VolunteeringModule";
+import { VolunteeringConceptModule, volunteeringConceptPageFromPath, type VolunteeringConceptPage } from "./volunteering-concept/VolunteeringConceptModule";
 import type { ConceptPage } from "./attendance-concept/state/conceptStore";
 
 
@@ -114,7 +123,8 @@ function Av({ name, color = C.purple, size = "md" }: { name: string; color?: str
   if (photo) return <img src={photo} alt={name} className={`${s[size]} rounded-full object-cover flex-shrink-0 border-2 border-[var(--c-white)]`} />;
   const initials = name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase();
   return (
-    <div className={`${s[size]} rounded-full flex items-center justify-center font-semibold text-white flex-shrink-0`} style={{ backgroundColor: color }}>
+    // Dark mode: some avatar colours are light there, so initials use the shared selected treatment to stay readable.
+    <div className={`${s[size]} rounded-full flex items-center justify-center font-semibold text-white flex-shrink-0 dark:!bg-selected dark:!text-primary-text`} style={{ backgroundColor: color }}>
       <span className={t[size]}>{initials}</span>
     </div>
   );
@@ -259,8 +269,6 @@ function AppLauncherPanel({ plan: currentPlan, activeModule, viewMode, onPlanCha
   const extraAvailMods = availableMods.slice(2);
 
   // Employee preview
-  const visibleEmps = sub.employeeNames.slice(0, 4);
-  const moreEmpCount = sub.employeeUsed - visibleEmps.length;
 
   const empColor = (name: string) => {
     const found = [
@@ -318,7 +326,8 @@ function AppLauncherPanel({ plan: currentPlan, activeModule, viewMode, onPlanCha
                 <Users size={13} style={{ color: C.tertiary400 }} />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-[9px] mb-1" style={{ color: C.tertiary400 }}>Employee Usage</div>
+                {/* Internal note: seat figures and names come from SUBSCRIPTION_PLANS in data.ts (illustrative, not linked to employee records). */}
+                <div className="text-[9px] mb-1" style={{ color: C.tertiary400 }}>Seats Used</div>
                 <div className="flex items-center gap-2">
                   <span className="text-[13px] font-bold" style={{ color: C.tertiary }}>{sub.employeeUsed}</span>
                   <span className="text-[10px]" style={{ color: C.tertiary300 }}>of {sub.employeeLimit}</span>
@@ -347,7 +356,7 @@ function AppLauncherPanel({ plan: currentPlan, activeModule, viewMode, onPlanCha
 
           {/* Employee Preview */}
           <div>
-            <div className="text-[11px] font-semibold mb-2" style={{ color: C.tertiary }}>Employees on this plan</div>
+            <div className="text-[11px] font-semibold mb-2" style={{ color: C.tertiary }}>People on this plan</div>
             <div className="flex flex-col gap-1.5 overflow-y-auto" style={{ maxHeight: 148 }}>
               {sub.employeeNames.map(name => (
                 <div key={name} className="flex items-center gap-2 flex-shrink-0">
@@ -544,12 +553,12 @@ function AppLauncherPanel({ plan: currentPlan, activeModule, viewMode, onPlanCha
 // ─── Global Search (Admin) ────────────────────────────────────────────────────
 const RECENT_SEARCHES = [fullName(EMPLOYEES[0]), "Annual Leave Policy", "Engineering", "Performance Review", "November Payslip"];
 const SEARCH_DATA = {
-  employees: EMPLOYEES.map(employee => ({ name: fullName(employee), role: employee.jobRole, dept: employee.department, color: C.purple })),
   documents: [
     { name: "Annual Leave Policy", type: "Policy Document",  date: "HR" },
     { name: "November Payslip",    type: "Payroll · November 2026", date: "" },
     { name: "Performance Review",  type: "Performance · Q4 2026", date: "" },
-    { name: "Engineering",         type: `Department · ${EMPLOYEES.filter(employee => employee.department === "Engineering").length} employees`, date: "" },
+    // The employee count is worked out from the current records when the search opens.
+    { name: "Engineering",         type: "Department", date: "", department: "Engineering" },
   ],
   modules: [
     { name: "Payroll",      icon: DollarSign  },
@@ -574,12 +583,16 @@ function GlobalSearch({ isOpen, onClose, scenario, walletState, attendanceState 
 }) {
   const [query, setQuery] = useState("");
   const searchPanelRef = useRef<HTMLDivElement>(null);
+  const employees = useEmployees();
+  const searchEmployees = useMemo(() => employees.map(employee => ({ name: fullName(employee), role: employee.jobRole, dept: employee.department, color: C.purple })), [employees]);
+  /** People still employed in a department, active or inactive (the Total Employees rule). */
+  const departmentCount = (name: string) => employees.filter(employee => employee.department === name).length;
   const hasQuery = query.trim().length > 0;
   const filtered = hasQuery
-    ? SEARCH_DATA.employees.filter(e =>
+    ? searchEmployees.filter(e =>
         e.name.toLowerCase().includes(query.toLowerCase()) ||
         e.role.toLowerCase().includes(query.toLowerCase())).slice(0, 6)
-    : SEARCH_DATA.employees.slice(0, 3);
+    : searchEmployees.slice(0, 3);
 
   // State-aware HR Admin quick actions
   const quickActions = [
@@ -693,7 +706,7 @@ function GlobalSearch({ isOpen, onClose, scenario, walletState, attendanceState 
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-[12px] font-semibold" style={{ color: C.tertiary }}>{doc.name}</div>
-                    <div className="text-[10px]" style={{ color: C.tertiary }}>{doc.type} · {doc.date}</div>
+                    <div className="text-[10px]" style={{ color: C.tertiary }}>{"department" in doc && doc.department ? `${doc.type} · ${departmentCount(doc.department)} ${departmentCount(doc.department) === 1 ? "employee" : "employees"}` : doc.type}{doc.date ? ` · ${doc.date}` : ""}</div>
                   </div>
                   <ArrowRight size={13} style={{ color: C.tertiary400, flexShrink: 0 }} />
                 </button>
@@ -1226,7 +1239,7 @@ function ProfileMenuPanel({ scenario: _scenario, activeOrgId, onClose, onLogout,
                     {org.initials}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-[10px] font-semibold truncate" style={{ color: active ? C.purple : C.tertiary800 }}>{org.name}</div>
+                    <div className="text-[10px] font-semibold truncate" style={{ color: active ? C.selectedText : C.tertiary800 }}>{org.name}</div>
                     <div className="text-[8px] truncate" style={{ color: C.tertiary300 }}>{org.role}</div>
                   </div>
                   {active && <Check size={12} style={{ color: C.purple }} />}
@@ -1270,7 +1283,7 @@ function OrganizationSwitchModal({
         aria-label="Cancel organization switch"
       />
       <div
-        className="relative w-full max-w-[440px] rounded-2xl border border-border shadow-2xl overflow-hidden"
+        className="light-surface relative w-full max-w-[440px] rounded-2xl border border-border shadow-2xl overflow-hidden"
         style={{ background: "var(--c-white)" }}
         role="dialog"
         aria-modal="true"
@@ -2397,7 +2410,7 @@ function WalletModal({
         aria-label="Close wallet"
       />
       <div
-        className="relative w-full max-w-[760px] max-h-[90vh] rounded-2xl border border-border shadow-2xl overflow-hidden flex flex-col"
+        className="light-surface relative w-full max-w-[760px] max-h-[90vh] rounded-2xl border border-border shadow-2xl overflow-hidden flex flex-col"
         style={{ background: "var(--c-white)" }}
         role="dialog"
         aria-modal="true"
@@ -2568,6 +2581,8 @@ function Dashboard({ onOpen, scenario, plan, viewMode, tourEditMode = false, onS
   isDark?: boolean;
 }) {
   const [leaveFilter, setLeaveFilter] = useState<{ by: "dept" | "cadre" | "role"; value: string } | null>(null);
+  // Employee records with this session's changes, so headcount figures follow status and structure edits.
+  const employeeRecords = useAllEmployeeRecords();
   const [leaveDropdownOpen, setLeaveDropdownOpen] = useState(false);
   const [payPrivacy, setPayPrivacy] = useState(false);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
@@ -3069,9 +3084,10 @@ function Dashboard({ onOpen, scenario, plan, viewMode, tourEditMode = false, onS
               { icon: UserPlus,    bg: C.magenta100, fg: C.magenta },
               { icon: LogOut,      bg: S.error50,    fg: S.error },
             ];
+            const liveKpis = dashboardKpis(employeeRecords, statusWithChanges);
             const stats = scenario === 3
-              ? DASHBOARD_KPIS.map(kpi => ({ ...kpi, value: 0, trend: "—", compare: "no data yet", good: false, spark: kpi.spark.map(() => 0) }))
-              : DASHBOARD_KPIS;
+              ? liveKpis.map(kpi => ({ ...kpi, value: 0, trend: "—", compare: "no data yet", good: false, spark: kpi.spark.map(() => 0) }))
+              : liveKpis;
             return (
               <>
                 {/* 5 KPI stat cards — 70% */}
@@ -3381,7 +3397,7 @@ function Dashboard({ onOpen, scenario, plan, viewMode, tourEditMode = false, onS
           ) : (
             <>
               {(() => {
-                const dept = departmentData(deptPeriod);
+                const dept = departmentData(deptPeriod, employeeRecords);
                 return (
                   <>
                     {/* Body — centered vertically in available space */}
@@ -3532,7 +3548,7 @@ function Dashboard({ onOpen, scenario, plan, viewMode, tourEditMode = false, onS
           ) : (
             <>
               {(() => {
-                const demo = demographicData(demoPeriod, demoFilter);
+                const demo = demographicData(demoPeriod, demoFilter, employeeRecords);
                 return (
                   <>
                     {/* Body — centered vertically in available space */}
@@ -4196,7 +4212,7 @@ function Dashboard({ onOpen, scenario, plan, viewMode, tourEditMode = false, onS
 
             {/* Unified panel — fixed centered on desktop/tablet, bottom-sheet on mobile */}
             {isManageOpen && (
-              <div className="fixed z-50 flex flex-col overflow-hidden"
+              <div className="light-surface fixed z-50 flex flex-col overflow-hidden"
                 style={{
                   ...(isMobile
                     ? { bottom: 0, left: 0, right: 0, borderRadius: "20px 20px 0 0", width: "100%", maxHeight: "88vh" }
@@ -4207,7 +4223,7 @@ function Dashboard({ onOpen, scenario, plan, viewMode, tourEditMode = false, onS
                 }}>
 
                 {/* ── Panel header ── */}
-                <div className="flex items-center justify-between px-4 py-3 flex-shrink-0" style={{ background: `linear-gradient(135deg, ${C.purple100} 0%, ${C.magenta100} 100%)`, borderBottom: `1px solid ${C.purple200}` }}>
+                <div className="flex items-center justify-between px-4 py-3 flex-shrink-0" style={{ background: C.white, borderBottom: `1px solid ${C.purple200}` }}>
                   <div>
                     <div className="text-[15px] font-bold" style={{ color: C.tertiary }}>Manage Workspace</div>
                     <div className="text-[12px] mt-0.5" style={{ color: C.tertiary300 }}>Arrange modules and customise your view</div>
@@ -4501,7 +4517,7 @@ function Dashboard({ onOpen, scenario, plan, viewMode, tourEditMode = false, onS
           {completeProfileOpen && (
             <>
               <div className="fixed inset-0 z-50" style={{ background: "rgba(30,25,46,0.52)" }} onClick={() => setCompleteProfileOpen(false)} />
-              <div className="fixed z-50 flex flex-col overflow-hidden"
+              <div className="light-surface fixed z-50 flex flex-col overflow-hidden"
                 style={{
                   top: "50%", left: "50%", transform: "translate(-50%,-50%)",
                   width: "min(480px, calc(100vw - 32px))", maxHeight: "min(88vh, 640px)",
@@ -4580,7 +4596,7 @@ function Dashboard({ onOpen, scenario, plan, viewMode, tourEditMode = false, onS
           {twoFAOpen && (
             <>
               <div className="fixed inset-0 z-50" style={{ background: "rgba(30,25,46,0.52)" }} onClick={() => setTwoFAOpen(false)} />
-              <div className="fixed z-50 flex flex-col overflow-hidden"
+              <div className="light-surface fixed z-50 flex flex-col overflow-hidden"
                 style={{
                   top: "50%", left: "50%", transform: "translate(-50%,-50%)",
                   width: "min(420px, calc(100vw - 32px))",
@@ -4873,8 +4889,11 @@ function DashboardHeader({ scenario, plan, viewMode, activeModule, tourStep, onT
   const [activePanel, setActivePanel] = useState<"search" | "launcher" | "lang" | "notif" | "help" | "profile" | null>(null);
   const [selectedLang, setSelectedLang] = useState("en");
   const [notifMarkedAll, setNotifMarkedAll] = useState(false);
-  const isMobile = viewMode === "mobile";
+  // The header follows the actual window width as well as the preview-size buttons, so a real phone gets the
+  // compact header. isConstrained (rounded preview frame) still follows the preview buttons only.
+  const isMobile = useScreenViewMode(viewMode) === "mobile";
   const isConstrained = viewMode !== "desktop";
+  const panelsConstrained = isConstrained || isMobile;
 
   // ── Product walkthrough ──────────────────────────────────────────────────
   const [tourRect, setTourRect] = useState<DOMRect | null>(null);
@@ -4961,9 +4980,10 @@ function DashboardHeader({ scenario, plan, viewMode, activeModule, tourStep, onT
     `}</style>
     <header id="admin-tour-workspace" className="border-b relative"
       style={{ background: "var(--c-white)", borderColor: "var(--c-border-solid)", flexShrink: 0, zIndex: 30, boxShadow: "0px 1px 4px rgba(68,15,124,0.07)", borderRadius: isConstrained ? "16px 16px 0 0" : 0 }}>
-      <div className={`h-[54px] flex items-center gap-2 ${isMobile ? "px-2" : "px-4"}`}>
+      <div className={`h-[54px] flex items-center ${isMobile ? "gap-1 px-2" : "gap-2 px-4"}`}>
 
-
+        {/* Product switcher — NotchHR / NotchBooks (products configured in src/config/products.ts) */}
+        <ProductSwitcher compact={isMobile} />
 
         {/* Logo — active organisation */}
         {(() => {
@@ -4995,11 +5015,16 @@ function DashboardHeader({ scenario, plan, viewMode, activeModule, tourStep, onT
         {/* Search bar — click to open panel */}
         {!isMobile && (
           <div className="relative flex-1 flex justify-center px-3">
+            {/* One even 1px border on all sides in every state; open/focus adds a soft outer ring, so nothing shifts. */}
             <button onClick={() => toggle("search")}
-              className={`relative flex h-[38px] w-full max-w-[420px] items-center justify-between border px-[14px] transition-all ${
-                activePanel === "search" ? "rounded-b-full rounded-t-none" : "rounded-full"
-              }`}
-              style={{ background: activePanel === "search" ? C.purple100 : "var(--c-bg-soft)", borderColor: activePanel === "search" ? C.purple300 : "var(--c-tertiary200)" }}>
+              aria-expanded={activePanel === "search"}
+              aria-haspopup="dialog"
+              className="relative flex h-[38px] w-full max-w-[420px] items-center justify-between rounded-full border px-[14px] outline-none transition-[background-color,border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
+              style={{
+                background: activePanel === "search" ? C.selectedBg : "var(--c-bg-soft)",
+                borderColor: activePanel === "search" ? "var(--ring)" : "var(--c-tertiary200)",
+                boxShadow: activePanel === "search" ? `0 0 0 3px ${C.selectedBg}` : undefined,
+              }}>
               <span className="text-[13px] font-normal" style={{ color: C.tertiary }}>Search workspace</span>
               <div className="flex items-center gap-1.5">
                 <svg className="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24">
@@ -5011,7 +5036,7 @@ function DashboardHeader({ scenario, plan, viewMode, activeModule, tourStep, onT
         )}
 
         {/* Right controls */}
-        <div className={`flex items-center gap-1.5 flex-shrink-0 ${isMobile ? "ml-auto" : ""}`}>
+        <div className={`flex items-center flex-shrink-0 ${isMobile ? "gap-1 ml-auto" : "gap-1.5"}`}>
 
           {/* Mobile search icon */}
           {isMobile && (
@@ -5062,8 +5087,8 @@ function DashboardHeader({ scenario, plan, viewMode, activeModule, tourStep, onT
 
       {/* All panels rendered at header level so they constrain to header/frame width */}
       {activePanel === "launcher" && (
-        <div style={{ position: "absolute", right: isConstrained ? 8 : 24, top: "calc(100% + 8px)", zIndex: 50, width: isConstrained ? "calc(100% - 16px)" : "fit-content" }}>
-          <AppLauncherPanel plan={plan} activeModule={activeModule} viewMode={viewMode} onClose={close} onPlanChange={onPlanChange} onManageSub={() => { setActivePanel(null); onManageSub(); }} onNavigate={mod => { setActivePanel(null); onNavigate(mod); }} />
+        <div style={{ position: "absolute", right: panelsConstrained ? 8 : 24, top: "calc(100% + 8px)", zIndex: 50, width: panelsConstrained ? "calc(100% - 16px)" : "fit-content" }}>
+          <AppLauncherPanel plan={plan} activeModule={activeModule} viewMode={isMobile ? "mobile" : viewMode} onClose={close} onPlanChange={onPlanChange} onManageSub={() => { setActivePanel(null); onManageSub(); }} onNavigate={mod => { setActivePanel(null); onNavigate(mod); }} />
         </div>
       )}
 
@@ -5220,6 +5245,18 @@ function DashboardHeader({ scenario, plan, viewMode, activeModule, tourStep, onT
 
 // ─── NotchHR Rewind ───────────────────────────────────────────────────────────
 
+// Employee Count slide: worked out from the employee records for the Rewind year.
+const REWIND_YEAR = 2025;
+const REWIND_PEOPLE = (() => {
+  const from = `${REWIND_YEAR}-01-01`, to = `${REWIND_YEAR}-12-31`;
+  const joined = ALL_EMPLOYEES.filter(employee => joinedBetween(employee, from, to)).length;
+  const left = ALL_EMPLOYEES.filter(employee => leftBetween(employee, from, to)).length;
+  const atEnd = headcountOn(to).length;
+  const atStart = headcountOn(`${REWIND_YEAR - 1}-12-31`).length;
+  const change = atStart ? Math.round(((atEnd - atStart) / atStart) * 1000) / 10 : null;
+  return { joined, left, atEnd, atStart, change };
+})();
+const rewindPeople = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
 const REWIND_SLIDES: Array<{ title: string; paragraphs: string[]; image: string | null }> = [
   {
     title: "Your 2025 Year in Review with NotchHR",
@@ -5249,10 +5286,10 @@ const REWIND_SLIDES: Array<{ title: string; paragraphs: string[]; image: string 
   {
     title: "Employee Count",
     paragraphs: [
-      "Your workforce evolved significantly in this year:",
-      "• 76 new employees joined the team, bringing fresh perspectives and energy⚡.",
-      "• 1 employees bid farewell, moving 🚶‍♂️ on to new opportunities.",
-      "•By year-end, your total employee count stood strong 💪 at 239 — a 469 % increase from last year.",
+      `Here’s how your team changed in ${REWIND_YEAR}:`,
+      `• ${rewindPeople(REWIND_PEOPLE.joined)} joined the team ⚡.`,
+      `• ${rewindPeople(REWIND_PEOPLE.left)} left for new opportunities 🚶‍♂️.`,
+      `• By the end of the year, ${rewindPeople(REWIND_PEOPLE.atEnd)} worked here 💪${REWIND_PEOPLE.change === null ? "." : ` — ${REWIND_PEOPLE.change > 0 ? "up" : REWIND_PEOPLE.change < 0 ? "down" : "no change"}${REWIND_PEOPLE.change ? ` ${Math.abs(REWIND_PEOPLE.change)}%` : ""} from ${REWIND_PEOPLE.atStart} at the start of the year.`}`,
     ],
     image: "https://test.notchhr.io/assets/images/slide-6-wrap.png",
   },
@@ -5513,7 +5550,7 @@ function NotchHRRewind({ isDark, externalOpen, onExternalClose }: { isDark: bool
   );
 }
 
-type AppView = "dashboard" | "module" | "subscription" | "employee" | "all-employees" | "employee-profile" | "employee-manage" | "add-employee" | "department" | "department-details" | "department-manage" | "all-departments" | "add-department" | "branch" | "branch-details" | "branch-manage" | "business-unit" | "business-unit-details" | "division" | "division-details" | "teams" | "team-details" | "bonuses" | "deductions" | "tax-reliefs" | "benefits" | "cadre" | "transfer" | "attendance" | "ia" | "ia1" | "ia-actual" | "docs" | "sitemap2" | "attendance-concept";
+type AppView = "dashboard" | "module" | "subscription" | "employee" | "all-employees" | "employee-profile" | "employee-manage" | "employee-salary" | "employee-subpage" | "add-employee" | "department" | "department-details" | "department-manage" | "all-departments" | "add-department" | "branch" | "branch-details" | "branch-manage" | "business-unit" | "business-unit-details" | "division" | "division-details" | "teams" | "team-details" | "bonuses" | "deductions" | "tax-reliefs" | "benefits" | "cadre" | "transfer" | "attendance" | "ia" | "ia1" | "ia-actual" | "docs" | "sitemap2" | "attendance-concept" | "events" | "events-concept" | "volunteering" | "volunteering-concept";
 
 // Manage Employees pages sit under the record they manage.
 const manageRecordId = (path: string, base: string) => {
@@ -5525,6 +5562,8 @@ function viewFromPath(path: string): AppView {
   if (path === "/") return "employee";
   if (path.startsWith("/dashboard")) return "dashboard";
   if (manageRecordId(path, "all-employees")) return "employee-manage";
+  if (/^\/all-employees\/\d+\/setup-salary\/?$/.test(path)) return "employee-salary";
+  if (profileSubpageFromPath(path)) return "employee-subpage";
   if (manageRecordId(path, "departments")) return "department-manage";
   if (manageRecordId(path, "branches")) return "branch-manage";
   if (path.startsWith("/subscription")) return "subscription";
@@ -5550,6 +5589,8 @@ function viewFromPath(path: string): AppView {
   if (path.startsWith("/cadres")) return "cadre";
   if (path.startsWith("/transfers")) return "transfer";
   if (path.startsWith("/employee")) return "employee";
+  // /attendance/concept is an alias of the Attendance Concept (address /attendance-concept), matching /events/concept.
+  if (path === "/attendance/concept" || path.startsWith("/attendance/concept/")) return "attendance-concept";
   if (path === "/attendance" || path.startsWith("/attendance/")) return "attendance";
   if (path.startsWith("/ia-actual")) return "ia-actual";
   if (path.startsWith("/ia1")) return "ia1";
@@ -5557,6 +5598,10 @@ function viewFromPath(path: string): AppView {
   if (path.startsWith("/docs")) return "docs";
   if (path.startsWith("/sitemap2")) return "sitemap2";
   if (path === "/attendance-concept" || path.startsWith("/attendance-concept/")) return "attendance-concept";
+  if (path === "/events/concept" || path.startsWith("/events/concept/")) return "events-concept";
+  if (path === "/volunteering/concept" || path.startsWith("/volunteering/concept/")) return "volunteering-concept";
+  if (path === "/volunteering" || path.startsWith("/volunteering/")) return "volunteering";
+  if (path === "/events" || path.startsWith("/events/")) return "events";
   const moduleId = path.split("/").filter(Boolean)[0];
   if (moduleId && MODULE_DISPLAY[moduleId] && moduleId !== "dashboard" && moduleId !== "employee") return "module";
   return "employee";
@@ -5569,6 +5614,8 @@ const VIEW_PATHS: Record<AppView, string> = {
   "all-employees": "/all-employees",
   "employee-profile": "/all-employees",
   "employee-manage": "/all-employees",
+  "employee-salary": "/all-employees",
+  "employee-subpage": "/all-employees",
   "add-employee": "/employees/new",
   department: "/department",
   "department-details": "/departments",
@@ -5598,6 +5645,10 @@ const VIEW_PATHS: Record<AppView, string> = {
   docs: "/docs",
   sitemap2: "/sitemap2",
   "attendance-concept": "/attendance-concept",
+  events: "/events",
+  "events-concept": "/events/concept",
+  volunteering: "/volunteering",
+  "volunteering-concept": "/volunteering/concept",
 };
 
 function AppInner() {
@@ -5619,11 +5670,14 @@ function AppInner() {
   });
   const [attendancePage, setAttendancePage] = useState<AttendancePage>(() => attendancePageFromPath(location.pathname));
   const [profileEmployeeId, setProfileEmployeeId] = useState<number>(() => {
-    const match = window.location.pathname.match(/^\/all-employees\/(\d+)(?:\/manage)?\/?$/);
+    const match = window.location.pathname.match(/^\/all-employees\/(\d+)(?:\/manage|\/setup-salary|\/goals|\/assessment(?:\/assess)?|\/documents(?:\/new)?)?\/?$/);
     return match ? Number(match[1]) : 1;
   });
   const [profileBackStack, setProfileBackStack] = useState<Array<{ view: AppView; employeeId?: number }>>([]);
   const [conceptPage, setConceptPage] = useState<ConceptPage>(() => conceptPageFromPath(location.pathname));
+  const [eventsConceptPage, setEventsConceptPage] = useState<EventsConceptPage>(() => eventsConceptPageFromPath(location.pathname));
+  const [volunteeringPage, setVolunteeringPage] = useState<VolunteeringPage>(() => volunteeringPageFromPath(location.pathname));
+  const [volunteeringConceptPage, setVolunteeringConceptPage] = useState<VolunteeringConceptPage>(() => volunteeringConceptPageFromPath(location.pathname));
   const [selectedDepartmentId, setSelectedDepartmentId] = useState(() => window.location.pathname.startsWith("/departments/") && !window.location.pathname.startsWith("/departments/new") ? decodeURIComponent(window.location.pathname.split("/")[2]) : "");
   const [selectedBranchId, setSelectedBranchId] = useState(() => window.location.pathname.startsWith("/branches/") ? decodeURIComponent(window.location.pathname.split("/")[2]) : "");
   const [selectedBusinessUnitId, setSelectedBusinessUnitId] = useState(() => window.location.pathname.startsWith("/business-units/") ? decodeURIComponent(window.location.pathname.slice("/business-units/".length)) : "");
@@ -5711,8 +5765,9 @@ function AppInner() {
     sessionStorage.setItem("notchhr-employee-navigation", preference);
   };
 
+  // Each person has one department: anyone in the new department leaves their old one.
   const addDepartment = (department: DepartmentRecord) => {
-    setDepartments(current => [department, ...current]);
+    setDepartments(current => assignDepartmentEmployees([department, ...current], department.id, department.employeeIds ?? []));
   };
 
   const openAddDepartment = (returnView: "department" | "all-departments") => {
@@ -5785,7 +5840,7 @@ function AppInner() {
   };
 
   // Manage Employees pages are pushed onto browser history, so Back returns to the record.
-  const openManagePage = (path: string) => navigate(path, { state: { openedInApp: true } });
+  const openManagePage = (path: string, focus?: string) => navigate(path, { state: { openedInApp: true, ...(focus ? { focus } : {}) } });
   const closeManagePage = (recordPath: string) => {
     if (location.state?.openedInApp) navigate(-1);
     else navigate(recordPath, { replace: true });
@@ -5856,6 +5911,10 @@ function AppInner() {
       ? `${base}/${profileEmployeeId}`
       : appView === "employee-manage"
         ? `${base}/${profileEmployeeId}/manage`
+      : appView === "employee-salary"
+        ? `${base}/${profileEmployeeId}/setup-salary`
+      : appView === "employee-subpage"
+        ? `${base}/${profileEmployeeId}/${PROFILE_SUBPAGE_PATHS[profileSubpageFromPath(location.pathname) ?? "goals"]}`
       : appView === "department-manage"
         ? `${base}/${encodeURIComponent(selectedDepartmentId)}/manage-employees`
       : appView === "branch-manage"
@@ -5872,6 +5931,15 @@ function AppInner() {
           ? `${base}/${encodeURIComponent(selectedTeamId)}`
         : appView === "attendance-concept"
           ? `${base}/${conceptPage}`
+        : appView === "events-concept"
+          ? `${base}/${eventsConceptPage}`
+        : appView === "volunteering-concept"
+          ? `${base}/${volunteeringConceptPage}`
+        : appView === "volunteering"
+          ? (volunteeringPage === "dashboard" ? base : `${base}/${volunteeringPage}`)
+        // Bonuses, Deductions, Tax Relief, Benefits and Cadre keep their own sub-pages (an employee's records, add, edit; a cadre's employees).
+        : (appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre") && location.pathname.startsWith(`${base}/`)
+          ? location.pathname
         : base;
     const isRootPreviewLanding =
       startedAtRoot && location.pathname === "/" && appView === "employee";
@@ -5919,11 +5987,23 @@ function AppInner() {
     }
     if (derived === "department-manage") setSelectedDepartmentId(manageRecordId(location.pathname, "departments"));
     if (derived === "branch-manage") setSelectedBranchId(manageRecordId(location.pathname, "branches"));
+    if (derived === "volunteering-concept") {
+      const page = volunteeringConceptPageFromPath(location.pathname);
+      if (page !== volunteeringConceptPage) setVolunteeringConceptPage(page);
+    }
+    if (derived === "volunteering") {
+      const page = volunteeringPageFromPath(location.pathname);
+      if (page !== volunteeringPage) setVolunteeringPage(page);
+    }
+    if (derived === "events-concept") {
+      const page = eventsConceptPageFromPath(location.pathname);
+      if (page !== eventsConceptPage) setEventsConceptPage(page);
+    }
     if (derived === "attendance-concept") {
       const page = conceptPageFromPath(location.pathname);
       if (page !== conceptPage) setConceptPage(page);
     }
-    if (derived === "employee-profile" || derived === "employee-manage") {
+    if (derived === "employee-profile" || derived === "employee-manage" || derived === "employee-salary" || derived === "employee-subpage") {
       const employeeId = Number(location.pathname.split("/")[2]);
       if (Number.isFinite(employeeId) && employeeId > 0 && employeeId !== profileEmployeeId) {
         setProfileEmployeeId(employeeId);
@@ -6029,9 +6109,11 @@ function AppInner() {
       {/* ── Preview Frame ────────────────────────────────────────────────────── */}
       <div className="flex-1 flex justify-center items-start overflow-hidden" style={{ padding: isConstrained ? "20px 20px 0" : "0" }}>
         <div style={frameStyle} className={isDark ? "dark" : ""}>
-          <DashboardHeader scenario={scenario} plan={plan} viewMode={viewMode} activeModule={appView === "employee" || appView === "all-employees" || appView === "employee-profile" || appView === "employee-manage" || appView === "add-employee" || appView === "department" || appView === "department-details" || appView === "department-manage" || appView === "all-departments" || appView === "add-department" || appView === "branch" || appView === "branch-details" || appView === "branch-manage" || appView === "business-unit" || appView === "business-unit-details" || appView === "division" || appView === "division-details" || appView === "teams" || appView === "team-details" || appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre" || appView === "transfer" ? "employee" : appView === "module" ? selectedModule : appView === "dashboard" ? "dashboard" : appView} tourStep={tourStep} onTourStep={setTourStep} onTourComplete={completeTour} tourCompleted={tourCompleted} activeOrgId={activeOrgId} onLogout={() => { setAuthInitialStep("login"); logout(); setActiveOrgId("notchhr-000"); navigate("/auth/login"); }} onSwitchOrg={setPendingOrg} onStartTour={() => { setAppView("dashboard"); setTourStep(0); }} onPlanChange={setPlan} walletState={walletState} attendanceState={attendanceState} isDark={isDark} onToggleDark={() => setIsDark(d => !d)} onManageSub={() => setAppView("subscription")} onNavigate={mod => {
+          <DashboardHeader scenario={scenario} plan={plan} viewMode={viewMode} activeModule={appView === "employee" || appView === "all-employees" || appView === "employee-profile" || appView === "employee-manage" || appView === "employee-salary" || appView === "employee-subpage" || appView === "add-employee" || appView === "department" || appView === "department-details" || appView === "department-manage" || appView === "all-departments" || appView === "add-department" || appView === "branch" || appView === "branch-details" || appView === "branch-manage" || appView === "business-unit" || appView === "business-unit-details" || appView === "division" || appView === "division-details" || appView === "teams" || appView === "team-details" || appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre" || appView === "transfer" ? "employee" : appView === "module" ? selectedModule : appView === "dashboard" ? "dashboard" : appView === "events" || appView === "events-concept" ? "events" : appView === "volunteering" || appView === "volunteering-concept" ? "volunteering" : appView} tourStep={tourStep} onTourStep={setTourStep} onTourComplete={completeTour} tourCompleted={tourCompleted} activeOrgId={activeOrgId} onLogout={() => { setAuthInitialStep("login"); logout(); setActiveOrgId("notchhr-000"); navigate("/auth/login"); }} onSwitchOrg={setPendingOrg} onStartTour={() => { setAppView("dashboard"); setTourStep(0); }} onPlanChange={setPlan} walletState={walletState} attendanceState={attendanceState} isDark={isDark} onToggleDark={() => setIsDark(d => !d)} onManageSub={() => setAppView("subscription")} onNavigate={mod => {
             if (mod === "employee") setAppView("employee");
             else if (mod === "dashboard") setAppView("dashboard");
+            else if (mod === "events") setAppView("events");
+            else if (mod === "volunteering") { setVolunteeringPage("dashboard"); setAppView("volunteering"); }
             else if (mod === "attendance") {
               setAttendancePage("dashboard");
               setAppView("attendance");
@@ -6042,10 +6124,26 @@ function AppInner() {
             }
           }} onOpenRewind={() => setRewindOpen(true)} onOpenIA={() => setAppView("ia")} onOpenIA1={() => setAppView("ia1")} onOpenIAActual={() => setAppView("ia-actual")} onOpenDocs={() => setAppView("docs")} onOpenSitemap2={() => setAppView("sitemap2")} />
           <main style={{ flex: 1, overflowY: "auto", overflowX: "hidden", background: C.bg }}>
-            {appView === "attendance-concept" ? (
+            {appView === "volunteering-concept" ? (
+              <VolunteeringConceptModule page={volunteeringConceptPage} onPageChange={page => navigate(`/volunteering/concept/${page}`)} viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="concept" to={volunteeringExistingPath(volunteeringConceptPage)} moduleName="Volunteering" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "volunteering" ? (
+              <VolunteeringModule page={volunteeringPage} onPageChange={page => navigate(page === "dashboard" ? "/volunteering" : `/volunteering/${page}`)} viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="existing" to={volunteeringConceptPath(volunteeringPage)} moduleName="Volunteering" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "events-concept" ? (
+              <EventsConceptModule page={eventsConceptPage} onPageChange={page => navigate(`/events/concept/${page}`)} viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="concept" to={eventsExistingPath(eventsConceptPage)} moduleName="Events" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "events" ? (
+              <EventsModule viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="existing" to={eventsConceptPath()} moduleName="Events" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "attendance-concept" ? (
               <ConceptModule page={conceptPage} onPageChange={page => navigate(`/attendance-concept/${page}`)} viewMode={viewMode}
                 navigationPreference={employeeNavigation}
-                navigationControl={<EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} />} />
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="concept" to={attendanceExistingPath(conceptPage)} moduleName="Attendance" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
             ) : appView === "sitemap2" ? (
               <Sitemap2Page onBack={() => setAppView("dashboard")} />
             ) : appView === "docs" ? (
@@ -6064,7 +6162,7 @@ function AppInner() {
                 onPageChange={page => setAttendancePage(page)}
                 viewMode={viewMode}
                 navigationPreference={employeeNavigation}
-                navigationControl={<EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} />}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="existing" to={attendanceConceptPath(attendancePage)} moduleName="Attendance" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>}
                 organisationBranches={branches.map(branch => branch.name)}
               />
             ) : appView === "module" ? (
@@ -6082,7 +6180,7 @@ function AppInner() {
                   </div>
                 </div>
               </div>
-            ) : appView === "all-employees" || appView === "employee-profile" || appView === "employee-manage" || appView === "add-employee" || appView === "department" || appView === "department-details" || appView === "department-manage" || appView === "all-departments" || appView === "add-department" || appView === "branch" || appView === "branch-details" || appView === "branch-manage" || appView === "business-unit" || appView === "business-unit-details" || appView === "division" || appView === "division-details" || appView === "teams" || appView === "team-details" || appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre" || appView === "transfer" || appView === "employee" ? (
+            ) : appView === "all-employees" || appView === "employee-profile" || appView === "employee-manage" || appView === "employee-salary" || appView === "employee-subpage" || appView === "add-employee" || appView === "department" || appView === "department-details" || appView === "department-manage" || appView === "all-departments" || appView === "add-department" || appView === "branch" || appView === "branch-details" || appView === "branch-manage" || appView === "business-unit" || appView === "business-unit-details" || appView === "division" || appView === "division-details" || appView === "teams" || appView === "team-details" || appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre" || appView === "transfer" || appView === "employee" ? (
               <EmployeeNavigationShell
                 preference={employeeNavigation}
                 activeItem={appView === "employee" ? "dashboard" : appView === "add-employee" ? "add-employee" : appView === "department" || appView === "department-details" || appView === "department-manage" || appView === "all-departments" || appView === "add-department" ? "department" : appView === "branch" || appView === "branch-details" || appView === "branch-manage" ? "branch" : appView === "business-unit" || appView === "business-unit-details" ? "business-unit" : appView === "division" || appView === "division-details" ? "division" : appView === "teams" || appView === "team-details" ? "setup-teams" : appView === "bonuses" ? "bonuses" : appView === "deductions" ? "deductions" : appView === "tax-reliefs" ? "tax-reliefs" : appView === "benefits" ? "benefits" : appView === "cadre" ? "cadre" : appView === "transfer" ? "transfer" : "all-employees"}
@@ -6104,11 +6202,19 @@ function AppInner() {
                     departments={departments}
                     onAssignDepartment={(employeeIds, departmentId) => setDepartments(current => assignEmployeesToDepartment(current, employeeIds, departmentId))}
                   />
-                ) : appView === "employee-profile" || appView === "employee-manage" ? (
+                ) : appView === "employee-profile" || appView === "employee-manage" || appView === "employee-salary" || appView === "employee-subpage" ? (
                   <EmployeeProfilePage
                     key={profileEmployeeId}
                     managing={appView === "employee-manage"}
-                    onManage={() => openManagePage(`/all-employees/${profileEmployeeId}/manage`)}
+                    settingUpSalary={appView === "employee-salary"}
+                    subpage={appView === "employee-subpage" ? profileSubpageFromPath(location.pathname) ?? undefined : undefined}
+                    onOpenSubpage={page => openManagePage(`/all-employees/${profileEmployeeId}/${PROFILE_SUBPAGE_PATHS[page]}`)}
+                    onEmployeeHome={() => navigate("/employee")}
+                    onProfilePage={() => navigate(`/all-employees/${profileEmployeeId}`)}
+                    onSetupSalary={() => openManagePage(`/all-employees/${profileEmployeeId}/setup-salary`)}
+                    onAllEmployees={() => navigate("/all-employees")}
+                    manageFocus={appView === "employee-manage" && location.state?.focus === "license" ? "license" : undefined}
+                    onManage={focus => openManagePage(`/all-employees/${profileEmployeeId}/manage`, focus)}
                     onCloseManage={() => closeManagePage(`/all-employees/${profileEmployeeId}`)}
                     viewMode={viewMode}
                     employeeId={profileEmployeeId}
@@ -6361,6 +6467,7 @@ function AppInner() {
                     cadres={cadres}
                     onChange={setCadres}
                     onBack={() => setAppView("employee")}
+                    onViewEmployee={openEmployeeProfile}
                     viewMode={viewMode}
                     navigationControl={<EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} />}
                     horizontalNavigation={employeeNavigation === "horizontal" ? <EmployeeHorizontalNavigation activeItem="cadre" onNavigate={navigateEmployeeItem} /> : null}

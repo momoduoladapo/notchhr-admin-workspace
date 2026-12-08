@@ -3,6 +3,7 @@
 // the engine. Used by the automated test runner and the in-app "Data checks" panel.
 
 import { netMinutes } from "../data/shifts";
+import { EMPLOYEES } from "../../workforce";
 import type { ConceptDataset, Correction, DayRecord, Thresholds } from "../data/types";
 import { buildEngine, type Engine } from "../calc/engine";
 import { groupRecords, inHistoricalPeriod, inPopulation, summarise, type Summary } from "../calc/metrics";
@@ -54,7 +55,7 @@ export function runIntegrityChecks(engine: Engine, options: { deep: boolean; cor
 
   // Workforce identity
   const fulltime = employees.filter(employee => employee.category === "Fulltime").length;
-  check("Workforce is the 250-person master dataset", employees.length === 250, `${employees.length} employees: ${fulltime} Fulltime, ${employees.length - fulltime} Outsourced`);
+  check("Workforce matches the current employee records", employees.length === EMPLOYEES.length, `${employees.length} employees: ${fulltime} Fulltime, ${employees.length - fulltime} Outsourced`);
   check("Only Fulltime and Outsourced employment types", employees.every(employee => employee.category === "Fulltime" || employee.category === "Outsourced"), "All employees use one of the two types");
 
   // Reconciliation

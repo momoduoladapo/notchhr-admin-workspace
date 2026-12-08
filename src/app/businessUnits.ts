@@ -6,6 +6,8 @@ export type BusinessUnitRecord = {
   name: string;
   dateAdded: string;
   employeeIds: string[];
+  /** The employee who leads it (the Head of …). Unset means not assigned. */
+  headId?: string;
 };
 
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");

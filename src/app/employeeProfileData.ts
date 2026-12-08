@@ -70,6 +70,12 @@ function isoDate(year: number, month: number, day: number) {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+/**
+ * The tax relief types in the Employee Profile (Salary and Benefits → Tax Relief). The Tax Relief
+ * records use this same list, so there is one source for relief types.
+ */
+export const TAX_RELIEF_TYPES = ["Rent Relief", "NHIA", "NHIS", "NHF"] as const;
+
 export function createEmployeeProfileData(employee: ProfileEmployeeSource) {
   const seed = seedFor(employee);
   const isEsther = employee.id === 1;
@@ -246,10 +252,10 @@ export function createEmployeeProfileData(employee: ProfileEmployeeSource) {
       { reference: `ILL-DED-${employee.id}-02`, type: "Employee Welfare", amount: round(monthlySalary * 0.005, 100), date: "2026-11-30", status: "Active" },
     ],
     taxReliefs: [
-      { type: "Rent Relief", amount: round(Math.min(monthlySalary * 0.05, 50_000), 100) * 12, status: "Applied" },
-      { type: "NHIA", amount: round(monthlySalary * 0.01, 100) * 12, status: "Applied" },
-      { type: "NHIS", amount: round(monthlySalary * 0.0075, 100) * 12, status: "Active" },
-      { type: "NHF", amount: round(monthlySalary * 0.025, 100) * 12, status: "Active" },
+      { type: TAX_RELIEF_TYPES[0], amount: round(Math.min(monthlySalary * 0.05, 50_000), 100) * 12, status: "Applied" },
+      { type: TAX_RELIEF_TYPES[1], amount: round(monthlySalary * 0.01, 100) * 12, status: "Applied" },
+      { type: TAX_RELIEF_TYPES[2], amount: round(monthlySalary * 0.0075, 100) * 12, status: "Active" },
+      { type: TAX_RELIEF_TYPES[3], amount: round(monthlySalary * 0.025, 100) * 12, status: "Active" },
     ],
     competencies: isEsther ? [
       { id: 1, competency: "Communication", proficiency: "Advanced", experience: "4 years" },

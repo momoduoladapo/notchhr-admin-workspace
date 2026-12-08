@@ -9,8 +9,10 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  EyeOff,
   Filter,
   RefreshCcw,
+  SlidersHorizontal,
   ShieldCheck,
   TrendingDown,
   UserCheck,
@@ -27,7 +29,6 @@ import { HoverTip, InfoTip } from "./components/InfoTip";
 import { percentages } from "./dashboardMetrics";
 import { EMPLOYMENT_TYPES, WORK_ARRANGEMENTS } from "./employmentType";
 import {
-  ALL_EMPLOYEES,
   EMPLOYEES,
   TODAY,
   TRANSFERS,
@@ -45,11 +46,12 @@ import {
   monthStart,
   onRecord,
   onboardingPending,
-  statusOn,
   leaveOn,
   type Employee,
   type WorkforceEvent,
 } from "./workforce";
+import { statusWithChanges, useAllEmployeeRecords } from "./employeeStore";
+import { useScreenViewMode } from "./attendance-concept/ui/kit";
 import { DonutChart, MultiAreaChart, SimpleAreaChart } from "./lib/charts";
 import { C, S, type ViewMode } from "./tokens";
 
@@ -117,9 +119,9 @@ const FILTER_FIELD: Record<Exclude<FilterKey, "employmentStatus">, (employee: Em
 
 // Active and Inactive are exclusive; On Leave and Pending Onboarding describe active employees on the date.
 function employmentStatusMatches(employee: Employee, status: string, date: string) {
-  if (status === "On Leave") return statusOn(employee, date) === "Active" && Boolean(leaveOn(employee, date));
+  if (status === "On Leave") return statusWithChanges(employee, date) === "Active" && Boolean(leaveOn(employee, date));
   if (status === "Pending Onboarding") return onboardingPending(employee, date);
-  return statusOn(employee, date) === status;
+  return statusWithChanges(employee, date) === status;
 }
 
 function matchesScope(employee: Employee, filters: Record<FilterKey, string[]>, date: string) {
@@ -260,6 +262,8 @@ function DistributionBars({ data, total, onSelect }: { data: Array<{ name: strin
   );
 }
 
+const FILTER_PANEL_KEY = "notchhr-employee-overview-filters-panel";
+
 function CompactChartLegend({ data, onSelect }: { data: Array<{ name: string; value: number; color: string }>; onSelect?: (name: string) => void }) {
   const total = data.reduce((sum, item) => sum + item.value, 0);
   const shares = percentages(data.map(item => item.value));
@@ -282,7 +286,7 @@ export function EmployeeModulePage({
   onQuickAction,
   onViewEmployee,
   onNavigate,
-  viewMode = "desktop",
+  viewMode: previewMode = "desktop",
   navigationControl,
   horizontalNavigation,
 }: {
@@ -297,7 +301,17 @@ export function EmployeeModulePage({
   const [filters, setFilters] = useState<Record<FilterKey, string[]>>(EMPTY_FILTERS);
   const [dateRange, setDateRange] = useState<DateRange>(DEFAULT_RANGE);
   const [recentPage, setRecentPage] = useState(1);
+  // Follows the real screen width (phones and tablets) unless a preview size is chosen.
+  const viewMode = useScreenViewMode(previewMode);
   const [filtersVisible, setFiltersVisible] = useState(true);
+  // "Hide filters panel": keeps the panel closed until the user shows it again. Filters still apply.
+  const [panelHidden, setPanelHidden] = useState(() => { try { return sessionStorage.getItem(FILTER_PANEL_KEY) === "hidden"; } catch { return false; } });
+  const togglePanelHidden = () => setPanelHidden(current => {
+    const next = !current;
+    try { sessionStorage.setItem(FILTER_PANEL_KEY, next ? "hidden" : "shown"); } catch { /* storage unavailable: lasts for this visit */ }
+    if (!next) setFiltersVisible(true);
+    return next;
+  });
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
   const filterRegionRef = useRef<HTMLDivElement>(null);
   const keyboardFilterFocusRef = useRef(false);
@@ -322,8 +336,10 @@ export function EmployeeModulePage({
 
   // Every figure below comes from `scoped`: all employees matching the filters,
   // including people who have since left, so past periods stay accurate.
+  // Records with this session's changes, so status and structure edits show here straight away.
+  const employeeRecords = useAllEmployeeRecords();
   const analytics = useMemo(() => {
-    const scoped = ALL_EMPLOYEES.filter(employee => matchesScope(employee, filters, to));
+    const scoped = employeeRecords.filter(employee => matchesScope(employee, filters, to));
     const scopedIds = new Set(scoped.map(employee => employee.id));
     const present = headcountOn(to, scoped);
     const ofType = (type: string) => present.filter(employee => employee.category === type);
@@ -332,7 +348,7 @@ export function EmployeeModulePage({
     const previousFrom = firstDayOf(offsetPeriod(dateRange.start, -months.length));
     const events = WORKFORCE_EVENTS.filter(event => scopedIds.has(event.employeeId) && event.date >= from && event.date <= to);
     const countEvents = (type: WorkforceEvent["type"], start = from, end = to) => events.filter(event => event.type === type && event.date >= start && event.date <= end).length;
-    const active = present.filter(employee => statusOn(employee, to) === "Active");
+    const active = present.filter(employee => statusWithChanges(employee, to) === "Active");
     return {
       present, active,
       inactive: present.length - active.length,
@@ -361,7 +377,7 @@ export function EmployeeModulePage({
       department: countBy(present, employee => employee.department), gender: countBy(present, employee => employee.gender),
       cadre: countBy(present, employee => cadreShortName(employee.cadre)),
     };
-  }, [filters, from, to, dateRange]);
+  }, [employeeRecords, filters, from, to, dateRange]);
 
   const setFilter = (key: FilterKey, values: string[]) => {
     setFilters(current => {
@@ -399,6 +415,7 @@ export function EmployeeModulePage({
     scrollDistanceRef.current = 0;
   };
   const activeFilterCount = FILTER_META.reduce((count, item) => count + filters[item.key].length, 0);
+  const panelOpen = filtersVisible && !panelHidden;
   const defaultRangeSelected = serialFor(dateRange.start) === serialFor(DEFAULT_RANGE.start) && serialFor(dateRange.end) === serialFor(DEFAULT_RANGE.end);
   const total = analytics.present.length;
   const periodText = rangeLength(dateRange) === 1 ? periodLabel(dateRange.end) : `${periodLabel(dateRange.start)} to ${periodLabel(dateRange.end)}`;
@@ -413,46 +430,46 @@ export function EmployeeModulePage({
   const kpis = [
     {
       label: "Total Employees", value: total, compare: `${analytics.active.length} active · ${analytics.inactive} inactive`, icon: UsersRound,
-      info: `People on record on ${asOf}, each counted once. Active + inactive equals this number, and so does Fulltime + Outsourced. People who have left are not included.`,
+      info: `Everyone who worked here on ${asOf}. Each person counts once. People who have left are not counted.`,
     },
     {
       label: "Fulltime Employees", value: analytics.fulltime, compare: `${percentOf(analytics.fulltime, total)}% of total`, icon: Users,
-      info: "Directly employed staff on company payroll. Already part of Total Employees, so do not add it on top. Fulltime + Outsourced equals Total Employees.",
+      info: "People the company hires and pays itself. They are part of Total Employees.",
     },
     {
       label: "Outsourced Employees", value: analytics.outsourced, compare: `${percentOf(analytics.outsourced, total)}% of total`, icon: BriefcaseBusiness,
-      info: "Staff supplied and paid by a vendor, not on company payroll. Already part of Total Employees. Fulltime + Outsourced equals Total Employees.",
+      info: "People sent and paid by another company. They are part of Total Employees.",
     },
     {
       label: "Active Employees", value: analytics.active.length, compare: `${percentOf(analytics.active.length, total)}% of total`, icon: UserCheck,
-      info: `Employees whose status was Active on ${asOf}. Inactive covers suspension, extended leave of absence and secondment. Active + inactive equals Total Employees.`,
+      info: `People who were active at work on ${asOf}. Everyone else still works here but is away for now.`,
     },
     {
       label: "Employees on Leave", value: analytics.onLeave, compare: `${percentOf(analytics.onLeave, analytics.active.length)}% of active`, icon: UserMinus,
-      info: `Active employees on approved leave on ${asOf}. They are still part of Active Employees and Total Employees.`,
+      info: `Active people who were on approved leave on ${asOf}.`,
     },
     {
       label: "New Hires", value: analytics.joins.length, compare: `${analytics.previousJoins} in prior period`, icon: UserPlus,
-      info: `Employees whose Date Joined falls within ${periodText}. The prior period is the same number of months immediately before it.`,
+      info: `People who started working here in ${periodText}.`,
     },
     {
       label: "Employee Exits", value: analytics.left, compare: `${analytics.previousLeft} in prior period`, icon: TrendingDown,
-      info: `Employees whose last day falls within ${periodText}. The prior period is the same number of months immediately before it.`,
+      info: `People whose last day at work was in ${periodText}.`,
     },
     {
       label: "Pending Onboarding", value: analytics.pending, compare: "Requires HR follow-up", icon: CircleAlert,
-      info: `Employees on record on ${asOf} who had not finished all onboarding stages. They are already part of Total Employees.`,
+      info: `New people who had not finished their starting steps by ${asOf}.`,
     },
   ];
   const movementTiles = [
-    { label: "On record at start", value: analytics.atStart.toLocaleString(), info: `Employees on record the day before ${formatDate(from)}.` },
-    { label: "Joined", value: `+${analytics.joins.length.toLocaleString()}`, info: "Employees who joined in the period. Same number as New Hires." },
-    { label: "Left", value: `−${analytics.left.toLocaleString()}`, info: "Employees whose last day was in the period. Same number as Employee Exits." },
-    { label: "On record at end", value: total.toLocaleString(), info: "At start, plus joined, minus left. Same number as Total Employees." },
-    { label: "Transfers", value: analytics.transfers.toLocaleString(), info: "Completed moves to another department or branch. Headcount does not change." },
-    { label: "Promotions", value: analytics.promotions.toLocaleString(), info: "Employees moved to a higher cadre. Headcount does not change." },
-    { label: "Confirmations", value: analytics.confirmations.toLocaleString(), info: "Employees confirmed after their six-month probation." },
-    { label: "Moved to inactive", value: analytics.becameInactive.toLocaleString(), info: "Employees whose status changed to Inactive in the period (suspension, extended leave of absence or secondment). They remain on record, so headcount does not change." },
+    { label: "On record at start", value: analytics.atStart.toLocaleString(), info: `How many people worked here just before ${formatDate(from)}.` },
+    { label: "Joined", value: `+${analytics.joins.length.toLocaleString()}`, info: "People who started in this time. Same as New Hires." },
+    { label: "Left", value: `−${analytics.left.toLocaleString()}`, info: "People who left in this time. Same as Employee Exits." },
+    { label: "On record at end", value: total.toLocaleString(), info: "Start number, plus people who joined, minus people who left." },
+    { label: "Transfers", value: analytics.transfers.toLocaleString(), info: "People who moved to another team or office. The total stays the same." },
+    { label: "Promotions", value: analytics.promotions.toLocaleString(), info: "People who moved up to a higher level. The total stays the same." },
+    { label: "Confirmations", value: analytics.confirmations.toLocaleString(), info: "People who passed their first six months and became permanent." },
+    { label: "Moved to inactive", value: analytics.becameInactive.toLocaleString(), info: "People who went away for now, like on long leave. They still count as staff." },
   ];
   const structure: Array<[string, number, string]> = [
     ["Countries", distinct(analytics.present, "country"), "all-employees"],
@@ -486,16 +503,28 @@ export function EmployeeModulePage({
       <div className={`${viewMode === "mobile" ? "px-3" : "px-6"} flex-shrink-0 border-b border-border bg-white py-2`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5"><BackButton showLabel className="mr-1" /><Button type="button" variant="ghost" size="sm" onClick={onBack}>Dashboard</Button><ChevronRight className="size-3" /><strong className="text-[13px]">Employee</strong></div>
-          {navigationControl}
+          <div className="flex flex-wrap items-center gap-2">
+            {panelHidden && (activeFilterCount > 0 || !defaultRangeSelected) && (
+              <span className="text-[11px]" style={{ color: C.tertiary400 }} aria-live="polite">Your filters still apply</span>
+            )}
+            <Button type="button" variant={panelHidden ? "soft" : "outline"} size="sm" className="h-8 text-[11px]" aria-pressed={panelHidden} aria-controls="employee-filters-panel" onClick={togglePanelHidden}
+              title={panelHidden ? "Show the filters panel again." : "Keep the filters panel out of the way. Your filters still apply."}>
+              {panelHidden ? <SlidersHorizontal /> : <EyeOff />} {panelHidden ? "Show filters panel" : "Hide filters panel"}
+            </Button>
+            {navigationControl}
+          </div>
         </div>
         {horizontalNavigation}
       </div>
 
       <div
         ref={filterRegionRef}
+        id="employee-filters-panel"
         className="grid flex-shrink-0 transition-[grid-template-rows,opacity] duration-300 ease-out"
-        style={{ gridTemplateRows: filtersVisible ? "1fr" : "0fr", opacity: filtersVisible ? 1 : 0 }}
-        onFocusCapture={() => setFiltersVisible(true)}
+        style={{ gridTemplateRows: panelOpen ? "1fr" : "0fr", opacity: panelOpen ? 1 : 0 }}
+        aria-hidden={panelHidden || undefined}
+        {...(panelHidden ? { inert: "" } as Record<string, string> : {})}
+        onFocusCapture={() => { if (!panelHidden) setFiltersVisible(true); }}
         onPointerDownCapture={() => { keyboardFilterFocusRef.current = false; }}
         onKeyDownCapture={() => { keyboardFilterFocusRef.current = true; }}
         onBlurCapture={event => {
@@ -505,7 +534,7 @@ export function EmployeeModulePage({
         <div className="min-h-0 overflow-hidden">
           <div className={`${viewMode === "mobile" ? "px-3" : "px-6"} border-b border-border bg-white py-3`}>
             <div className="mx-auto w-full max-w-[1440px]">
-              <SectionHeader title="Global workforce filters" description="Combine organisational scope and reporting period filters." info="Filters combine: an employee must match every filter you set. All figures, charts and lists on this page follow the filters and the reporting period." action={<Button type="button" variant="ghost" size="sm" disabled={activeFilterCount === 0 && defaultRangeSelected} onClick={() => { setFilters(EMPTY_FILTERS); setDateRange(DEFAULT_RANGE); }}><RefreshCcw /> Reset all</Button>} />
+              <SectionHeader title="Global workforce filters" description="Combine organisational scope and reporting period filters." info="Pick filters to see only some people. Everything on this page changes to match." action={<Button type="button" variant="ghost" size="sm" disabled={activeFilterCount === 0 && defaultRangeSelected} onClick={() => { setFilters(EMPTY_FILTERS); setDateRange(DEFAULT_RANGE); }}><RefreshCcw /> Reset all</Button>} />
               <div className="flex flex-wrap gap-2">
                 {FILTER_META.map(item => <MultiFilter key={item.key} label={item.label} options={options[item.key]} selected={filters[item.key]} onChange={values => setFilter(item.key, values)} onOpenChange={setFilterPopoverOpen} />)}
                 <DateRangeFilter value={dateRange} onChange={setDateRange} onOpenChange={setFilterPopoverOpen} />
@@ -572,7 +601,7 @@ export function EmployeeModulePage({
                   style={{ gridTemplateColumns: viewMode === "desktop" ? "minmax(0, 2fr) repeat(2, minmax(0, 1fr))" : viewMode === "tablet" ? "repeat(2, minmax(0, 1fr))" : "1fr" }}
                 >
                   <div className={`${viewMode === "tablet" ? "col-span-2 " : ""}min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white`}>
-                    <SectionHeader title="Workforce Growth Trend" description="Workforce population at each reporting month." info="Employees on record at the end of each month: everyone who had joined and had not yet left." />
+                    <SectionHeader title="Workforce Growth Trend" description="Workforce population at each reporting month." info="How many people worked here at the end of each month." />
                     <SimpleAreaChart data={analytics.growth} dataKey="employees" xKey="month" height={220} stroke={LEAD} fill={LEAD} fillOpacity={0.06} strokeWidth={1} showGrid showXAxis interactive valueLabel="employees on record" tickColor={C.tertiary400} textColor={C.tertiary400} tooltipTone="dark" gridColor="var(--c-border-solid)" />
                   </div>
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
@@ -580,7 +609,7 @@ export function EmployeeModulePage({
                     <DistributionBars data={analytics.country} total={total} onSelect={country => setFilter("country", [country])} />
                   </div>
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
-                    <SectionHeader title="By Branch / Location" info="Employees by branch. Rows add up to Total Employees. Select a bar to filter the page." />
+                    <SectionHeader title="By Branch / Location" info="How many people work at each office. Click a bar to see only that office." />
                     <DistributionBars data={analytics.branch} total={total} onSelect={branch => setFilter("branch", [branch])} />
                   </div>
                 </div>
@@ -589,14 +618,14 @@ export function EmployeeModulePage({
               <div>
                 <div
                   className="grid gap-4"
-                  style={{ gridTemplateColumns: viewMode === "desktop" ? "repeat(4, minmax(0, 1fr))" : viewMode === "tablet" ? "repeat(2, minmax(0, 1fr))" : "1fr" }}
+                  style={{ gridTemplateColumns: viewMode === "desktop" ? "repeat(4, minmax(0, 1fr))" : viewMode === "tablet" ? "repeat(2, minmax(0, 1fr))" : "1fr", rowGap: 24 }}
                 >
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
                     <SectionHeader title="By Department" />
                     <DistributionBars data={analytics.department} total={total} onSelect={department => setFilter("department", [department])} />
                   </div>
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
-                    <SectionHeader title="Employment Type" info="Every employee has exactly one type, so Fulltime and Outsourced add up to Total Employees." />
+                    <SectionHeader title="Employment Type" info="Each person is either Fulltime or Outsourced. Together they make the total." />
                     <div className="flex items-center"><div className="-ml-2 flex-shrink-0"><DonutChart textColor={C.tertiary400} tooltipTone="dark" data={employmentTypeChart} size={viewMode === "tablet" ? 146 : 170} innerRadius={viewMode === "tablet" ? 43 : 50} outerRadius={viewMode === "tablet" ? 65 : 76} startAngle={90} gap={2} valueLabel="employees" /></div>
                     <CompactChartLegend data={employmentTypeChart} onSelect={employmentType => setFilter("employmentType", [employmentType])} /></div>
                   </div>
@@ -606,7 +635,7 @@ export function EmployeeModulePage({
                     <CompactChartLegend data={genderChart} onSelect={() => onNavigate?.("all-employees")} /></div>
                   </div>
                   <div className="min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30 hover:bg-white">
-                    <SectionHeader title="Cadre / Grade" info="Employees by cadre (seniority grade). Rows add up to Total Employees." />
+                    <SectionHeader title="Cadre / Grade" info="How many people are at each job level." />
                     <DistributionBars data={analytics.cadre} total={total} onSelect={() => onNavigate?.("cadre")} />
                   </div>
                 </div>
@@ -620,7 +649,7 @@ export function EmployeeModulePage({
               <SectionHeader
                 title="Workforce Movement"
                 description={`${periodText} · Net ${net >= 0 ? "+" : "−"}${Math.abs(net)} · Turnover ${turnover.toFixed(1)}%`}
-                info="How headcount changed over the period: on record at start, plus joined, minus left, equals on record at end. Transfers, promotions, confirmations and moves to inactive are events for existing employees and do not change headcount. Turnover is leavers divided by average headcount."
+                info="How the number of people changed. Start number, plus joiners, minus leavers, gives the end number. Moves and promotions do not change it."
                 action={
                   <div className="flex flex-wrap justify-end gap-3 text-[12px]" style={{ color: C.tertiary400 }}>
                     <span className="flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: LEAD }} /> Joined</span>
@@ -645,7 +674,7 @@ export function EmployeeModulePage({
             </div>
 
             <div className={`${viewMode === "desktop" ? "flex-1" : ""} min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30`}>
-              <SectionHeader title="Organisation Structure" description="Current organisational footprint within the selected scope." info="How many different countries, branches, departments, divisions and teams the employees in Total Employees belong to." />
+              <SectionHeader title="Organisation Structure" description="Current organisational footprint within the selected scope." info="How many countries, offices, departments, divisions and teams our people are in." />
             <div className={`grid gap-2 ${viewMode === "tablet" ? "grid-cols-4" : "grid-cols-2"}`}>
               {structure.map(([label, value, target]) => <Button key={label} type="button" variant="ghost" className="h-auto justify-start rounded-lg border border-border p-3 text-left" onClick={() => onNavigate?.(target)}><span><strong className="block text-[18px]">{value}</strong><span className="mt-1 block whitespace-normal text-[11px]" style={{ color: C.tertiary400 }}>{label}</span></span></Button>)}
             </div>
@@ -654,7 +683,7 @@ export function EmployeeModulePage({
             <div className={`${viewMode === "desktop" ? "flex-1" : ""} min-w-0 rounded-xl border border-border bg-white p-4 transition-colors hover:border-primary/30`}>
               <SectionHeader
                 title="Recently Onboarded Employees"
-                info="Employees counted in New Hires, newest Date Joined first. The badge shows onboarding progress at the end of the period."
+                info="The newest people first. The badge shows how far they are with their starting steps."
                 description="Employees who joined during the selected reporting period."
                 action={
                   <div className="flex items-center gap-1">
@@ -688,7 +717,7 @@ export function EmployeeModulePage({
           </div>
 
           <Surface>
-            <SectionHeader title="HR Alerts & Attention Required" description="Employee records and workflows requiring administrative review." info="Counted from the employees in Total Employees, at the end of the reporting period." />
+            <SectionHeader title="HR Alerts & Attention Required" description="Employee records and workflows requiring administrative review." info="Things that need a look, counted at the end of the period." />
             <div className={`grid gap-3 ${viewMode === "desktop" ? "grid-cols-4" : viewMode === "tablet" ? "grid-cols-2" : "grid-cols-1"}`}>
               {alerts.map(alert => {
                 const icon = alert.level === "Urgent" ? AlertCircle : alert.level === "Pending" ? CircleAlert : ShieldCheck;

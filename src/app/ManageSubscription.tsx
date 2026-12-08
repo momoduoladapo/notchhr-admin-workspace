@@ -64,7 +64,8 @@ export function ManageSubscriptionPage({ onBack, currentPlan, onPlanChange }: {
 }) {
   const [tab, setTab] = useState<"overview" | "compare" | "billing">("overview");
   const totalMonthly = SUBSCRIPTION_PLANS.reduce((s, p) => s + p.employeeUsed * SUB_PRICING[p.planId], 0);
-  const totalEmployees = SUBSCRIPTION_PLANS.reduce((s, p) => s + p.employeeUsed, 0);
+  // Seats come from the sample plan data: licences aren't linked to employee records yet, so this is not a headcount.
+  const totalSeats = SUBSCRIPTION_PLANS.reduce((s, p) => s + p.employeeUsed, 0);
   const fmt = (n: number) => `₦${n.toLocaleString()}`;
 
   return (
@@ -98,7 +99,7 @@ export function ManageSubscriptionPage({ onBack, currentPlan, onPlanChange }: {
               <div>
                 <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary800 }}>Manage Subscription</div>
                 <div className="text-[11px]" style={{ color: C.tertiary400 }}>
-                  {SUBSCRIPTION_PLANS.length} active plans · {totalEmployees.toLocaleString()} employees · {fmt(totalMonthly)}/mo
+                  {SUBSCRIPTION_PLANS.length} active plans · {totalSeats.toLocaleString()} seats · {fmt(totalMonthly)}/mo
                 </div>
               </div>
             </div>
@@ -135,7 +136,7 @@ export function ManageSubscriptionPage({ onBack, currentPlan, onPlanChange }: {
             <div className="grid grid-cols-3 gap-4">
               {[
                 { label: "Total Monthly Spend", value: fmt(totalMonthly), sub: "across all active plans",    icon: DollarSign, color: C.purple,  bg: C.purple100 },
-                { label: "Total Employees",     value: totalEmployees.toLocaleString(), sub: "across all plans", icon: Users,  color: S.info,   bg: S.info50    },
+                { label: "Seats Used",          value: totalSeats.toLocaleString(), sub: "across all plans", icon: Users,  color: S.info,   bg: S.info50    },
                 { label: "Active Plans",         value: String(SUBSCRIPTION_PLANS.length), sub: "running simultaneously", icon: Sparkles, color: S.success, bg: S.success50 },
               ].map(s => (
                 <div key={s.label} className="rounded-2xl border border-border p-5 flex items-center gap-4" style={{ background: "var(--c-white)" }}>
@@ -190,7 +191,7 @@ export function ManageSubscriptionPage({ onBack, currentPlan, onPlanChange }: {
                         <span className="text-[11px]" style={{ color: C.tertiary400 }}>/month</span>
                       </div>
                       <div className="text-[10px] mt-0.5" style={{ color: C.tertiary400 }}>
-                        {fmt(SUB_PRICING[sub.planId])} per seat × {sub.employeeUsed} employees
+                        {fmt(SUB_PRICING[sub.planId])} per seat × {sub.employeeUsed} seats
                       </div>
                     </div>
 
@@ -199,7 +200,7 @@ export function ManageSubscriptionPage({ onBack, currentPlan, onPlanChange }: {
                       {/* Employee usage */}
                       <div>
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-[11px] font-semibold" style={{ color: C.tertiary }}>Employee Seats</span>
+                          <span className="text-[11px] font-semibold" style={{ color: C.tertiary }}>Seats Used</span>
                           <span className="text-[11px] font-bold" style={{ color: pct > 85 ? S.warning : C.tertiary800 }}>
                             {sub.employeeUsed} / {sub.employeeLimit}
                           </span>
@@ -332,7 +333,7 @@ export function ManageSubscriptionPage({ onBack, currentPlan, onPlanChange }: {
                     <div className="flex flex-col items-center gap-1.5 w-full">
                       {sub && (
                         <span className="text-[10px] font-bold px-3 py-1.5 rounded-full w-full text-center" style={{ background: tier.primary, color: "white" }}>
-                          ACTIVE — {sub.employeeUsed} employees
+                          ACTIVE — {sub.employeeUsed} seats
                         </span>
                       )}
                       {isCurrent && (
@@ -372,7 +373,7 @@ export function ManageSubscriptionPage({ onBack, currentPlan, onPlanChange }: {
                 <div className="text-[12px] font-semibold mb-1" style={{ color: C.tertiary400 }}>Total Monthly Spend</div>
                 <div className="text-[36px] font-bold leading-none mb-1.5" style={{ color: C.tertiary800 }}>{fmt(totalMonthly)}</div>
                 <div className="text-[11px]" style={{ color: C.tertiary400 }}>
-                  Across {SUBSCRIPTION_PLANS.length} plans · {totalEmployees.toLocaleString()} employees · Next billing Sep 30, 2025
+                  Across {SUBSCRIPTION_PLANS.length} plans · {totalSeats.toLocaleString()} seats · Next billing Sep 30, 2025
                 </div>
               </div>
               <div className="flex flex-col items-end gap-2 flex-shrink-0">

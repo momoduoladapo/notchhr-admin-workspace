@@ -7,6 +7,10 @@ export const C = {
   purple200:   "var(--c-purple200)",
   purple300:   "var(--c-purple300)",
   purple800:   "var(--c-purple800)",
+  /** Selected/active items: brand purple in light mode, light lavender in dark mode so it stays readable. */
+  selectedText:   "var(--primary-text)",
+  selectedBg:     "var(--selected-bg)",
+  selectedBorder: "var(--selected-border)",
   magenta:     "var(--c-magenta)",
   magenta100:  "var(--c-magenta100)",
   magenta200:  "var(--c-magenta200)",
@@ -45,6 +49,14 @@ export const S = {
 export type PlanId = "basic" | "standard" | "premium";
 export type ScenarioId = 1 | 2 | 3;
 export type ViewMode = "desktop" | "tablet" | "mobile";
+
+/**
+ * KPI card corner radius. Inner pages (listings, management and operational pages) use 8px;
+ * workspace dashboards and module Overview pages keep their original 4px.
+ * New pages get the inner radius by default; dashboards and overviews opt in to "overview".
+ */
+export const KPI_CARD_RADIUS = { inner: "rounded-[8px]", overview: "rounded-[4px]" } as const;
+export type KpiSurface = keyof typeof KPI_CARD_RADIUS;
 
 // ─── Module availability per plan ─────────────────────────────────────────────
 export const MODULES: Record<PlanId, Set<string>> = {

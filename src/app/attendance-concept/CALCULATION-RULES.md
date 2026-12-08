@@ -8,7 +8,7 @@ Frontend-only presentation prototype. Attendance activity is **simulated**; empl
 
 | Item | Value |
 | --- | --- |
-| Workforce | The 250 current employees in `workforce.ts` (191 Fulltime, 59 Outsourced as the master data stands) |
+| Workforce | Every current employee in `workforce.ts` (Fulltime and Outsourced), counted from the records rather than a fixed number |
 | Demonstration period | 1 Sep 2026 – 25 Nov 2026 |
 | Snapshot | 25 Nov 2026, 14:30 Africa/Lagos (fixed, so demonstrations repeat exactly) |
 | Approved leave | From the master leave records (`LEAVE_RECORDS`, status Approved only). Leave dates are inclusive. |

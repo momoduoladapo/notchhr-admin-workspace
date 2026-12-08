@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import { BackButton } from "./components/BackButton";
 import { format } from "date-fns";
 import {
+  ArrowRightLeft,
   BarChart3,
   Building2,
   CalendarDays,
@@ -44,7 +45,9 @@ import { BRANCH_EMPLOYEES } from "./branches";
 import type { EmployeeProfileReference } from "./employeeProfileNavigation";
 import type { DepartmentRecord } from "./departments";
 import { toast } from "./lib/toast";
-import { C, S, type ViewMode } from "./tokens";
+import { C, KPI_CARD_RADIUS, S, type ViewMode } from "./tokens";
+import { useScreenViewMode } from "./attendance-concept/ui/kit";
+import { KpiCardLabel } from "./StructureOverviewSections";
 import { DEFAULT_TRANSFERS, type TransferRecord } from "./transfers";
 
 type TransferTab = "pending" | "approved" | "declined" | "completed";
@@ -154,21 +157,23 @@ export function SummaryCard({
   icon: Icon,
   background,
   color,
+  info,
 }: {
   label: string;
   value: number;
   icon: React.ElementType;
   background: string;
   color: string;
+  info?: string;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border p-3" style={{ background: C.tertiary50 }}>
+    <div className={`relative flex min-w-0 items-center gap-3 ${KPI_CARD_RADIUS.inner} border bg-white p-3`} style={{ borderColor: "var(--c-border-solid)" }}>
       <div className="flex size-9 flex-shrink-0 items-center justify-center rounded-xl" style={{ background }}>
         <Icon size={16} style={{ color }} />
       </div>
       <div className="min-w-0">
         <div className="mb-1.5 text-[18px] font-bold leading-none" style={{ color: C.tertiary400 }}>{value}</div>
-        <div className="text-[9px] font-medium leading-snug" style={{ color: C.tertiary400 }}>{label}</div>
+        <KpiCardLabel label={label} info={info} />
       </div>
     </div>
   );
@@ -464,7 +469,7 @@ export function EmployeeTransferPage({
   branches,
   departments,
   onBack,
-  viewMode = "desktop",
+  viewMode: previewMode = "desktop",
   navigationControl,
   horizontalNavigation,
   onViewEmployee,
@@ -493,6 +498,8 @@ export function EmployeeTransferPage({
   const [viewingTransfer, setViewingTransfer] = useState<TransferRecord | null>(null);
   const [tableWidth, setTableWidth] = useState<"compact" | "full">("full");
   const [workflowOpen, setWorkflowOpen] = useState(false);
+  // Follows the real screen width (phones and tablets) unless a preview size is chosen.
+  const viewMode = useScreenViewMode(previewMode);
   const isMobile = viewMode === "mobile";
   const pageSize = 4;
 
@@ -500,10 +507,13 @@ export function EmployeeTransferPage({
     sessionStorage.setItem("notchhr-transfers-prototype-v2", JSON.stringify(records));
   }, [records]);
 
+  // One card per status, so the four status cards always add up to Total Transfers.
+  // (Before, Completed transfers were in the total but had no card of their own.)
   const summary = {
     total: records.length,
     pending: records.filter(item => item.status === "Pending Approval").length,
     approved: records.filter(item => item.status === "Approved").length,
+    completed: records.filter(item => item.status === "Completed").length,
     declined: records.filter(item => item.status === "Declined").length,
   };
   const tabCounts = useMemo(() => ({
@@ -557,13 +567,13 @@ export function EmployeeTransferPage({
           </Button>
         </div>
 
-        <section className="mt-4 rounded-2xl border border-border p-3" style={{ background: C.white }}>
-          <div className="mb-3 text-[12px] font-bold" style={{ color: C.tertiary400 }}>Overall</div>
-          <div className="grid gap-2.5" style={{ gridTemplateColumns: viewMode === "desktop" ? "repeat(4, minmax(0, 1fr))" : "repeat(2, minmax(0, 1fr))" }}>
-            <SummaryCard label="Total Transfers" value={summary.total} icon={BarChart3} background={C.purple100} color={C.purple} />
-            <SummaryCard label="Pending Transfers" value={summary.pending} icon={CalendarDays} background={S.warning50} color={S.warning} />
-            <SummaryCard label="Approved Transfers" value={summary.approved} icon={Check} background={S.success50} color={S.success} />
-            <SummaryCard label="Declined Transfers" value={summary.declined} icon={UserRound} background={S.error50} color={S.error} />
+        <section className="mt-4" aria-label="Overall">
+          <div className="grid gap-1.5" style={{ gridTemplateColumns: viewMode === "desktop" ? "repeat(5, minmax(0, 1fr))" : "repeat(2, minmax(0, 1fr))" }}>
+            <SummaryCard label="Total Transfers" value={summary.total} icon={BarChart3} background={C.purple100} color={C.purple} info="All transfer requests: waiting, approved, completed and declined." />
+            <SummaryCard label="Pending Transfers" value={summary.pending} icon={CalendarDays} background={S.warning50} color={S.warning} info="Requests waiting for someone to say yes or no." />
+            <SummaryCard label="Approved Transfers" value={summary.approved} icon={Check} background={S.success50} color={S.success} info="Requests that got a yes, but the move has not happened yet." />
+            <SummaryCard label="Completed Transfers" value={summary.completed} icon={ArrowRightLeft} background={S.info50} color={S.info} info="Moves that have happened. The person now works in the new place." />
+            <SummaryCard label="Declined Transfers" value={summary.declined} icon={UserRound} background={S.error50} color={S.error} info="Requests that got a no." />
           </div>
         </section>
 

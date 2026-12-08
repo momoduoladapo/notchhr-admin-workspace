@@ -1,6 +1,6 @@
 // ─── Simulated attendance generation ──────────────────────────────────────────
 // Deterministic: the same seed produces the same records on every load.
-// Read-only inputs from the master data: the 250 current employees, approved
+// Read-only inputs from the master data: every current employee, approved
 // leave and public holidays (workforce.ts). Everything generated here — shift
 // assignments, changes, swaps and clock-in sessions — is SIMULATED.
 

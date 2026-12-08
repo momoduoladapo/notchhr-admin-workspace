@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { BackButton } from "./components/BackButton";
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   ChevronLeft,
   ChevronRight,
@@ -14,7 +15,10 @@ import {
   Plus,
   Search,
   Trash2,
+  Users,
+  X,
 } from "lucide-react";
+import { useLocation, useNavigate } from "react-router";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -58,7 +62,11 @@ import {
   TableRow,
 } from "./components/ui/table";
 import { toast } from "./lib/toast";
-import { C, type ViewMode } from "./tokens";
+import { C, S, type ViewMode } from "./tokens";
+import { EmployeeAvatar } from "./components/EmployeeAvatar";
+import type { EmployeeProfileReference } from "./employeeProfileNavigation";
+import { fullName } from "./workforce";
+import { useScreenViewMode } from "./attendance-concept/ui/kit";
 import type { CadreRecord, CadreStep } from "./cadres";
 import { renameEmployeeCadre, renameEmployeeCadreStep, useEmployeeChanges, useEmployees } from "./employeeStore";
 import {
@@ -91,13 +99,15 @@ function useCadreAssignments() {
 
 function CadreActions({
   cadre,
-  onView,
   onEdit,
+  onAddSteps,
+  onViewSteps,
   onDelete,
 }: {
   cadre: CadreRecord;
-  onView: (cadre: CadreRecord) => void;
   onEdit: (cadre: CadreRecord) => void;
+  onAddSteps: (cadre: CadreRecord) => void;
+  onViewSteps: (cadre: CadreRecord) => void;
   onDelete: (cadre: CadreRecord) => void;
 }) {
   return (
@@ -108,10 +118,10 @@ function CadreActions({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuItem onSelect={() => onView(cadre)}><Eye /> View Cadre</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onView(cadre)}><ListOrdered /> Manage Steps</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onEdit(cadre)}><Edit3 /> Edit Cadre</DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" onSelect={() => onDelete(cadre)}><Trash2 /> Delete Cadre</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onEdit(cadre)}><Edit3 /> Edit</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onAddSteps(cadre)}><Plus /> Add Steps</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onViewSteps(cadre)}><ListOrdered /> View Steps</DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onSelect={() => onDelete(cadre)}><Trash2 /> Delete</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -302,6 +312,7 @@ function CadreViewDialog({
   cadre,
   employeesInCadre,
   employeesOnStep,
+  onViewEmployees,
   onOpenChange,
   onEdit,
   onAddStep,
@@ -312,6 +323,7 @@ function CadreViewDialog({
   cadre: CadreRecord | null;
   employeesInCadre: number;
   employeesOnStep: (step: CadreStep) => number;
+  onViewEmployees: () => void;
   onOpenChange: (open: boolean) => void;
   onEdit: () => void;
   onAddStep: () => void;
@@ -325,15 +337,15 @@ function CadreViewDialog({
     <Dialog open={Boolean(cadre)} onOpenChange={onOpenChange}>
       <DialogContent className="font-['Poppins'] sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-base">Cadre Details</DialogTitle>
-          <DialogDescription className="text-xs">Review the cadre and manage its steps.</DialogDescription>
+          <DialogTitle className="text-base">{cadre?.name ?? "Cadre"} Steps</DialogTitle>
+          <DialogDescription className="text-xs">Review this cadre’s steps, add new ones, or change their order.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 rounded-xl border border-border p-4 text-xs sm:grid-cols-2">
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">Cadre Name</span><span className="font-semibold text-right">{cadre?.name}</span></div>
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">Seniority</span><span className="font-medium">{cadre?.level}</span></div>
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">Number of Steps</span><span className="font-medium">{steps.length}</span></div>
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">Created At</span><span className="font-medium">{cadre?.createdAt}</span></div>
-          <div className="flex justify-between gap-4"><span className="text-muted-foreground">Employees</span><span className="font-medium">{employeesInCadre}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-muted-foreground">Employees</span><Button type="button" variant="link" className="h-auto p-0 text-xs font-semibold" onClick={onViewEmployees} aria-label={`View the ${employeesInCadre} employees in ${cadre?.name ?? "this cadre"}`}>{employeesInCadre} · View Employees</Button></div>
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">Levels</span><span className="font-medium text-right">{levels.filter(Boolean).join(", ") || "None"}</span></div>
         </div>
         <div className="flex items-center justify-between gap-2">
@@ -383,10 +395,173 @@ function CadreViewDialog({
   );
 }
 
+const EMPLOYEE_PAGE_SIZES = [10, 25, 50, 100];
+
+/**
+ * Everyone assigned to one cadre. Uses the same employee records and cadre field as the
+ * cadre's employee count, so the two always agree and follow reassignments straight away.
+ */
+function CadreEmployeesPage({
+  cadre,
+  onBack,
+  onEmployeeHome,
+  onViewEmployee,
+  viewMode: previewMode = "desktop",
+  navigationControl,
+  horizontalNavigation,
+}: {
+  cadre: CadreRecord | null;
+  onBack: () => void;
+  onEmployeeHome: () => void;
+  onViewEmployee?: (employee: EmployeeProfileReference) => void;
+  viewMode?: ViewMode;
+  navigationControl?: React.ReactNode;
+  horizontalNavigation?: React.ReactNode;
+}) {
+  const viewMode = useScreenViewMode(previewMode);
+  const isMobile = viewMode === "mobile";
+  const employees = useEmployees();
+  const [search, setSearch] = useState("");
+  const [pageSize, setPageSize] = useState(10);
+  const [page, setPage] = useState(1);
+  const assigned = useMemo(() => cadre
+    ? employees.filter(employee => employee.cadre === cadre.name).sort((a, b) => fullName(a).localeCompare(fullName(b)))
+    : [], [employees, cadre]);
+  const filtered = useMemo(() => {
+    const terms = search.toLowerCase().split(/\s+/).filter(Boolean);
+    return assigned.filter(employee => {
+      const haystack = [fullName(employee), employee.staffId, employee.jobRole, employee.department, employee.branch, employee.email].join(" ").toLowerCase();
+      return terms.every(term => haystack.includes(term));
+    });
+  }, [assigned, search]);
+  useEffect(() => { setPage(1); }, [search, pageSize]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageEmployees = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const first = filtered.length ? (safePage - 1) * pageSize + 1 : 0;
+  const last = Math.min(filtered.length, safePage * pageSize);
+  const open = (employee: (typeof assigned)[number]) => onViewEmployee?.({ name: fullName(employee), email: employee.email, jobRole: employee.jobRole, department: employee.department, branch: employee.branch });
+
+  return (
+    <div className="h-full min-h-0 flex flex-col font-['Poppins']" style={{ background: C.bg }}>
+      <div className={`flex-shrink-0 ${isMobile ? "px-3" : "px-6"} py-2`} style={{ background: C.white, borderBottom: "1px solid var(--c-border-solid)" }}>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <nav className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Breadcrumb">
+            <Button type="button" variant="soft" size="sm" className="mr-1 rounded-full px-3 text-[11px]" onClick={onBack} aria-label="Back to Cadre"><ArrowLeft /> Back</Button>
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-1.5 text-[10px]" onClick={onEmployeeHome}>Employee</Button>
+            <ChevronRight size={9} style={{ color: C.tertiary200 }} />
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-1.5 text-[10px]" onClick={onBack}>Cadre</Button>
+            <ChevronRight size={9} style={{ color: C.tertiary200 }} />
+            <span className="text-[12px] font-bold" style={{ color: C.tertiary400 }} aria-current="page">{cadre ? `${cadre.name} Employees` : "Cadre not found"}</span>
+          </nav>
+          {navigationControl}
+        </div>
+        {horizontalNavigation}
+      </div>
+
+      {!cadre ? (
+        <div className="flex flex-1 items-center justify-center p-6 text-center">
+          <div>
+            <div className="text-sm font-semibold" style={{ color: C.tertiary400 }}>This cadre no longer exists</div>
+            <Button type="button" variant="outline" size="sm" className="mt-3" onClick={onBack}>Back to Cadre</Button>
+          </div>
+        </div>
+      ) : (
+        <div className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
+          <div className="mb-4">
+            <h1 className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary400 }}>{cadre.name} Employees</h1>
+            <p className="text-[11px] mt-1" style={{ color: C.tertiary400 }} aria-live="polite">
+              {assigned.length} {assigned.length === 1 ? "employee is" : "employees are"} assigned to this cadre · Seniority {cadre.level} · {cadre.steps.length} {cadre.steps.length === 1 ? "step" : "steps"}
+            </p>
+          </div>
+
+          <section className="rounded-2xl border border-border" style={{ background: C.white }} aria-label={`Employees in ${cadre.name}`}>
+            <div className={`flex ${isMobile ? "flex-col items-stretch" : "items-center justify-between"} gap-2 border-b border-border px-4 py-3`}>
+              <div>
+                <div className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>Assigned Employees</div>
+                <p className="text-[9px] mt-0.5" style={{ color: C.tertiary400 }}>Everyone whose employee record is in this cadre.</p>
+              </div>
+              <div className={`relative ${isMobile ? "w-full" : "w-64"}`}>
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 pointer-events-none" style={{ color: C.tertiary400 }} />
+                <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by name, Staff ID, role, department or branch" aria-label={`Search employees in ${cadre.name}`} className="h-8 pl-9 pr-8 text-xs" />
+                {search && <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 size-6" onClick={() => setSearch("")} aria-label="Clear search"><X className="size-3" /></Button>}
+              </div>
+            </div>
+            {filtered.length === 0 ? (
+              <div className="py-14 px-4 text-center">
+                <div className="size-12 rounded-2xl mx-auto flex items-center justify-center" style={{ background: C.purple100 }}><Users className="size-5" style={{ color: C.purple }} /></div>
+                <div className="text-[12px] font-semibold mt-3" style={{ color: C.tertiary400 }}>{assigned.length ? "No employees found" : "No employees assigned"}</div>
+                <p className="text-[10px] mt-1" style={{ color: C.tertiary400 }}>{assigned.length ? "Try a different search." : `No employee record is in ${cadre.name} yet. Set an employee’s cadre on their profile to assign them.`}</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table className="min-w-[820px]" aria-label={`Employees in ${cadre.name}`}>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="px-4 text-[10px]">Employee Name</TableHead>
+                      <TableHead className="text-[10px]">Staff ID</TableHead>
+                      <TableHead className="text-[10px]">Job Role</TableHead>
+                      <TableHead className="text-[10px]">Department</TableHead>
+                      <TableHead className="text-[10px]">Branch</TableHead>
+                      <TableHead className="px-4 text-[10px]">Employment Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pageEmployees.map(employee => (
+                      <TableRow key={employee.id} tabIndex={0} role="link" onClick={() => open(employee)}
+                        onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(employee); } }}
+                        className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                        <TableCell className="px-4">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <EmployeeAvatar name={fullName(employee)} className="size-8" />
+                            <div className="min-w-0">
+                              <div className="truncate text-[11px] font-semibold" style={{ color: C.tertiary400 }}>{fullName(employee)}</div>
+                              <div className="truncate text-[9px]" style={{ color: C.tertiary400 }}>{employee.email}</div>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-[10px]">{employee.staffId}</TableCell>
+                        <TableCell className="text-[10px]">{employee.jobRole || "—"}</TableCell>
+                        <TableCell className="text-[10px]">{employee.department || "No Department"}</TableCell>
+                        <TableCell className="text-[10px]">{employee.branch || "—"}</TableCell>
+                        <TableCell className="px-4 text-[10px]">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-[9px] font-medium" style={{ color: C.tertiary400 }}>
+                            <span className="size-1.5 rounded-full" style={{ background: employee.status === "Active Employee" ? S.success : S.error }} aria-hidden="true" />
+                            {employee.status}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+            <div className={`flex ${isMobile ? "flex-col" : "items-center justify-between"} gap-3 border-t border-border px-4 py-3`}>
+              <div className="flex items-center gap-2">
+                <Select value={String(pageSize)} onValueChange={value => setPageSize(Number(value))}>
+                  <SelectTrigger size="sm" className="w-20" aria-label="Rows per page"><SelectValue /></SelectTrigger>
+                  <SelectContent>{EMPLOYEE_PAGE_SIZES.map(size => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}</SelectContent>
+                </Select>
+                <span className="text-[9px]" style={{ color: C.tertiary400 }}>Showing {first}–{last} of {filtered.length}</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <Button type="button" variant="soft" size="sm" disabled={safePage <= 1} onClick={() => setPage(value => Math.max(1, value - 1))}><ChevronLeft /> Previous</Button>
+                <span className="text-[10px] font-semibold px-1">{safePage} of {totalPages}</span>
+                <Button type="button" variant="soft" size="sm" disabled={safePage >= totalPages} onClick={() => setPage(value => Math.min(totalPages, value + 1))}>Next <ChevronRight /></Button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function CadrePage({
   cadres,
   onChange,
   onBack,
+  onViewEmployee,
   viewMode = "desktop",
   navigationControl,
   horizontalNavigation,
@@ -394,6 +569,7 @@ export function CadrePage({
   cadres: CadreRecord[];
   onChange: (cadres: CadreRecord[]) => void;
   onBack: () => void;
+  onViewEmployee?: (employee: EmployeeProfileReference) => void;
   viewMode?: ViewMode;
   navigationControl?: React.ReactNode;
   horizontalNavigation?: React.ReactNode;
@@ -408,10 +584,17 @@ export function CadrePage({
   const [editingCadre, setEditingCadre] = useState<CadreRecord | null>(null);
   const [viewingCadreId, setViewingCadreId] = useState<string | null>(null);
   const [deletingCadre, setDeletingCadre] = useState<CadreRecord | null>(null);
-  const [stepForm, setStepForm] = useState<{ step: CadreStep | null } | null>(null);
+  // The cadre a step is being added to or edited in: from View Steps, or straight from Add Steps.
+  const [stepForm, setStepForm] = useState<{ step: CadreStep | null; cadreId: string } | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
   const [deletingStep, setDeletingStep] = useState<CadreStep | null>(null);
   const assignments = useCadreAssignments();
   const viewingCadre = viewingCadreId ? cadres.find(cadre => cadre.id === viewingCadreId) ?? null : null;
+  const stepCadre = stepForm ? cadres.find(cadre => cadre.id === stepForm.cadreId) ?? null : null;
+  const employeesMatch = location.pathname.match(/^\/cadres\/([^/]+)\/employees\/?$/);
+  const employeesCadreId = employeesMatch ? decodeURIComponent(employeesMatch[1]) : null;
+  const openEmployees = (cadre: CadreRecord) => navigate(`/cadres/${encodeURIComponent(cadre.id)}/employees`, { state: { openedInApp: true } });
   const isMobile = viewMode === "mobile";
   const overviewItems = cadres.map(cadre => ({ id: cadre.id, name: cadre.name, value: cadre.steps.length }));
   const filtered = useMemo(() => {
@@ -443,11 +626,11 @@ export function CadrePage({
   };
   const updateSteps = (cadre: CadreRecord, steps: CadreStep[]) => onChange(cadres.map(item => item.id === cadre.id ? withSteps(item, steps) : item));
   const saveStep = (step: CadreStep) => {
-    if (!viewingCadre) return;
-    const previous = viewingCadre.steps.find(item => item.id === step.id);
-    updateSteps(viewingCadre, previous ? viewingCadre.steps.map(item => item.id === step.id ? step : item) : [...viewingCadre.steps, step]);
-    if (previous && (previous.name !== step.name || previous.level !== step.level)) renameEmployeeCadreStep(viewingCadre.name, previous.name, step.name, step.level);
-    toast.success(previous ? "Step updated." : `Step added to ${viewingCadre.name}.`);
+    if (!stepCadre) return;
+    const previous = stepCadre.steps.find(item => item.id === step.id);
+    updateSteps(stepCadre, previous ? stepCadre.steps.map(item => item.id === step.id ? step : item) : [...stepCadre.steps, step]);
+    if (previous && (previous.name !== step.name || previous.level !== step.level)) renameEmployeeCadreStep(stepCadre.name, previous.name, step.name, step.level);
+    toast.success(previous ? "Step updated." : `Step added to ${stepCadre.name}.`);
     setStepForm(null);
   };
   const moveStep = (step: CadreStep, direction: -1 | 1) => {
@@ -460,7 +643,8 @@ export function CadrePage({
     updateSteps(viewingCadre, steps);
   };
   const actions = {
-    onView: (cadre: CadreRecord) => setViewingCadreId(cadre.id),
+    onViewSteps: (cadre: CadreRecord) => setViewingCadreId(cadre.id),
+    onAddSteps: (cadre: CadreRecord) => setStepForm({ step: null, cadreId: cadre.id }),
     onEdit: (cadre: CadreRecord) => {
       setEditingCadre(cadre);
       setFormOpen(true);
@@ -469,6 +653,21 @@ export function CadrePage({
   };
   const deletingCadreEmployees = deletingCadre ? assignments.cadre(deletingCadre.name) : 0;
   const deletingStepEmployees = deletingStep && viewingCadre ? assignments.step(viewingCadre.name, deletingStep.name) : 0;
+
+  if (employeesCadreId) {
+    const openedInApp = Boolean((location.state as { openedInApp?: boolean } | null)?.openedInApp);
+    return (
+      <CadreEmployeesPage
+        cadre={cadres.find(cadre => cadre.id === employeesCadreId) ?? null}
+        onBack={() => (openedInApp ? navigate(-1) : navigate("/cadres"))}
+        onEmployeeHome={onBack}
+        onViewEmployee={onViewEmployee}
+        viewMode={viewMode}
+        navigationControl={navigationControl}
+        horizontalNavigation={horizontalNavigation}
+      />
+    );
+  }
 
   return (
     <div className="h-full min-h-0 flex flex-col font-['Poppins']" style={{ background: C.bg }}>
@@ -503,6 +702,12 @@ export function CadrePage({
           valueLabel="Steps"
           assignedLabel="Cadres (Configured)"
           unassignedLabel="Cadres (No Steps)"
+          tips={{
+            total: "The number of steps in all your cadres added together.",
+            items: "The number of cadres you have set up.",
+            assigned: "Cadres that have at least one step.",
+            unassigned: "Cadres with no steps yet.",
+          }}
           viewMode={viewMode}
         />
 
@@ -537,7 +742,7 @@ export function CadrePage({
                 <StructureRecentCard
                   key={cadre.id}
                   name={cadre.name}
-                  summary={`${cadre.steps.length} ${cadre.steps.length === 1 ? "step" : "steps"}`}
+                  summary={`${cadre.steps.length} ${cadre.steps.length === 1 ? "step" : "steps"} · ${assignments.cadre(cadre.name)} ${assignments.cadre(cadre.name) === 1 ? "employee" : "employees"}`}
                   metadata={`Seniority ${cadre.level} · ${cadre.createdAt}`}
                   actions={<CadreActions cadre={cadre} {...actions} />}
                   onOpen={() => setViewingCadreId(cadre.id)}
@@ -552,19 +757,22 @@ export function CadrePage({
               <Table className="min-w-[780px]">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-12 px-4 text-[10px]">#</TableHead>
-                    <TableHead className="text-[10px]">Cadre Name</TableHead>
+                    <TableHead className="px-4 text-[10px]">Cadre Name</TableHead>
                     <TableHead className="text-[10px] text-center">Seniority</TableHead>
                     <TableHead className="text-[10px] text-center">Number of Steps</TableHead>
                     <TableHead className="text-[10px]">Created At</TableHead>
-                    <TableHead className="px-4 text-[10px] text-right">Action</TableHead>
+                    <TableHead className="px-4 text-[10px] text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {pageCadres.map((cadre, index) => (
+                  {pageCadres.map(cadre => (
                     <TableRow key={cadre.id}>
-                      <TableCell className="px-4 text-[10px]">{(safePage - 1) * pageSize + index + 1}</TableCell>
-                      <TableCell className="text-[11px] font-semibold">{cadre.name}</TableCell>
+                      <TableCell className="px-4">
+                        <div className="text-[11px] font-semibold">{cadre.name}</div>
+                        <Button type="button" variant="link" className="h-auto p-0 text-[9px] font-medium" onClick={() => openEmployees(cadre)} aria-label={`View the ${assignments.cadre(cadre.name)} employees in ${cadre.name}`}>
+                          <Users className="size-3" /> {assignments.cadre(cadre.name)} {assignments.cadre(cadre.name) === 1 ? "employee" : "employees"} · View Employees
+                        </Button>
+                      </TableCell>
                       <TableCell className="text-[10px] text-center">{cadre.level}</TableCell>
                       <TableCell className="text-[10px] text-center">{cadre.steps.length}</TableCell>
                       <TableCell className="text-[10px]">{cadre.createdAt}</TableCell>
@@ -573,7 +781,7 @@ export function CadrePage({
                   ))}
                   {pageCadres.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-32 text-center text-xs text-muted-foreground">No cadre records match your search.</TableCell>
+                      <TableCell colSpan={5} className="h-32 text-center text-xs text-muted-foreground">No cadre records match your search.</TableCell>
                     </TableRow>
                   )}
                 </TableBody>
@@ -613,6 +821,7 @@ export function CadrePage({
         cadre={viewingCadre}
         employeesInCadre={viewingCadre ? assignments.cadre(viewingCadre.name) : 0}
         employeesOnStep={step => viewingCadre ? assignments.step(viewingCadre.name, step.name) : 0}
+        onViewEmployees={() => { if (viewingCadre) { setViewingCadreId(null); openEmployees(viewingCadre); } }}
         onOpenChange={open => {
           if (!open) setViewingCadreId(null);
         }}
@@ -622,12 +831,12 @@ export function CadrePage({
             setFormOpen(true);
           }
         }}
-        onAddStep={() => setStepForm({ step: null })}
-        onEditStep={step => setStepForm({ step })}
+        onAddStep={() => viewingCadre && setStepForm({ step: null, cadreId: viewingCadre.id })}
+        onEditStep={step => viewingCadre && setStepForm({ step, cadreId: viewingCadre.id })}
         onDeleteStep={setDeletingStep}
         onMoveStep={moveStep}
       />
-      <StepFormDialog open={Boolean(stepForm)} cadre={viewingCadre} step={stepForm?.step ?? null} onOpenChange={open => { if (!open) setStepForm(null); }} onSave={saveStep} />
+      <StepFormDialog open={Boolean(stepForm)} cadre={stepCadre} step={stepForm?.step ?? null} onOpenChange={open => { if (!open) setStepForm(null); }} onSave={saveStep} />
       <AlertDialog open={Boolean(deletingStep)} onOpenChange={open => {
         if (!open) setDeletingStep(null);
       }}>

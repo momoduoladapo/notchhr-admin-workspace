@@ -26,7 +26,16 @@ export type SalaryItemSetting = {
   notPayable: boolean;
   frequency: SalaryFrequency;
   derived: boolean;
+  /**
+   * Leave and Medical only: ticked to include the item. New setups start with both unticked, and their inputs open
+   * when ticked. Setups saved before this flag existed have no value here and keep counting as they did.
+   */
+  enabled?: boolean;
 };
+
+/** Salary items that are unticked by default and must be ticked to be used. */
+export const OPTIONAL_SALARY_ITEMS: readonly SalaryItemKey[] = ["leave", "medical"];
+export const isSalaryItemEnabled = (key: SalaryItemKey, item: SalaryItemSetting) => !OPTIONAL_SALARY_ITEMS.includes(key) || item.enabled !== false;
 
 export type SalarySetup = {
   country: "Nigeria";
@@ -77,6 +86,8 @@ export function calculateSalary(items: Record<SalaryItemKey, SalaryItemSetting>,
   let annual = 0n;
   SALARY_ITEMS.forEach(({ key, frequencies }) => {
     const item = items[key];
+    // An unticked Leave or Medical item keeps its typed value but is not counted (and not checked).
+    if (!isSalaryItemEnabled(key, item)) { perItem[key] = 0n; return; }
     const text = item.value.trim();
     const amount = text ? parseKobo(text) : 0n;
     if (amount === null) { invalid.push(key); perItem[key] = 0n; return; }
@@ -103,9 +114,12 @@ export function compatibilityFields(totals: SalaryTotals) {
  * A pension contribution type shown as "first% : second% Contribution", like the default "10% : 8% Contribution".
  * Which party each rate belongs to is not confirmed, so the rates are kept in display order only.
  */
-export type PensionType = { id: string; firstRate: string; secondRate: string; custom: boolean };
+export type PensionType = { id: string; firstRate: string; secondRate: string; custom: boolean; /** Display name when it is not "first% : second% Contribution". */ label?: string };
 export const DEFAULT_PENSION_TYPE: PensionType = { id: "pension-10-8", firstRate: "10", secondRate: "8", custom: false };
-export const pensionTypeLabel = (type: Pick<PensionType, "firstRate" | "secondRate">) => `${type.firstRate}% : ${type.secondRate}% Contribution`;
+/** Second built-in option under Enable Pension. Only the employer contributes (no second rate). */
+export const EMPLOYER_20_PENSION_TYPE: PensionType = { id: "pension-20-employer", firstRate: "20", secondRate: "", custom: false, label: "20% Employer's Contributions" };
+const BUILT_IN_PENSION_TYPES = [DEFAULT_PENSION_TYPE, EMPLOYER_20_PENSION_TYPE];
+export const pensionTypeLabel = (type: Pick<PensionType, "firstRate" | "secondRate"> & { label?: string }) => type.label ?? `${type.firstRate}% : ${type.secondRate}% Contribution`;
 
 const PENSION_KEY = "notchhr-pension-types-v1";
 let pensionTypes: PensionType[] = (() => {
@@ -114,9 +128,9 @@ let pensionTypes: PensionType[] = (() => {
     // Types saved earlier in this session used employerRate/employeeRate for the same two rates.
     const custom = Array.isArray(stored) ? stored.filter(item => item && item.custom && typeof item.id === "string")
       .map((item: Record<string, string>) => ({ id: item.id, firstRate: String(item.firstRate ?? item.employerRate ?? ""), secondRate: String(item.secondRate ?? item.employeeRate ?? ""), custom: true })) : [];
-    return [DEFAULT_PENSION_TYPE, ...custom];
+    return [...BUILT_IN_PENSION_TYPES, ...custom];
   } catch {
-    return [DEFAULT_PENSION_TYPE];
+    return [...BUILT_IN_PENSION_TYPES];
   }
 })();
 const listeners = new Set<() => void>();

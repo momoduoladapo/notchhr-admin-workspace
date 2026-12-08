@@ -49,7 +49,7 @@ import { Textarea } from "./components/ui/textarea";
 import { EmployeeAvatar } from "./components/EmployeeAvatar";
 import { CADRE_NAMES, EMPLOYEES, employeeById, formatDate, leaveOn, onboardingStage, TODAY } from "./workforce";
 import { saveEmployeeSalary, updateEmployee, useEmployeeChanges, withChanges } from "./employeeStore";
-import { HISTORY_CATEGORIES, buildEmployeeHistory, type HistoryCategory } from "./employeeHistory";
+import { buildProgressionHistory } from "./employeeHistory";
 import { AddEmployeePage, type EmployeeFormValues } from "./AddEmployeePage";
 import type { BranchRecord } from "./branches";
 import { departmentEmployeeIds, type DepartmentRecord } from "./departments";
@@ -65,7 +65,8 @@ import {
 import { createEmployeeProfileData, type ProfileLoan } from "./employeeProfileData";
 import { ProfileCompensationRecords } from "./CompensationRecords";
 import { stepLabel, type CadreRecord } from "./cadres";
-import { SetupSalaryDialog, type SalarySetupResult } from "./SetupSalaryDialog";
+import { SetupSalaryPage, type SalarySetupResult } from "./SetupSalaryDialog";
+import { EmployeeProfileSubpage, type ProfileSubpage } from "./EmployeeProfileSubpages";
 import type { SalarySetup } from "./salarySetup";
 import { formatKobo, nairaToKobo } from "./money";
 import { C, S, type ViewMode } from "./tokens";
@@ -138,6 +139,10 @@ const EMPTY_LOAN_DRAFT = {
 
 // Salary inputs accept two decimal places, so prefilled amounts are rounded to the kobo.
 const kobo = (value: number) => String(Math.round(value * 100) / 100);
+/** "12 Mar 2024, 10:42 AM" */
+const formatHistoryDateTime = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+/** "25 Nov 2026" — for records that hold a date only. */
+const formatHistoryDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 const formatNaira = (value: number) =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", minimumFractionDigits: 2 }).format(value);
 
@@ -225,7 +230,7 @@ function Status({ value }: { value: string }) {
 function Modal({ title, children, onClose, width = 620 }: { title: string; children: ReactNode; onClose: () => void; width?: number }) {
   return (
     <div className="fixed inset-0 z-[9000] flex items-center justify-center p-4" style={{ background: "var(--c-overlay)" }}>
-      <div className="flex max-h-[88vh] w-full flex-col overflow-hidden rounded-2xl border border-border shadow-2xl" style={{ background: C.white, maxWidth: width }}>
+      <div className="light-surface flex max-h-[88vh] w-full flex-col overflow-hidden rounded-2xl border border-border shadow-2xl" style={{ background: C.white, maxWidth: width }}>
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <h3 className="text-[14px] font-bold" style={{ color: C.tertiary400 }}>{title}</h3>
           <Button type="button" variant="ghost" size="icon" className="size-7" onClick={onClose} aria-label="Close"><X /></Button>
@@ -483,8 +488,9 @@ function AnnualLeaveChart({ balances }: { balances: ReadonlyArray<{ type: string
 }
 
 
-export function EmployeeProfilePage({ employeeId, managing = false, onManage, onCloseManage, onBack, onViewEmployee, branches = [], divisions = [], businessUnits = [], departments = [], teams = [], cadres, onAssignStructures, viewMode = "desktop", navigationControl, horizontalNavigation }: { employeeId: number; managing?: boolean; onManage: () => void; onCloseManage: () => void; onBack: () => void; onViewEmployee?: (employee: EmployeeProfileReference) => void; branches?: BranchRecord[]; divisions?: DivisionRecord[]; businessUnits?: BusinessUnitRecord[]; departments?: DepartmentRecord[]; teams?: TeamRecord[]; cadres?: CadreRecord[]; onAssignStructures?: (employeeId: number, ids: { branch?: string; division?: string; businessUnit?: string; department?: string; team?: { from: string; to: string } }) => void; viewMode?: ViewMode; navigationControl?: React.ReactNode; horizontalNavigation?: React.ReactNode }) {
-  const [profileMode, setProfileMode] = useState<"hr" | "manager">("hr");
+export function EmployeeProfilePage({ employeeId, managing = false, settingUpSalary = false, onSetupSalary, onAllEmployees, subpage, onOpenSubpage, onEmployeeHome, onProfilePage, manageFocus, onManage, onCloseManage, onBack, onViewEmployee, branches = [], divisions = [], businessUnits = [], departments = [], teams = [], cadres, onAssignStructures, viewMode = "desktop", navigationControl, horizontalNavigation }: { employeeId: number; managing?: boolean; /** Setup Salary is a full page within the profile flow. */ settingUpSalary?: boolean; onSetupSalary?: () => void; onAllEmployees?: () => void; /** Goals, Assessment and Documents pages in the profile flow. */ subpage?: ProfileSubpage; onOpenSubpage?: (page: ProfileSubpage) => void; onEmployeeHome?: () => void; onProfilePage?: () => void; /** Manage License opens the edit form at the licence field. */ manageFocus?: "license"; onManage: (focus?: "license") => void; onCloseManage: () => void; onBack: () => void; onViewEmployee?: (employee: EmployeeProfileReference) => void; branches?: BranchRecord[]; divisions?: DivisionRecord[]; businessUnits?: BusinessUnitRecord[]; departments?: DepartmentRecord[]; teams?: TeamRecord[]; cadres?: CadreRecord[]; onAssignStructures?: (employeeId: number, ids: { branch?: string; division?: string; businessUnit?: string; department?: string; team?: { from: string; to: string } }) => void; viewMode?: ViewMode; navigationControl?: React.ReactNode; horizontalNavigation?: React.ReactNode }) {
+  // The profile always opens in the HR view (the HR View pill was removed).
+  const [profileMode] = useState<"hr" | "manager">("hr");
   const [leaveTablePage, setLeaveTablePage] = useState(1);
   const [trainingTablePage, setTrainingTablePage] = useState(1);
   const storedReference = readEmployeeProfileReference(employeeId);
@@ -493,10 +499,14 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
   const employeeChanges = useEmployeeChanges();
   const masterRecord = employeeById(employeeId);
   const record = masterRecord ? withChanges(masterRecord, employeeChanges[employeeId]) : undefined;
-  const employeeHistory = masterRecord ? buildEmployeeHistory(masterRecord, employeeChanges[employeeId]) : [];
-  const [historyFilter, setHistoryFilter] = useState<HistoryCategory | "All">("All");
+  // Employee History: one list, oldest first, four entries per page (Team Information pagination pattern).
+  const employeeHistory = masterRecord ? buildProgressionHistory(masterRecord, employeeChanges[employeeId], TODAY) : [];
+  const historyPageSize = 4;
+  const [historyPage, setHistoryPage] = useState(1);
+  const historyPages = Math.max(1, Math.ceil(employeeHistory.length / historyPageSize));
+  const safeHistoryPage = Math.min(historyPage, historyPages);
+  const visibleHistory = employeeHistory.slice((safeHistoryPage - 1) * historyPageSize, safeHistoryPage * historyPageSize);
   const [historySalaryVisible, setHistorySalaryVisible] = useState(false);
-  const shownHistory = historyFilter === "All" ? employeeHistory : employeeHistory.filter(event => event.categories.includes(historyFilter));
   const employee = record ?? {
     id: employeeId,
     firstName: referenceNames[0] || "Employee",
@@ -557,12 +567,11 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
   const [disciplineSearch, setDisciplineSearch] = useState("");
   const [disciplinePage, setDisciplinePage] = useState(1);
   const [disciplineDetail, setDisciplineDetail] = useState<{ type: string; reference: string; issued: string; category: string; penalty: string; description: string } | null>(null);
-  const [quickPanel, setQuickPanel] = useState<"goals" | "assessment" | "documents" | "license" | "team" | "cadre" | "promotion" | "bonus" | "deduction" | "taxRelief" | "benefits" | null>(null);
+  const [quickPanel, setQuickPanel] = useState<"team" | "cadre" | "promotion" | "bonus" | "deduction" | "taxRelief" | "benefits" | null>(null);
   const [employeeAction, setEmployeeAction] = useState<"confirm" | "terminate" | null>(null);
   const [confirmationStatus, setConfirmationStatus] = useState(profileData.probation === "Confirmed" ? "Confirmed" : profileData.probation === "Not applicable" ? "Not applicable" : "Unconfirmed");
   const [workStatus, setWorkStatus] = useState(employee.status === "Active Employee" ? "Available" : "Unavailable");
   const [, setEmploymentStatus] = useState(employee.terminationStatus);
-  const [licenseAssigned, setLicenseAssigned] = useState(false);
   const [inviteSent, setInviteSent] = useState(false);
   const [currentCadre, setCurrentCadre] = useState(employee.cadre || "No Cadre");
   const [suggestedCadre, setSuggestedCadre] = useState(profileData.suggestedCadre);
@@ -576,7 +585,6 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
   const [promotionSelection, setPromotionSelection] = useState(CADRE_NAMES.includes(profileData.suggestedCadre) ? profileData.suggestedCadre : CADRE_NAMES[0]);
   const [salaryActionStatus, setSalaryActionStatus] = useState<Record<string, string>>({});
   const [visibleSalaryFields, setVisibleSalaryFields] = useState({ monthly: false, gross: false });
-  const [salarySetupOpen, setSalarySetupOpen] = useState(false);
   const [salaryConfigurations, setSalaryConfigurations] = useState<Record<number, SalaryConfiguration>>({
     [employee.id]: employeeChanges[employee.id]?.salary ?? {
       basic: profileData.salary.monthly * 0.65,
@@ -668,7 +676,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
     setChatRecipient({ name, role });
   };
 
-  const openSalarySetup = () => setSalarySetupOpen(true);
+  const openSalarySetup = () => onSetupSalary?.();
 
   // Setup Salary saves into the same salary record as before; the full setup is kept alongside it.
   const saveSalarySetup = (result: SalarySetupResult) => {
@@ -683,7 +691,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
     };
     saveEmployeeSalary(employee.id, configuration, previous);
     setSalaryConfigurations(current => ({ ...current, [employee.id]: configuration }));
-    setSalarySetupOpen(false);
+    onCloseManage();
     toast.success(`Salary saved for ${employeeName}.`);
   };
 
@@ -910,6 +918,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
         edit={{
           employeeName,
           values,
+          focus: manageFocus,
           otherTeams: teams.filter(item => item.id !== teamId && item.employeeIds.includes(String(employeeId))).map(item => item.name),
           onSave: saved => {
             if (record) {
@@ -942,6 +951,44 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
     );
   }
 
+  // Goals, Assessment and Documents: pages in the profile flow, as in NotchHR Test.
+  if (subpage) {
+    return (
+      <EmployeeProfileSubpage
+        page={subpage}
+        firstName={employee.firstName}
+        employees={EMPLOYEES.filter(item => item.id !== employee.id).map(item => `${item.firstName} ${item.lastName}`)}
+        onBack={onCloseManage}
+        onProfile={() => onProfilePage?.()}
+        onAllEmployees={() => onAllEmployees?.()}
+        onEmployeeHome={() => onEmployeeHome?.()}
+        onNavigate={page => onOpenSubpage?.(page)}
+        viewMode={viewMode}
+        navigationControl={navigationControl}
+        horizontalNavigation={horizontalNavigation}
+      />
+    );
+  }
+
+  // Setup Salary: a full page in the profile flow (Back and Cancel return to the profile).
+  if (settingUpSalary) {
+    return (
+      <SetupSalaryPage
+        employeeName={employeeName}
+        setup={currentSalary.setup}
+        fallback={{ basic: kobo(currentSalary.basic), housing: kobo(currentSalary.housing), transport: kobo(currentSalary.transport) }}
+        legacyOtherKobo={legacyOtherKobo}
+        payment={{ method: currentSalary.method, bank: currentSalary.bank, accountNumber: currentSalary.accountNumber }}
+        onCancel={onCloseManage}
+        onSave={saveSalarySetup}
+        onAllEmployees={onAllEmployees}
+        viewMode={viewMode}
+        navigationControl={navigationControl}
+        horizontalNavigation={horizontalNavigation}
+      />
+    );
+  }
+
   return (
     <div className="h-full overflow-y-auto" style={{ background: C.bg, color: C.tertiary400 }}>
       <div className={`${viewMode === "mobile" ? "px-3" : "px-6"} py-2`} style={{ background: C.white, borderBottom: "1px solid var(--c-border-solid)" }}>
@@ -955,9 +1002,6 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
             <span className="truncate text-[13px] font-bold" style={{ color: C.tertiary400 }}>{employee.firstName}</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex items-center rounded-lg border border-border p-0.5" style={{ background: C.white }}>
-              <Button type="button" variant={profileMode === "hr" ? "soft" : "ghost"} size="sm" className="h-7 text-[9px]" onClick={() => setProfileMode("hr")}>HR View</Button>
-            </div>
             {navigationControl}
           </div>
         </div>
@@ -976,7 +1020,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
             <div className="justify-self-end">
               <ActionDropdown
                 items={[
-                  { label: "Manage License", icon: CreditCard, onSelect: () => setQuickPanel("license") },
+                  { label: "Manage License", icon: CreditCard, onSelect: () => onManage("license") },
                 ]}
               />
             </div>
@@ -984,9 +1028,9 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
               {inviteSent ? <CheckCircle2 /> : <Send />} {inviteSent ? "Invite Sent" : "Resend Invite"}
             </Button>
             <div className="col-span-3 mt-2 flex flex-wrap justify-end gap-2 border-t border-border pt-3">
-              <Button type="button" variant="soft" size="sm" onClick={() => setQuickPanel("goals")}><Target /> Goals</Button>
-              <Button type="button" variant="soft" size="sm" onClick={() => setQuickPanel("assessment")}><ClipboardCheck /> Assessment</Button>
-              <Button type="button" variant="soft" size="sm" onClick={() => setQuickPanel("documents")}><FileText /> Documents</Button>
+              <Button type="button" variant="soft" size="sm" onClick={() => onOpenSubpage?.("goals")}><Target /> Goals</Button>
+              <Button type="button" variant="soft" size="sm" onClick={() => onOpenSubpage?.("assessment")}><ClipboardCheck /> Assessment</Button>
+              <Button type="button" variant="soft" size="sm" onClick={() => onOpenSubpage?.("documents")}><FileText /> Documents</Button>
             </div>
           </div>
           <div className="mt-8 divide-y divide-border border-y border-border">
@@ -1060,7 +1104,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
             <div className="mt-2">
               <div className="flex items-center justify-between gap-3 pb-1">
                 <span className="text-[9px] font-semibold" style={{ color: C.tertiary300 }}>Personal and employment details</span>
-                <Button type="button" size="sm" className="h-7 text-[9px]" onClick={onManage}><Edit3 /> Manage Employees</Button>
+                <Button type="button" size="sm" className="h-7 text-[9px]" onClick={() => onManage()}><Edit3 /> Manage Employee</Button>
               </div>
               <ProfileField label="Employment Type" value={employmentTypeText} />
               <ProfileField label="Work Arrangement" value={workArrangement} />
@@ -1111,58 +1155,51 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
           {activeTab === "history" && (
             <div className="mt-2">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[10px]" style={{ color: C.tertiary400 }}>Recorded changes at this company, newest first, with effective dates.</p>
-                {employeeHistory.some(event => event.salary) && (
+                <p className="text-[10px]" style={{ color: C.tertiary400 }}>
+                  {/* Internal note: entries flagged `sample` are generated in employeeHistory.ts from the employee's own record, not recorded history. */}
+                  Job role and salary over time, oldest first.
+                </p>
+                {employeeHistory.some(entry => entry.annualSalary !== null) && (
                   <button type="button" onClick={() => setHistorySalaryVisible(value => !value)} className="inline-flex items-center gap-1 text-[10px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded" style={{ color: C.tertiary400 }} aria-pressed={historySalaryVisible}>
                     {historySalaryVisible ? <EyeOff className="size-3" /> : <Eye className="size-3" />} {historySalaryVisible ? "Hide salary amounts" : "Show salary amounts"}
                   </button>
                 )}
               </div>
-              <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter employee history">
-                {(["All", ...HISTORY_CATEGORIES] as const).map(category => {
-                  const count = category === "All" ? employeeHistory.length : employeeHistory.filter(event => event.categories.includes(category)).length;
-                  const selected = historyFilter === category;
-                  return (
-                    <button key={category} type="button" aria-pressed={selected} onClick={() => setHistoryFilter(category)}
-                      className="rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      style={selected ? { background: "var(--ov-lead, var(--c-purple))", borderColor: "var(--ov-lead, var(--c-purple))", color: "#fff" } : { borderColor: "var(--c-border-solid)", color: C.tertiary400 }}>
-                      {category} <span className="tabular-nums opacity-80">{count}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {shownHistory.length === 0 ? (
-                <p className="py-4 text-[11px]" style={{ color: C.tertiary400 }}>
-                  {historyFilter === "All" ? "No history is recorded for this employee." : `No ${historyFilter.toLowerCase()} changes are on record for this employee.`}
-                </p>
+              {employeeHistory.length === 0 ? (
+                <p className="py-4 text-[11px]" style={{ color: C.tertiary400 }}>No history is recorded for this employee.</p>
               ) : (
-                <ol className="grid gap-0" aria-label="Employee history">
-                  {shownHistory.map((event, index) => {
-                    const latest = index === 0;
-                    return (
-                      <li key={event.date + "-" + event.title + "-" + index} className="relative border-l-2 pb-4 pl-4 last:pb-1" style={{ borderColor: latest ? "var(--ov-lead, var(--c-purple))" : "var(--c-border-solid)" }}>
-                        <span className="absolute -left-[5px] top-1 size-2 rounded-full" style={{ background: latest ? "var(--ov-lead, var(--c-purple))" : "var(--c-border-solid)" }} aria-hidden="true" />
-                        <div className="flex flex-wrap items-baseline justify-between gap-2">
-                          <span className="text-[12px] font-semibold" style={{ color: C.tertiary400 }}>{event.title}</span>
-                          <span className="text-[10px] tabular-nums" style={{ color: C.tertiary400 }}>Effective {formatDate(event.date)}</span>
-                        </div>
-                        {event.details.map(detail => (
-                          <div key={detail} className="text-[10px]" style={{ color: C.tertiary400 }}>{detail}</div>
-                        ))}
-                        {event.salary && (
-                          <div className="text-[10px] tabular-nums" style={{ color: C.tertiary400 }}>
-                            {historySalaryVisible ? `${formatNaira(event.salary.from)} to ${formatNaira(event.salary.to)}` : "₦ •••••• to ₦ ••••••"}
-                          </div>
-                        )}
-                        {event.categories.length > 0 && (
-                          <div className="mt-1 flex flex-wrap gap-1">
-                            {event.categories.map(category => <span key={category} className="rounded-full border border-border px-1.5 text-[8px]" style={{ color: C.tertiary400 }}>{category}</span>)}
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
+                <ol className="grid gap-2" aria-label="Employee history">
+                  {visibleHistory.map((entry, index) => (
+                    <li key={entry.dateTime + "-" + index} className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl border border-border p-3" style={{ background: C.white }}>
+                      <div className="col-span-2 min-w-0">
+                        <span className="block text-[9px] font-medium" style={{ color: C.tertiary400 }}>Job Role</span>
+                        <span className="block text-[11px] font-semibold" style={{ color: C.tertiary400 }}>{entry.jobRole}</span>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-[9px] font-medium" style={{ color: C.tertiary400 }}>Salary (per year)</span>
+                        <span className="block text-[11px] font-semibold tabular-nums" style={{ color: C.tertiary400 }}>
+                          {entry.annualSalary === null ? "Paid by vendor" : historySalaryVisible ? formatNaira(entry.annualSalary) : "₦ ••••••"}
+                        </span>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-[9px] font-medium" style={{ color: C.tertiary400 }}>Date</span>
+                        <span className="block text-[11px] font-semibold tabular-nums" style={{ color: C.tertiary400 }}>{entry.hasTime ? formatHistoryDateTime(entry.dateTime) : formatHistoryDate(entry.dateTime)}</span>
+                      </div>
+                    </li>
+                  ))}
                 </ol>
+              )}
+              {historyPages > 1 && (
+                <nav className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3" aria-label="Employee history pagination">
+                  <span className="text-[9px] font-medium" style={{ color: C.tertiary400 }}>Page {safeHistoryPage} of {historyPages}</span>
+                  <div className="flex items-center gap-1">
+                    <Button type="button" variant="ghost" size="icon" className="size-7" disabled={safeHistoryPage <= 1} onClick={() => setHistoryPage(page => Math.max(1, page - 1))} aria-label="Previous history page"><ChevronLeft /></Button>
+                    {Array.from({ length: historyPages }, (_, index) => index + 1).map(pageNumber => (
+                      <Button key={pageNumber} type="button" variant={safeHistoryPage === pageNumber ? "soft" : "ghost"} size="icon" className="size-7" onClick={() => setHistoryPage(pageNumber)} aria-label={`Go to history page ${pageNumber}`} aria-current={safeHistoryPage === pageNumber ? "page" : undefined}>{pageNumber}</Button>
+                    ))}
+                    <Button type="button" variant="ghost" size="icon" className="size-7" disabled={safeHistoryPage >= historyPages} onClick={() => setHistoryPage(page => Math.min(historyPages, page + 1))} aria-label="Next history page"><ChevronRight /></Button>
+                  </div>
+                </nav>
               )}
             </div>
           )}
@@ -1514,16 +1551,6 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
 
       {deleteState && <Modal title="Confirm Delete" onClose={() => setDeleteState(null)} width={440}><div className="flex gap-3"><AlertTriangle style={{ color: S.error }} /><p className="text-xs">Delete <strong>{deleteState.label}</strong>? This action cannot be undone.</p></div><div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => setDeleteState(null)}>Cancel</Button><Button variant="destructive" onClick={confirmDelete}>Delete</Button></div></Modal>}
       {detail && <Modal title={detail.title} onClose={() => setDetail(null)} width={480}>{detail.rows.map(([label, value]) => <InfoRow key={label} label={label} value={value} />)}</Modal>}
-      <SetupSalaryDialog
-        open={salarySetupOpen}
-        employeeName={employeeName}
-        setup={currentSalary.setup}
-        fallback={{ basic: kobo(currentSalary.basic), housing: kobo(currentSalary.housing), transport: kobo(currentSalary.transport) }}
-        legacyOtherKobo={legacyOtherKobo}
-        payment={{ method: currentSalary.method, bank: currentSalary.bank, accountNumber: currentSalary.accountNumber }}
-        onOpenChange={setSalarySetupOpen}
-        onSave={saveSalarySetup}
-      />
       {chatRecipient && (
         <Modal title="Employee Message" onClose={() => setChatRecipient(null)} width={520}>
           <div className="mb-4 flex items-center gap-3 border-b border-border pb-4">
@@ -1557,7 +1584,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
       )}
       {taxHistoryOpen && <Modal title="Tax & Pension Details" onClose={() => setTaxHistoryOpen(false)}><TaxPensionTabs value={taxTab} onChange={setTaxTab} />{taxTab === "tax" ? <div className="mt-3"><DataTable columns={["Month", "Tax Amount", "Status"]} rows={profileData.tax.history.map(item => [item.month, formatNaira(item.amount), <Status key={item.month} value={item.status} />])} /></div> : <div><InfoRow label="PFA" value={profileData.pension.pfa} /><InfoRow label="RSA ID" value={profileData.pension.rsaId} /><InfoRow label="Current Month" value={formatNaira(profileData.pension.monthly)} /><InfoRow label="Annual" value={formatNaira(profileData.pension.annual)} /><InfoRow label="Status" value={profileData.pension.status} /></div>}</Modal>}
       {addLoanOpen && (
-        <Modal title="Add Illustrative Loan" onClose={() => setAddLoanOpen(false)} width={560}>
+        <Modal title="Add Loan" onClose={() => setAddLoanOpen(false)} width={560}>
           <div className="mb-4 rounded-lg border px-3 py-2 text-[10px]" style={{ background: S.warning50, borderColor: S.warning, color: C.tertiary400 }}>This creates a local record only. It is not verified employee information.</div>
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={addLoan}>
             <label className="grid gap-1 text-[10px] font-semibold">Loan Type<Select value={loanDraft.loanType} onValueChange={value => setLoanDraft(current => ({ ...current, loanType: value }))}><SelectTrigger className="bg-white"><SelectValue /></SelectTrigger><SelectContent className="bg-white font-['Poppins']">{["Personal Loan", "Asset Finance", "Emergency Loan", "Salary Advance"].map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></label>
@@ -1572,7 +1599,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
       )}
       {viewingLoan && (
         <Modal title={viewingLoan.reference} onClose={() => setViewingLoan(null)} width={500}>
-          <div className="mb-3 rounded-lg border px-3 py-2 text-[10px]" style={{ background: S.warning50, borderColor: S.warning, color: C.tertiary400 }}>Illustrative record — not verified employee information.</div>
+          {/* Internal note: loans added here are kept in this browser session only and are not verified employee information. */}
           <InfoRow label="Loan Type" value={viewingLoan.loanType} />
           <InfoRow label="Loan Amount" value={formatNaira(viewingLoan.loanAmount)} />
           <InfoRow label="Repayment Amount" value={formatNaira(viewingLoan.repaymentAmount)} />
@@ -1604,48 +1631,6 @@ export function EmployeeProfilePage({ employeeId, managing = false, onManage, on
       )}
       {trainingDetail && <Modal title={trainingDetail.training} onClose={() => setTrainingDetail(null)} width={480}><InfoRow label="Date" value={trainingDetail.date} /><InfoRow label="Duration" value={`${trainingDetail.duration} hours`} /><InfoRow label="Status" value={trainingDetail.status} /></Modal>}
       {disciplineDetail && <Modal title={disciplineDetail.reference} onClose={() => setDisciplineDetail(null)} width={520}><InfoRow label="Type" value={disciplineDetail.type} /><InfoRow label="Issued Date" value={disciplineDetail.issued} /><InfoRow label="Category" value={disciplineDetail.category} /><InfoRow label="Penalty" value={disciplineDetail.penalty} /><InfoRow label="Description" value={disciplineDetail.description} /></Modal>}
-      {quickPanel === "goals" && (
-        <Modal title="Goals" onClose={() => setQuickPanel(null)}>
-          <DataTable
-            columns={["Goal", "Review Period", "Progress"]}
-            rows={[
-              ["Improve operational reporting", "Q4 2026", <Status key="goal-1" value="In Progress" />],
-              ["Complete communication training", "2026", <Status key="goal-2" value="Completed" />],
-            ]}
-          />
-        </Modal>
-      )}
-      {quickPanel === "assessment" && (
-        <Modal title="Assessment" onClose={() => setQuickPanel(null)} width={520}>
-          <InfoRow label="Assessment Cycle" value="2026 Annual Review" />
-          <InfoRow label="Current Stage" value="Manager Review" />
-          <InfoRow label="Due Date" value="December 18, 2026" />
-          <InfoRow label="Record Status" value="Assessment workflow" />
-        </Modal>
-      )}
-      {quickPanel === "documents" && (
-        <Modal title="Documents" onClose={() => setQuickPanel(null)}>
-          <DataTable
-            columns={["Document", "Category", "Status", "Action"]}
-            rows={[
-              ["Employment Information Form", "Employee Record", "Available", <Button key="document-1" variant="soft" size="sm" onClick={() => { setQuickPanel(null); setDetail({ title: "Employment Information Form", rows: [["Category", "Employee Record"], ["Status", "Document preview available"]] }); }}><Eye /> View</Button>],
-              ["Policy Acknowledgement", "Compliance", "Available", <Button key="document-2" variant="soft" size="sm" onClick={() => { setQuickPanel(null); setDetail({ title: "Policy Acknowledgement", rows: [["Category", "Compliance"], ["Status", "Document preview available"]] }); }}><Eye /> View</Button>],
-            ]}
-          />
-        </Modal>
-      )}
-      {quickPanel === "license" && (
-        <Modal title="Manage License" onClose={() => setQuickPanel(null)} width={500}>
-          <InfoRow label="Employee" value={employeeName} />
-          <InfoRow label="License Status" value={licenseAssigned ? "HR License Assigned" : "No License Assigned"} />
-          <p className="mt-3 text-[10px]" style={{ color: C.tertiary400 }}>Assign or revoke the employee workspace license.</p>
-          <div className="mt-5 flex justify-end">
-            <Button type="button" variant={licenseAssigned ? "destructive" : "default"} onClick={() => setLicenseAssigned(value => !value)}>
-              <CreditCard /> {licenseAssigned ? "Revoke License" : "Assign License"}
-            </Button>
-          </div>
-        </Modal>
-      )}
       {teamAction === "assign-manager" && (
         <Modal title="Assign Manager" onClose={() => setTeamAction(null)} width={540}>
           <p className="mb-4 text-[10px]" style={{ color: C.tertiary400 }}>Select an employee to manage {employeeName}. The employee cannot report to themselves.</p>

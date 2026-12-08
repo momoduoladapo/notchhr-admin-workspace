@@ -147,7 +147,7 @@ export function EmployeeAvatar({
       />
       <AvatarFallback
         delayMs={150}
-        className={cn("aspect-square bg-primary/10 text-xs font-semibold text-primary", fallbackClassName, "!rounded-full")}
+        className={cn("aspect-square bg-primary/10 text-xs font-semibold text-primary dark:bg-selected dark:text-primary-text", fallbackClassName, "!rounded-full")}
       >
         {employeeInitials(name)}
       </AvatarFallback>

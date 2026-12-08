@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
-import { CheckCircle2, Eye, Layers, MoreHorizontal, User, UserX } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { CheckCircle2, Eye, Grid2X2, Layers, List, Mail, MoreHorizontal, User, UserX } from "lucide-react";
+import { EmployeeAvatar } from "./components/EmployeeAvatar";
 import { Button } from "./components/ui/button";
 import {
   DropdownMenu,
@@ -7,7 +8,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./components/ui/dropdown-menu";
-import { C, S, type ViewMode } from "./tokens";
+import { C, KPI_CARD_RADIUS, S, type ViewMode } from "./tokens";
+import { InfoTip } from "./components/InfoTip";
 
 export type StructureOverviewItem = {
   id: string;
@@ -39,6 +41,76 @@ export function StructureRecentSection({
       </div>
       {children}
     </section>
+  );
+}
+
+export type StructureView = "grid" | "table";
+
+/** Grid/Table choice for a structure's employee list, remembered for this browser session. */
+export function useStructureView(storageKey: string) {
+  const [view, setView] = useState<StructureView>(() => sessionStorage.getItem(storageKey) === "grid" ? "grid" : "table");
+  const change = (next: StructureView) => {
+    setView(next);
+    sessionStorage.setItem(storageKey, next);
+  };
+  return [view, change] as const;
+}
+
+/** Same switch as the overview pages' "Recently Created" section. */
+export function StructureViewToggle({ value, onChange, label }: { value: StructureView; onChange: (view: StructureView) => void; label: string }) {
+  return (
+    <div className="flex flex-shrink-0 items-center gap-1 rounded-lg border border-border bg-white p-1" role="group" aria-label={label}>
+      <Button type="button" size="icon" variant={value === "grid" ? "soft" : "ghost"} className="size-7" onClick={() => onChange("grid")} aria-label="Grid View" aria-pressed={value === "grid"} title="Grid View"><Grid2X2 /></Button>
+      <Button type="button" size="icon" variant={value === "table" ? "soft" : "ghost"} className="size-7" onClick={() => onChange("table")} aria-label="Table View" aria-pressed={value === "table"} title="Table View"><List /></Button>
+    </div>
+  );
+}
+
+export type StructureMember = { name: string; email: string; jobRole: string; inactive?: boolean };
+
+/**
+ * Card alternative to a structure's employee table: the same people, details and actions.
+ * Opening a card goes to the employee's profile, as a table row does.
+ */
+export function StructureMemberGrid<T extends { id: string | number }>({
+  items,
+  member,
+  onOpen,
+  renderActions,
+  viewMode,
+  label,
+}: {
+  items: T[];
+  member: (item: T) => StructureMember;
+  onOpen: (item: T) => void;
+  renderActions: (item: T) => ReactNode;
+  viewMode: ViewMode;
+  label: string;
+}) {
+  const columns = viewMode === "mobile" ? "repeat(1, minmax(0, 1fr))" : viewMode === "tablet" ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fill, minmax(240px, 1fr))";
+  return (
+    <ul className="grid gap-2.5 p-4" style={{ gridTemplateColumns: columns }} aria-label={label}>
+      {items.map(item => {
+        const person = member(item);
+        return (
+          <li key={item.id} className="relative flex min-w-0 items-start gap-3 rounded-xl border border-border bg-white p-3 transition-colors hover:border-primary/30">
+            <button type="button" className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onOpen(item)} aria-label={`View ${person.name}`} />
+            <EmployeeAvatar name={person.name} className="size-10 flex-shrink-0" />
+            <div className="pointer-events-none min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-[11px] font-semibold" style={{ color: C.tertiary400 }}>{person.name}</span>
+                {person.inactive && <span className="flex-shrink-0 rounded-full border border-border px-1.5 py-0.5 text-[8px] font-medium" style={{ color: C.tertiary400 }}>Inactive</span>}
+              </div>
+              <div className="mt-0.5 truncate text-[10px]" style={{ color: C.tertiary400 }}>{person.jobRole || "No job role"}</div>
+              <div className="mt-1.5 flex min-w-0 items-center gap-1 text-[9px]" style={{ color: C.tertiary400 }} title={person.email}>
+                <Mail className="size-3 flex-shrink-0" aria-hidden="true" /><span className="truncate">{person.email}</span>
+              </div>
+            </div>
+            <div className="relative z-10 flex-shrink-0">{renderActions(item)}</div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -76,7 +148,7 @@ export function StructureRecentCard({
   return (
     <div
       className={`relative flex min-w-0 flex-col items-center rounded-xl border border-border px-2.5 py-3 text-center transition-all ${onOpen ? "cursor-pointer hover:border-primary/30 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" : ""}`}
-      style={{ background: C.tertiary50 }}
+      style={{ background: C.white }}
       role={onOpen ? "link" : undefined}
       tabIndex={onOpen ? 0 : undefined}
       onClick={onOpen}
@@ -117,6 +189,21 @@ export function StructureRecentViewAction({ name, onView }: { name: string; onVi
   );
 }
 
+/**
+ * Compact KPI card label with an optional InfoTip. The tip sits in the card's top-right corner
+ * (the card must be `relative`), so the label wraps exactly as before and the card keeps its size.
+ */
+export function KpiCardLabel({ label, info }: { label: string; info?: string }) {
+  return (
+    <>
+      <div className="text-[9px] font-medium leading-snug" style={{ color: C.tertiary400 }}>{label}</div>
+      {info && <span className="absolute right-1.5 top-1.5 inline-flex"><InfoTip label={label}>{info}</InfoTip></span>}
+    </>
+  );
+}
+
+export type StructureOverviewTips = { total?: string; items?: string; assigned?: string; unassigned?: string };
+
 export function StructureOverviewOverall({
   items,
   itemLabel,
@@ -124,6 +211,9 @@ export function StructureOverviewOverall({
   viewMode,
   assignedLabel,
   unassignedLabel,
+  total,
+  totalLabel,
+  tips,
 }: {
   items: StructureOverviewItem[];
   itemLabel: string;
@@ -131,31 +221,36 @@ export function StructureOverviewOverall({
   viewMode: ViewMode;
   assignedLabel?: string;
   unassignedLabel?: string;
+  /** Overrides the summed first-card figure, e.g. a de-duplicated employee count. */
+  total?: number;
+  /** Replaces the "Total {valueLabel}" card label, e.g. "Active Employees". */
+  totalLabel?: string;
+  /** Plain-language explanation shown in each card's InfoTip. */
+  tips?: StructureOverviewTips;
 }) {
   const assigned = items.filter(item => item.value > 0).length;
-  const totalValue = items.reduce((sum, item) => sum + item.value, 0);
+  const totalValue = total ?? items.reduce((sum, item) => sum + item.value, 0);
   const columns = viewMode === "desktop"
     ? "repeat(4, minmax(0, 1fr))"
     : "repeat(2, minmax(0, 1fr))";
   const stats = [
-    { label: `Total ${valueLabel}`, value: totalValue, icon: User, background: C.purple100, color: C.purple },
-    { label: `Total ${itemLabel}`, value: items.length, icon: Layers, background: S.info50, color: S.info },
-    { label: assignedLabel ?? `${itemLabel} (Assigned)`, value: assigned, icon: CheckCircle2, background: S.success50, color: S.success },
-    { label: unassignedLabel ?? `${itemLabel} (Unassigned)`, value: items.length - assigned, icon: UserX, background: S.error50, color: S.error },
+    { label: totalLabel ?? `Total ${valueLabel}`, value: totalValue, icon: User, background: C.purple100, color: C.purple, info: tips?.total },
+    { label: `Total ${itemLabel}`, value: items.length, icon: Layers, background: S.info50, color: S.info, info: tips?.items },
+    { label: assignedLabel ?? `${itemLabel} (Assigned)`, value: assigned, icon: CheckCircle2, background: S.success50, color: S.success, info: tips?.assigned },
+    { label: unassignedLabel ?? `${itemLabel} (Unassigned)`, value: items.length - assigned, icon: UserX, background: S.error50, color: S.error, info: tips?.unassigned },
   ];
 
   return (
-    <section className="mb-4 rounded-2xl border border-border p-3" style={{ background: C.white }}>
-      <div className="mb-3 text-[12px] font-bold" style={{ color: C.tertiary400 }}>Overall</div>
-      <div className="grid gap-2.5" style={{ gridTemplateColumns: columns }}>
+    <section className="mb-4" aria-label="Overall">
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: columns }}>
         {stats.map(stat => (
-          <div key={stat.label} className="flex items-center gap-3 rounded-xl border border-border p-3" style={{ background: C.tertiary50 }}>
+          <div key={stat.label} className={`relative flex min-w-0 items-center gap-3 ${KPI_CARD_RADIUS.inner} border bg-white p-3`} style={{ borderColor: "var(--c-border-solid)" }}>
             <div className="flex size-9 flex-shrink-0 items-center justify-center rounded-xl" style={{ background: stat.background }}>
               <stat.icon size={16} style={{ color: stat.color }} />
             </div>
             <div className="min-w-0">
               <div className="mb-1.5 text-[18px] font-bold leading-none" style={{ color: C.tertiary400 }}>{stat.value}</div>
-              <div className="text-[9px] font-medium leading-snug" style={{ color: C.tertiary400 }}>{stat.label}</div>
+              <KpiCardLabel label={stat.label} info={stat.info} />
             </div>
           </div>
         ))}
@@ -170,16 +265,19 @@ export function StructureOverviewStrength({
   description,
   valueLabel,
   viewMode,
+  total: representedTotal,
 }: {
   items: StructureOverviewItem[];
   title: string;
   description: string;
   valueLabel: string;
   viewMode: ViewMode;
+  /** People represented, each counted once (someone in two teams counts once). Defaults to the sum of the items. */
+  total?: number;
 }) {
   const strongest = [...items].sort((a, b) => b.value - a.value).slice(0, 6);
   const maximum = Math.max(...strongest.map(item => item.value), 1);
-  const total = items.reduce((sum, item) => sum + item.value, 0);
+  const total = representedTotal ?? items.reduce((sum, item) => sum + item.value, 0);
   const colors = [C.purple, C.magenta, C.purple300, C.tertiary400, C.tertiary, C.purple200];
 
   return (

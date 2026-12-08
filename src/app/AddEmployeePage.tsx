@@ -1,5 +1,5 @@
 import { LIGHT_HOVER_SCOPE, OVERLAY_HOVER_SCOPE } from "./components/interactionTheme";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
   Check,
@@ -193,7 +193,7 @@ function SectionCard({ title, action, children }: { title: string; action?: Reac
   );
 }
 
-function validateEntry(entry: EmployeeEntry) {
+function validateEntry(entry: EmployeeEntry, editing = false) {
   const next: FormErrors = {};
   const required: Array<[string, string]> = [
     ["employeeType", "Employee Type is required."],
@@ -205,15 +205,22 @@ function validateEntry(entry: EmployeeEntry) {
     ["dateOfBirth", "Date of Birth is required."],
     ["gender", "Gender is required."],
     ["employmentDate", "Employment Date is required."],
-    ["bankName", "Bank Name is required."],
-    ["accountNumber", "Account Number is required."],
   ];
+  // Two setups, as in NotchHR Test: Outsourced employees have a Cost of Hire instead of salary and bank details
+  // (they are paid by their vendor); every other employee gives bank details.
+  if (entry.form.employeeType === "Outsourced Employee") {
+    // Existing outsourced records hold no Cost of Hire, so editing one does not demand it (to be confirmed).
+    if (!editing) required.push(["costOfHire", "Cost of Hire is required."]);
+  } else {
+    required.push(["bankName", "Bank Name is required."], ["accountNumber", "Account Number is required."]);
+  }
   if (entry.form.employeeType === "Full-time Employee" && entry.salaryOpen) {
     required.push(["annualSalary", "Annual Salary is required."]);
   }
   required.forEach(([key, message]) => {
     if (!(entry.form[key] ?? "").trim()) next[key] = message;
   });
+  if (!next.costOfHire && entry.form.employeeType === "Outsourced Employee" && (entry.form.costOfHire ?? "").trim() && !/^d+(.d{1,2})?$/.test((entry.form.costOfHire ?? "").trim())) next.costOfHire = "Enter a valid amount.";
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   ["companyEmail", "personalEmail", "nextEmail", "beneficiaryEmail"].forEach(key => {
     if (entry.form[key] && !emailPattern.test(entry.form[key])) next[key] = "Enter a valid email.";
@@ -285,6 +292,7 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
   });
   const selectOptions = (records: Array<{ id: string; name: string }>) => records.map(record => ({ value: record.id, label: record.name }));
   const isFullTime = form.employeeType === "Full-time Employee";
+  const isOutsourced = form.employeeType === "Outsourced Employee";
   // Cadres and steps come from the Cadre module. A value saved earlier that is no longer configured stays selectable, so existing records are kept.
   const cadreOptions = [...cadres].sort((a, b) => a.level - b.level).map(cadre => ({ value: cadre.name, label: cadre.name }));
   if (form.cadre && !cadreOptions.some(option => option.value === form.cadre)) cadreOptions.push({ value: form.cadre, label: form.cadre });
@@ -329,7 +337,7 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
             </RadioGroup>
           </Field>
         </section>
-        <section className="rounded-xl border border-border p-4" style={{ background: C.white }}>
+        <section id={fieldId("license-section")} data-license-section className="scroll-mt-4 rounded-xl border border-border p-4" style={{ background: C.white }}>
           <div className="text-[13px] font-semibold mb-3" style={{ color: C.tertiary400 }}>Employee License</div>
           <SelectField label="Choose Organisation License" placeholder="Select license" options={LICENSE_OPTIONS} value={form.license ?? ""} onChange={value => setValue("license", value)} required error={errors.license} />
         </section>
@@ -395,6 +403,12 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
               ) : <p className="text-[10px]" style={{ color: C.tertiary400 }}>Salary information is optional and can be added now or later.</p>}
             </div>
           )}
+          {isOutsourced && (
+            <div className={`grid gap-x-3 gap-y-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
+              <Field id={fieldId("cost-of-hire")} label="Cost of Hire" required={!manage} error={errors.costOfHire}><Input id={fieldId("cost-of-hire")} type="number" min="0" step="0.01" placeholder="Enter cost of hire" {...inputProps("costOfHire")} /></Field>
+            </div>
+          )}
+          {!isOutsourced && (
           <div className={isFullTime ? "border-t border-border pt-4" : ""}>
             <div className="text-[11px] font-semibold mb-3" style={{ color: C.tertiary400 }}>Bank Account Details</div>
             <div className={`grid gap-x-3 gap-y-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
@@ -414,6 +428,7 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
               }}>{entry.bankMessage}</div>
             )}
           </div>
+          )}
         </div>
       </SectionCard>
 
@@ -460,7 +475,7 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
             <div
               key={customField.id}
               className={`grid items-end gap-3 rounded-xl border border-border p-3 ${isMobile ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"}`}
-              style={{ background: C.bg }}
+              style={{ background: C.white }}
             >
               <Field id={fieldId(`${customField.id}-label`)} label={`Field ${customFieldIndex + 1} label`}>
                 <Input
@@ -523,7 +538,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, department
   onCancel: () => void;
   onComplete: () => void;
   /** Edit an existing employee: the current values, and what to do with the saved values. */
-  edit?: { employeeName: string; values: EmployeeFormValues; otherTeams?: string[]; onSave: (values: EmployeeFormValues) => void };
+  edit?: { employeeName: string; values: EmployeeFormValues; otherTeams?: string[]; onSave: (values: EmployeeFormValues) => void; /** "license": open scrolled to the Employee License field (Manage License). */ focus?: "license" };
   bulkUploadMode?: boolean;
   viewMode?: ViewMode;
   navigationControl?: ReactNode;
@@ -536,6 +551,17 @@ export function AddEmployeePage({ branches, divisions, businessUnits, department
     return { ...entry, form: { ...entry.form, ...form }, customFields: custom.length ? custom : entry.customFields, salaryOpen: Boolean(form.annualSalary) };
   })() : createEntry()).current;
   const editing = Boolean(edit);
+  const editFocus = edit?.focus;
+  // Manage License: the same edit form, scrolled to the Employee License field with the licence picker focused.
+  useEffect(() => {
+    if (editFocus !== "license") return;
+    const frame = requestAnimationFrame(() => {
+      const section = document.querySelector<HTMLElement>("[data-license-section]");
+      section?.scrollIntoView({ block: "start", behavior: "smooth" });
+      section?.querySelector<HTMLElement>("[data-slot='select-trigger'], button")?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editFocus]);
   const [entries, setEntries] = useState<EmployeeEntry[]>([initialEntry]);
   const [expandedEntryId, setExpandedEntryId] = useState(initialEntry.id);
   const [file, setFile] = useState<File | null>(null);
@@ -636,7 +662,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, department
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const validated = entries.map(entry => ({ ...entry, errors: validateEntry(entry) }));
+    const validated = entries.map(entry => ({ ...entry, errors: validateEntry(entry, editing) }));
     setEntries(validated);
     const firstInvalid = validated.find(entry => Object.keys(entry.errors).length > 0);
     if (firstInvalid) {

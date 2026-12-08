@@ -48,11 +48,13 @@ import {
 } from "./components/ui/table"
 import { toast } from "./lib/toast"
 import { C, type ViewMode } from "./tokens"
-import { departmentEmployeeIds, getDepartmentInitials, type DepartmentRecord } from "./departments"
+import { departmentEmployeeIds, departmentNote, getDepartmentInitials, type DepartmentRecord } from "./departments"
+import { EmployeePickerField, HeadPicker } from "./EmployeePicker"
 import { isActiveEmployee } from "./employeeStore"
 import { EmployeeAvatar } from "./components/EmployeeAvatar"
 import type { EmployeeProfileReference } from "./employeeProfileNavigation"
 import { EMPLOYEES } from "./workforce"
+import { useScreenViewMode } from "./attendance-concept/ui/kit"
 
 type OrganisationEmployee = {
   id: number
@@ -86,262 +88,6 @@ const MOCK_JOB_ROLES = [
   "Legal Counsel",
   "Data Analyst",
 ] as const
-
-function EmployeeSelector({
-  selectedIds,
-  onConfirm,
-}: {
-  selectedIds: number[]
-  onConfirm: (employeeIds: number[]) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const [search, setSearch] = useState("")
-  const [page, setPage] = useState(1)
-  const [draftIds, setDraftIds] = useState<number[]>(selectedIds)
-  const normalizedSearch = search.trim().toLowerCase()
-  const filtered = MOCK_EMPLOYEES.filter((employee) =>
-    [
-      employee.name,
-      employee.jobRole,
-      employee.branch,
-      employee.department,
-    ].some((value) => value.toLowerCase().includes(normalizedSearch)),
-  )
-  const pageCount = Math.max(1, Math.ceil(filtered.length / EMPLOYEES_PER_PAGE))
-  const safePage = Math.min(page, pageCount)
-  const firstRecord =
-    filtered.length === 0 ? 0 : (safePage - 1) * EMPLOYEES_PER_PAGE + 1
-  const lastRecord = Math.min(safePage * EMPLOYEES_PER_PAGE, filtered.length)
-  const visibleEmployees = filtered.slice(
-    firstRecord ? firstRecord - 1 : 0,
-    lastRecord,
-  )
-  const visibleIds = visibleEmployees.map((employee) => employee.id)
-  const visibleSelectedCount = visibleIds.filter((id) =>
-    draftIds.includes(id),
-  ).length
-  const allVisibleSelected =
-    visibleIds.length > 0 && visibleSelectedCount === visibleIds.length
-  const someVisibleSelected = visibleSelectedCount > 0 && !allVisibleSelected
-
-  const updateOpen = (nextOpen: boolean) => {
-    if (nextOpen) {
-      setDraftIds(selectedIds)
-      setSearch("")
-      setPage(1)
-    }
-    setOpen(nextOpen)
-  }
-
-  const toggleEmployee = (employeeId: number) => {
-    setDraftIds((current) =>
-      current.includes(employeeId)
-        ? current.filter((id) => id !== employeeId)
-        : [...current, employeeId],
-    )
-  }
-
-  const toggleVisibleEmployees = () => {
-    setDraftIds((current) => {
-      const next = new Set(current)
-      if (allVisibleSelected) visibleIds.forEach((id) => next.delete(id))
-      else visibleIds.forEach((id) => next.add(id))
-      return [...next]
-    })
-  }
-
-  const confirmSelection = () => {
-    onConfirm([...new Set(draftIds)])
-    setOpen(false)
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={updateOpen}>
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full justify-between font-normal"
-        onClick={() => updateOpen(true)}
-      >
-        <span className="flex items-center gap-2 truncate">
-          <UserPlus className="size-4" />
-          {selectedIds.length
-            ? `${selectedIds.length} employee${
-                selectedIds.length === 1 ? "" : "s"
-              } selected`
-            : "Click to Add Employee(s)"}
-        </span>
-        <ChevronRight className="size-4 rotate-90" />
-      </Button>
-      <DialogContent className="max-h-dvh gap-0 overflow-hidden p-0 font-['Poppins'] sm:max-w-4xl">
-        <DialogHeader className="border-b border-border p-5 pr-12">
-          <DialogTitle className="text-base">Organisation Employee</DialogTitle>
-          <DialogDescription className="text-xs">
-            Select one or more employees to add to this department.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="grid min-h-0 gap-3 overflow-y-auto p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative w-full sm:max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value)
-                  setPage(1)
-                }}
-                placeholder="Search name, role, branch, or department"
-                className="pl-9 pr-9 text-xs"
-                aria-label="Search organisation employees"
-              />
-              {search && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-0 top-0 size-9"
-                  onClick={() => {
-                    setSearch("")
-                    setPage(1)
-                  }}
-                  aria-label="Clear employee search"
-                >
-                  <X className="size-4" />
-                </Button>
-              )}
-            </div>
-            <div className="text-xs font-semibold" aria-live="polite">
-              {draftIds.length} selected
-            </div>
-          </div>
-
-          <div className="overflow-hidden rounded-lg border border-border">
-            <Table className="min-w-3xl">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-12 px-4">
-                    <Checkbox
-                      checked={
-                        someVisibleSelected
-                          ? "indeterminate"
-                          : allVisibleSelected
-                      }
-                      onCheckedChange={toggleVisibleEmployees}
-                      aria-label={
-                        allVisibleSelected
-                          ? "Deselect all employees on this page"
-                          : "Select all employees on this page"
-                      }
-                      disabled={visibleEmployees.length === 0}
-                    />
-                  </TableHead>
-                  <TableHead className="text-xs">Full Name</TableHead>
-                  <TableHead className="text-xs">Job Role</TableHead>
-                  <TableHead className="text-xs">Branch</TableHead>
-                  <TableHead className="px-4 text-xs">Department</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visibleEmployees.map((employee) => {
-                  const checked = draftIds.includes(employee.id)
-                  return (
-                    <TableRow
-                      key={employee.id}
-                      data-state={checked ? "selected" : undefined}
-                    >
-                      <TableCell className="px-4">
-                        <Checkbox
-                          checked={checked}
-                          onCheckedChange={() => toggleEmployee(employee.id)}
-                          aria-label={`Select ${employee.name}`}
-                        />
-                      </TableCell>
-                      <TableCell className="text-xs font-semibold">
-                        <span className="flex items-center gap-2">
-                          <EmployeeAvatar name={employee.name} className="size-8" />
-                          {employee.name}
-                          {employee.isDemo && (
-                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                              Dummy record
-                            </span>
-                          )}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        {employee.jobRole}
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        {employee.branch}
-                      </TableCell>
-                      <TableCell className="px-4 text-xs">
-                        {employee.department}
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-                {visibleEmployees.length === 0 && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={5}
-                      className="h-32 text-center text-xs text-muted-foreground"
-                    >
-                      No employees match your search.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          <div className="flex flex-col gap-3 text-xs sm:flex-row sm:items-center sm:justify-between">
-            <div className="text-muted-foreground">
-              Showing {firstRecord}–{lastRecord} of {filtered.length} records
-            </div>
-            <div className="flex items-center justify-between gap-3 sm:justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-                disabled={safePage === 1}
-              >
-                <ChevronLeft /> Previous
-              </Button>
-              <span className="whitespace-nowrap font-medium">
-                Page {safePage} of {pageCount}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  setPage((current) => Math.min(pageCount, current + 1))
-                }
-                disabled={safePage === pageCount}
-              >
-                Next <ChevronRight />
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        <DialogFooter className="border-t border-border p-4">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setOpen(false)}
-          >
-            Cancel
-          </Button>
-          <Button type="button" onClick={confirmSelection}>
-            <Check /> Confirm Selection
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
 
 function RoleSelector({
   roles,
@@ -514,7 +260,7 @@ export function AddDepartmentPage({
   initial,
   onCreate,
   onCancel,
-  viewMode = "desktop",
+  viewMode: previewMode = "desktop",
   navigationControl,
   horizontalNavigation,
   onViewEmployee,
@@ -529,6 +275,8 @@ export function AddDepartmentPage({
   horizontalNavigation?: React.ReactNode
   onViewEmployee?: (employee: EmployeeProfileReference) => void
 }) {
+  // Follow the real screen width as well as the preview switch, so phones get the one-column form.
+  const viewMode = useScreenViewMode(previewMode)
   const editing = Boolean(initial)
   const [name, setName] = useState(initial?.name ?? "")
   const [description, setDescription] = useState(initial?.description ?? "")
@@ -734,7 +482,8 @@ export function AddDepartmentPage({
             Department Information
           </div>
           <div
-            className={`grid gap-4 ${
+            // Cells may shrink below their content (e.g. a long HOD name), so no field spills out of the card.
+            className={`grid gap-4 [&>*]:min-w-0 ${
               isMobile
                 ? "grid-cols-1"
                 : viewMode === "tablet"
@@ -780,8 +529,13 @@ export function AddDepartmentPage({
             </div>
             <div className="grid gap-2">
               <Label className="text-[10px]">Add Employee(s)</Label>
-              <EmployeeSelector
+              <EmployeePickerField
+                id="department-employees"
                 selectedIds={selectedEmployeeIds}
+                unitKind="department"
+                unitLabel={name.trim() || "this department"}
+                note={departmentNote(departments, initial?.id)}
+                viewMode={previewMode}
                 onConfirm={(ids) => {
                   setSelectedEmployeeIds(ids)
                   if (hodId !== null && !ids.includes(hodId)) setHodId(null)
@@ -792,25 +546,15 @@ export function AddDepartmentPage({
               <Label htmlFor="department-hod" className="text-[10px]">
                 Head of Department (HOD)
               </Label>
-              <Select
-                value={hodId === null ? "none" : String(hodId)}
-                onValueChange={(value) => setHodId(value === "none" ? null : Number(value))}
-                disabled={hodOptions.length === 0}
-              >
-                <SelectTrigger id="department-hod" className="w-full">
-                  <SelectValue placeholder={hodOptions.length ? "Select HOD" : "Add employees first"} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Not assigned</SelectItem>
-                  {hodOptions.map((employee) => (
-                    <SelectItem key={employee.id} value={String(employee.id)}>
-                      {employee.name}{employee.jobRole ? ` · ${employee.jobRole}` : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <HeadPicker
+                id="department-hod"
+                label="Head of Department (HOD)"
+                memberIds={selectedEmployeeIds}
+                value={hodId}
+                onChange={setHodId}
+              />
               <p className="text-[9px]" style={{ color: C.tertiary400 }}>
-                Chosen from this department’s active employees.
+                Choose the person who leads this department. Only active people in this department can be chosen.
               </p>
             </div>
           </div>

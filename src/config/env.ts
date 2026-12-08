@@ -27,6 +27,10 @@ export const env = {
   /** Supabase anon/public key. Never a secret — safe to expose in the browser. */
   supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined,
 
+  // ── Product switcher ──────────────────────────────────────────────────────
+  /** Optional NotchBooks address for this build (for example a test environment). Unset means the live NotchBooks application (src/config/products.ts). */
+  notchBooksUrl: import.meta.env.VITE_NOTCHBOOKS_URL as string | undefined,
+
   /** True when both Supabase vars are present — SSO buttons become active. */
   isSupabaseConfigured: !!(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY),
 } as const;

@@ -82,10 +82,10 @@ export function AttendanceDashboardPage({ viewMode, onModuleHome, onCreateShiftT
           </div>
         </div>
         <div className="grid gap-4" style={cardGrid(viewMode)}>
-          <StatCard label="Total Employees" value={counts.total} icon={Users} viewMode={viewMode} />
-          <StatCard label="Employees On Leave" value={counts.onLeave} icon={UserMinus} viewMode={viewMode} />
-          <StatCard label="Available Employees" value={counts.available} icon={UserCheck} viewMode={viewMode} />
-          <StatCard label="Absent Employees" value={counts.absent} icon={UserX} viewMode={viewMode} />
+          <StatCard surface="overview" label="Total Employees" value={counts.total} icon={Users} viewMode={viewMode} />
+          <StatCard surface="overview" label="Employees On Leave" value={counts.onLeave} icon={UserMinus} viewMode={viewMode} />
+          <StatCard surface="overview" label="Available Employees" value={counts.available} icon={UserCheck} viewMode={viewMode} />
+          <StatCard surface="overview" label="Absent Employees" value={counts.absent} icon={UserX} viewMode={viewMode} />
         </div>
       </section>
 

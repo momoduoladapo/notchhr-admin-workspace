@@ -7,7 +7,7 @@ import { Input } from "../components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { SummaryCard } from "../EmployeeTransferPage";
-import { C, type ViewMode } from "../tokens";
+import { C, KPI_CARD_RADIUS, type KpiSurface, type ViewMode } from "../tokens";
 import { MONTHS, yearOptions } from "./attendanceData";
 
 // Attendance pages follow the Employee Module (the Admin Workspace design standard):
@@ -89,9 +89,9 @@ export function SectionTitle({ title, description, action, variant = "section" }
 }
 
 // KPI card from the Employee Overview.
-export function StatCard({ label, value, icon: Icon, viewMode = "desktop" }: { label: string; value: number | string; icon: React.ElementType; viewMode?: ViewMode }) {
+export function StatCard({ label, value, icon: Icon, viewMode = "desktop", surface = "inner" }: { label: string; value: number | string; icon: React.ElementType; viewMode?: ViewMode; surface?: KpiSurface }) {
   return (
-    <div className={`h-full min-h-28 min-w-0 rounded-[4px] border border-border bg-white transition-colors hover:border-primary/30 ${viewMode === "desktop" ? "p-2" : "p-3"}`}>
+    <div className={`h-full min-h-28 min-w-0 ${KPI_CARD_RADIUS[surface]} border border-border bg-white transition-colors hover:border-primary/30 ${viewMode === "desktop" ? "p-2" : "p-3"}`}>
       <span className="flex h-full w-full min-w-0 flex-col justify-between gap-1">
         <span className="block min-h-7 text-[11px] font-semibold leading-tight" style={{ color: TEXT }}>{label}</span>
         <span className="flex items-center justify-between gap-2">

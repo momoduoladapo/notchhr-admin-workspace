@@ -1,11 +1,12 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import { TODAY } from "../workforce";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { TODAY, fullName, leaveOn, type Employee } from "../workforce";
+import { useEmployees } from "../employeeStore";
 
 // ─── Attendance Module data ──────────────────────────────────────────────────
-// Attendance data is kept apart from the master employee records. The initial
-// state reproduces the NotchHR test-environment reference exactly: two people on
-// the attendance roster, and no attendance records, devices, shift templates,
-// assignments or swap/change requests.
+// The attendance roster is the company's current employees, read live from the shared
+// employee records (with this session's changes), so Attendance counts the same workforce as
+// every other module. Attendance records, devices, shift templates, assignments and
+// swap/change requests start empty, as in the NotchHR test environment.
 
 export type AttendanceEmployee = {
   id: string;
@@ -83,14 +84,24 @@ export type AttendanceState = {
 export const ORGANISATION_NAME = "CRE8NG DIGITAL INNOVATION";
 export const NOT_ASSIGNED = "Not Assigned";
 
-// Reference roster from the test environment. Names and values are kept exactly as supplied.
-const REFERENCE_ROSTER: AttendanceEmployee[] = [
-  { id: "att-emp-1", name: "John Adebayo", department: NOT_ASSIGNED, jobRole: NOT_ASSIGNED, branch: NOT_ASSIGNED, team: NOT_ASSIGNED, availability: "Available", onLeave: false },
-  { id: "att-emp-2", name: "Esther Sos", department: NOT_ASSIGNED, jobRole: NOT_ASSIGNED, branch: NOT_ASSIGNED, team: NOT_ASSIGNED, availability: "Available", onLeave: false },
-];
+/** One employee as the attendance pages need them. Inactive people can't clock in, so they show as Unavailable. */
+export function toAttendanceEmployee(employee: Employee): AttendanceEmployee {
+  const active = employee.status === "Active Employee";
+  return {
+    id: String(employee.id),
+    name: fullName(employee),
+    department: employee.department || NOT_ASSIGNED,
+    jobRole: employee.jobRole || NOT_ASSIGNED,
+    branch: employee.branch || NOT_ASSIGNED,
+    team: employee.team || NOT_ASSIGNED,
+    availability: active ? "Available" : "Unavailable",
+    onLeave: active && Boolean(leaveOn(employee, TODAY)),
+  };
+}
 
 export const INITIAL_ATTENDANCE_STATE: AttendanceState = {
-  roster: REFERENCE_ROSTER,
+  // Filled from the employee records by useAttendanceState; never stored.
+  roster: [],
   records: [],
   devices: [],
   templates: [],
@@ -119,6 +130,7 @@ function loadState(): AttendanceState {
     return {
       ...INITIAL_ATTENDANCE_STATE,
       ...parsed,
+      roster: [],
       settings: { ...INITIAL_ATTENDANCE_STATE.settings, ...parsed.settings },
     };
   } catch {
@@ -127,10 +139,13 @@ function loadState(): AttendanceState {
 }
 
 export function useAttendanceState() {
-  const [state, setState] = useState<AttendanceState>(loadState);
+  const [stored, setState] = useState<AttendanceState>(loadState);
+  const employees = useEmployees();
+  const roster = useMemo(() => employees.map(toAttendanceEmployee), [employees]);
+  const state = useMemo(() => ({ ...stored, roster }), [stored, roster]);
   useEffect(() => {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [state]);
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored, roster: [] }));
+  }, [stored]);
   const update = <K extends keyof AttendanceState>(key: K, value: AttendanceState[K] | ((current: AttendanceState[K]) => AttendanceState[K])) =>
     setState(current => ({ ...current, [key]: typeof value === "function" ? (value as (c: AttendanceState[K]) => AttendanceState[K])(current[key]) : value }));
   const updateSettings = (patch: Partial<AttendanceSettings>) =>
@@ -200,15 +215,16 @@ export const round1 = (value: number) => Math.round(value * 10) / 10;
 export const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
 // ─── Derived figures ─────────────────────────────────────────────────────────
-// Dashboard counts. "Available" means clocked in today; "Absent" is everyone else
-// who is not on leave. This is why the dashboard can show 0 available while the
-// Employee Attendance Rate table lists each person's own Availability status.
+// Dashboard counts. Total = every current employee (active or inactive). "Available" means
+// clocked in today; "Absent" is an active employee who is not on leave and has not clocked in.
+// Inactive employees are in the total but are never counted as absent.
 export function dashboardCounts(state: AttendanceState) {
   const total = state.roster.length;
   const onLeave = state.roster.filter(employee => employee.onLeave).length;
   const clockedIn = new Set(state.records.filter(record => record.date === ATTENDANCE_TODAY).map(record => record.employeeId));
-  const available = state.roster.filter(employee => !employee.onLeave && clockedIn.has(employee.id)).length;
-  return { total, onLeave, available, absent: Math.max(0, total - onLeave - available) };
+  const working = state.roster.filter(employee => employee.availability === "Available" && !employee.onLeave);
+  const available = working.filter(employee => clockedIn.has(employee.id)).length;
+  return { total, onLeave, available, absent: working.length - available };
 }
 
 export type PeriodAnalytics = { attendance: number; manHours: number; hoursPerDay: number; latenessHours: number };

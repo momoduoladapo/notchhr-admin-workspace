@@ -18,6 +18,7 @@ import {
   UserPlus,
   Users,
   X,
+  UserRound,
 } from "lucide-react";
 import { Button } from "./components/ui/button";
 import { Checkbox } from "./components/ui/checkbox";
@@ -68,15 +69,20 @@ import { C, type ViewMode } from "./tokens";
 import { BRANCH_EMPLOYEES, type BranchEmployee, type BranchRecord } from "./branches";
 import { EmployeeAssignmentPage } from "./ManageEmployeesPage";
 import { EmployeeAvatar } from "./components/EmployeeAvatar";
+import { STRUCTURE_FORM_COPY, StructureFormPage, structureHeadName } from "./StructureFormPage";
+import { EmployeePickerDialog, assignExclusively, membershipNote } from "./EmployeePicker";
 import type { EmployeeProfileReference } from "./employeeProfileNavigation";
 import {
   StructureOverviewOverall,
   StructureOverviewStrength,
   StructureRecentCard,
   StructureRecentGrid,
+  StructureMemberGrid,
   StructureRecentSection,
+  StructureViewToggle,
+  useStructureView,
 } from "./StructureOverviewSections";
-import { activeCount } from "./employeeStore";
+import { activeCount, currentCount } from "./employeeStore";
 
 function BranchActions({
   branch,
@@ -109,180 +115,7 @@ function BranchActions({
 }
 
 // Employees already assigned to a different branch, keyed by employee id.
-function assignedToOtherBranches(branches: BranchRecord[], branchId?: string) {
-  const assigned = new Map<string, string>();
-  branches.forEach(branch => {
-    if (branch.id !== branchId) branch.employeeIds.forEach(id => assigned.set(id, branch.name));
-  });
-  return assigned;
-}
-
-function EmployeeMultiSelect({
-  selectedIds,
-  onChange,
-  branches,
-  editingBranchId,
-}: {
-  selectedIds: string[];
-  onChange: (ids: string[]) => void;
-  branches: BranchRecord[];
-  editingBranchId?: string;
-}) {
-  const [search, setSearch] = useState("");
-  const assignedElsewhere = assignedToOtherBranches(branches, editingBranchId);
-  const filtered = BRANCH_EMPLOYEES.filter(employee => {
-    const query = search.toLowerCase();
-    return `${employee.firstName} ${employee.lastName}`.toLowerCase().includes(query)
-      || employee.email.toLowerCase().includes(query)
-      || employee.jobRole.toLowerCase().includes(query);
-  });
-  const toggle = (employeeId: string) => {
-    onChange(selectedIds.includes(employeeId)
-      ? selectedIds.filter(id => id !== employeeId)
-      : [...selectedIds, employeeId]);
-  };
-
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="outline" className="w-full justify-between font-normal">
-          <span className="truncate">{selectedIds.length ? `${selectedIds.length} employee${selectedIds.length === 1 ? "" : "s"} selected` : "Search and select employees"}</span>
-          <ChevronRight className="rotate-90" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-2">
-        <div className="relative mb-2">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 pointer-events-none" style={{ color: C.tertiary400 }} />
-          <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search employees by name or email" className="h-8 pl-9 text-xs" />
-        </div>
-        <div className="max-h-64 overflow-y-auto grid gap-1">
-          {filtered.map(employee => {
-            const assignedBranch = assignedElsewhere.get(employee.id);
-            return (
-              <Label key={employee.id} className={`rounded-lg px-2 py-2 ${assignedBranch ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:bg-muted"}`}>
-                <Checkbox
-                  checked={selectedIds.includes(employee.id)}
-                  disabled={Boolean(assignedBranch)}
-                  onCheckedChange={() => {
-                    if (!assignedBranch) toggle(employee.id);
-                  }}
-                />
-                <EmployeeAvatar name={`${employee.firstName} ${employee.lastName}`} className="size-8" />
-                <div className="min-w-0">
-                  <div className="text-[11px] font-semibold truncate" style={{ color: C.tertiary400 }}>{employee.firstName} {employee.lastName}</div>
-                  <div className="text-[9px] font-normal truncate" style={{ color: C.tertiary400 }}>
-                    {assignedBranch ? `Assigned to ${assignedBranch}` : `${employee.email} · ${employee.jobRole}`}
-                  </div>
-                </div>
-              </Label>
-            );
-          })}
-          {filtered.length === 0 && <div className="py-8 text-center text-xs text-muted-foreground">No employees match your search.</div>}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function BranchFormDialog({
-  open,
-  branch,
-  branches,
-  onOpenChange,
-  onSave,
-}: {
-  open: boolean;
-  branch: BranchRecord | null;
-  branches: BranchRecord[];
-  onOpenChange: (open: boolean) => void;
-  onSave: (branch: BranchRecord) => void;
-}) {
-  const [name, setName] = useState("");
-  const [employeeIds, setEmployeeIds] = useState<string[]>([]);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (open) {
-      setName(branch?.name ?? "");
-      setEmployeeIds(branch?.employeeIds ?? []);
-      setError("");
-    }
-  }, [open, branch]);
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const normalizedName = name.trim().replace(/\s+/g, " ");
-    if (!normalizedName) {
-      setError("Branch Name is required.");
-      return;
-    }
-    if (branches.some(item => item.id !== branch?.id && item.name.toLowerCase() === normalizedName.toLowerCase())) {
-      setError("A branch with this name already exists.");
-      return;
-    }
-    const currentDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date());
-    onSave({
-      id: branch?.id ?? `branch-${Date.now()}`,
-      name: normalizedName,
-      employeeIds,
-      dateAdded: branch?.dateAdded ?? currentDate,
-    });
-    onOpenChange(false);
-    toast.success(branch ? "Branch updated successfully." : "Branch added successfully.");
-  };
-
-  const selectedEmployees = BRANCH_EMPLOYEES.filter(employee => employeeIds.includes(employee.id));
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="font-['Poppins'] sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="text-base">{branch ? "Edit Branch" : "Add Branch"}</DialogTitle>
-          <DialogDescription className="text-xs">Enter the branch name and assign employees from the mock directory.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4" noValidate>
-          <div className="grid gap-2">
-            <Label htmlFor="branch-name" className="text-xs">Branch Name <span className="text-destructive">*</span></Label>
-            <Input
-              id="branch-name"
-              value={name}
-              onChange={event => {
-                setName(event.target.value);
-                if (error) setError("");
-              }}
-              placeholder="Enter branch name"
-              maxLength={100}
-              aria-invalid={Boolean(error)}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label className="text-xs">Add Employee(s)</Label>
-            <EmployeeMultiSelect selectedIds={employeeIds} onChange={setEmployeeIds} branches={branches} editingBranchId={branch?.id} />
-            {selectedEmployees.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {selectedEmployees.map(employee => (
-                  <div key={employee.id} className="flex items-center gap-1 rounded-full border border-border pl-2.5 pr-1 py-1" style={{ background: C.tertiary50 }}>
-                    <EmployeeAvatar name={`${employee.firstName} ${employee.lastName}`} className="size-5" />
-                    <span className="text-[9px] font-medium">{employee.firstName} {employee.lastName}</span>
-                    <Button type="button" variant="ghost" size="icon" className="size-5 rounded-full" onClick={() => setEmployeeIds(ids => ids.filter(id => id !== employee.id))} aria-label={`Remove ${employee.firstName}`}>
-                      <X className="size-3" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit">{branch ? "Save Changes" : "Add Branch"}</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
+/** Add or change a branch's employees with the shared picker (the same one every structure uses). */
 function AddEmployeesDialog({
   branch,
   branches,
@@ -294,26 +127,19 @@ function AddEmployeesDialog({
   onOpenChange: (open: boolean) => void;
   onSave: (ids: string[]) => void;
 }) {
-  const [employeeIds, setEmployeeIds] = useState<string[]>([]);
-  useEffect(() => setEmployeeIds(branch?.employeeIds ?? []), [branch]);
   return (
-    <Dialog open={Boolean(branch)} onOpenChange={onOpenChange}>
-      <DialogContent className="font-['Poppins'] sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="text-base">Add Employee</DialogTitle>
-          <DialogDescription className="text-xs">Assign one or more available employees to {branch?.name}.</DialogDescription>
-        </DialogHeader>
-        {branch && <EmployeeMultiSelect selectedIds={employeeIds} onChange={setEmployeeIds} branches={branches} editingBranchId={branch.id} />}
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button type="button" onClick={() => {
-            onSave(employeeIds);
-            onOpenChange(false);
-            toast.success("Branch employees updated.");
-          }}>Save Employees</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <EmployeePickerDialog
+      open={Boolean(branch)}
+      onOpenChange={onOpenChange}
+      initialIds={(branch?.employeeIds ?? []).map(Number)}
+      unitKind="branch"
+      unitLabel={branch?.name ?? "this branch"}
+      note={membershipNote(branches, branch?.id)}
+      onConfirm={ids => {
+        onSave(ids.map(String));
+        toast.success("Branch employees saved.");
+      }}
+    />
   );
 }
 
@@ -346,7 +172,7 @@ export function BranchPage({
   const [deletingBranch, setDeletingBranch] = useState<BranchRecord | null>(null);
   const [assigningBranch, setAssigningBranch] = useState<BranchRecord | null>(null);
   const isMobile = viewMode === "mobile";
-  const overviewItems = branches.map(branch => ({ id: branch.id, name: branch.name, value: activeCount(branch.employeeIds) }));
+  const overviewItems = branches.map(branch => ({ id: branch.id, name: branch.name, value: currentCount(branch.employeeIds) }));
   const totalPages = Math.max(1, Math.ceil(branches.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pageBranches = branches.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -365,10 +191,8 @@ export function BranchPage({
     setPresentation(view);
     sessionStorage.setItem("notchhr-branch-view", view);
   };
-  const saveBranch = (branch: BranchRecord) => {
-    const exists = branches.some(item => item.id === branch.id);
-    onChange(exists ? branches.map(item => item.id === branch.id ? branch : item) : [branch, ...branches]);
-  };
+  // Each person has one branch: choosing them here moves them out of their old one.
+  const saveBranch = (branch: BranchRecord) => onChange(assignExclusively(branches, branch));
   const actions = {
     onEdit: (branch: BranchRecord) => {
       setEditingBranch(branch);
@@ -378,6 +202,27 @@ export function BranchPage({
     onAddEmployee: setAssigningBranch,
     onView: (branch: BranchRecord) => onViewBranch(branch.id),
   };
+
+
+  if (formOpen) {
+    return (
+      <StructureFormPage
+        key={editingBranch?.id ?? "new"}
+        copy={STRUCTURE_FORM_COPY.branch}
+        record={editingBranch}
+        existing={branches}
+        employeeNote={membershipNote(branches, editingBranch?.id)}
+        onCancel={() => setFormOpen(false)}
+        onSave={record => {
+          saveBranch(record);
+          setFormOpen(false);
+        }}
+        viewMode={viewMode}
+        navigationControl={navigationControl}
+        horizontalNavigation={horizontalNavigation}
+      />
+    );
+  }
 
   return (
     <div className="h-full min-h-0 flex flex-col font-['Poppins']" style={{ background: C.bg }}>
@@ -405,7 +250,13 @@ export function BranchPage({
           }}><Plus /> Add Branch</Button>
         </div>
 
-        <StructureOverviewOverall items={overviewItems} itemLabel="Branches" valueLabel="Employees" viewMode={viewMode} />
+        <StructureOverviewOverall items={overviewItems} itemLabel="Branches" valueLabel="Employees" totalLabel="Active Employees" total={activeCount(branches.flatMap(branch => branch.employeeIds))}
+          tips={{
+            total: "People in your branches who are active at work.",
+            items: "The number of branches you have set up.",
+            assigned: "Branches with at least one person in them.",
+            unassigned: "Branches with nobody in them yet.",
+          }} viewMode={viewMode} />
 
         <StructureRecentSection
           title="Recently Created Branches"
@@ -478,10 +329,9 @@ export function BranchPage({
             </div>
           </div>
         </StructureRecentSection>
-        <StructureOverviewStrength items={overviewItems} title="Branch Strength" description="Available employee distribution by branch." valueLabel="Employees" viewMode={viewMode} />
+        <StructureOverviewStrength items={overviewItems} title="Branch Strength" description="Available employee distribution by branch." valueLabel="Employees" total={currentCount(branches.flatMap(item => item.employeeIds))} viewMode={viewMode} />
       </div>
 
-      <BranchFormDialog open={formOpen} branch={editingBranch} branches={branches} onOpenChange={setFormOpen} onSave={saveBranch} />
       <AddEmployeesDialog
         branch={assigningBranch}
         branches={branches}
@@ -581,26 +431,17 @@ export function BranchManageEmployeesPage({ branchId, branches, onChange, onBack
 }) {
   const branch = branches.find(item => item.id === branchId);
   if (!branch) return <BranchNotFound onBack={onBack} />;
-  const assignedElsewhere = assignedToOtherBranches(branches, branch.id);
   return (
     <EmployeeAssignmentPage
       key={branch.id}
       unitName={branch.name}
       unitKind="branch"
-      employees={BRANCH_EMPLOYEES.map(employee => {
-        const otherBranch = assignedElsewhere.get(employee.id);
-        return {
-          id: employee.id,
-          name: `${employee.firstName} ${employee.lastName}`,
-          detail: `${employee.email} · ${employee.jobRole}`,
-          lockedReason: otherBranch ? `Assigned to ${otherBranch}` : undefined,
-        };
-      })}
-      initialIds={branch.employeeIds}
+      initialIds={branch.employeeIds.map(Number)}
+      note={membershipNote(branches, branch.id)}
       saveLabel="Save Employees"
       onSave={employeeIds => {
-        onChange(branches.map(item => item.id === branch.id ? { ...item, employeeIds: [...new Set(employeeIds)] } : item));
-        toast.success("Branch employees updated.");
+        onChange(assignExclusively(branches, { ...branch, employeeIds: [...new Set(employeeIds.map(String))] }));
+        toast.success("Branch employees saved.");
         onBack();
       }}
       onBack={onBack}
@@ -643,6 +484,7 @@ export function BranchDetailsPage({
 }) {
   const branch = branches.find(item => item.id === branchId);
   const [search, setSearch] = useState("");
+  const [membersView, setMembersView] = useStructureView("notchhr-branch-members-view");
   const [removingEmployee, setRemovingEmployee] = useState<BranchEmployee | null>(null);
   const [transferringEmployee, setTransferringEmployee] = useState<BranchEmployee | null>(null);
   const isMobile = viewMode === "mobile";
@@ -657,9 +499,18 @@ export function BranchDetailsPage({
       || employee.jobRole.toLowerCase().includes(query);
   });
   const updateBranchEmployees = (employeeIds: string[]) => {
-    onChange(branches.map(item => item.id === branch.id ? { ...item, employeeIds: [...new Set(employeeIds)] } : item));
+    onChange(assignExclusively(branches, { ...branch, employeeIds: [...new Set(employeeIds)] }));
   };
 
+  const memberActions = (employee: (typeof filtered)[number]) => (
+    <DropdownMenu>
+                        <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-8" aria-label={`Actions for ${employee.firstName} ${employee.lastName}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setTransferringEmployee(employee)}><ArrowRightLeft /> Transfer</DropdownMenuItem>
+                          <DropdownMenuItem variant="destructive" onSelect={() => setRemovingEmployee(employee)}><UserMinus /> Remove</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+  );
   return (
     <div className="h-full min-h-0 flex flex-col font-['Poppins']" style={{ background: C.bg }}>
       <div className={`flex-shrink-0 ${isMobile ? "px-3" : "px-6"} py-2`} style={{ background: C.white, borderBottom: "1px solid var(--c-border-solid)" }}>
@@ -673,8 +524,9 @@ export function BranchDetailsPage({
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>
             <div className="text-[18px] font-bold" style={{ color: C.tertiary400 }}>{branch.name}</div>
-            <div className="flex items-center gap-3 mt-1 text-[10px]" style={{ color: C.tertiary400 }}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[10px]" style={{ color: C.tertiary400 }}>
               <span className="flex items-center gap-1"><Users className="size-3" /> {activeCount(employees.map(employee => employee.id))} active employees{employees.length > activeCount(employees.map(employee => employee.id)) ? ` · ${employees.length - activeCount(employees.map(employee => employee.id))} inactive` : ""}</span>
+              <span className="flex items-center gap-1"><UserRound className="size-3" /> Head of Branch: <strong className="font-semibold">{structureHeadName(branch)}</strong></span>
               <span className="flex items-center gap-1"><CalendarDays className="size-3" /> Added {branch.dateAdded}</span>
             </div>
           </div>
@@ -687,10 +539,13 @@ export function BranchDetailsPage({
               <div className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>Employee List</div>
               <p className="text-[9px] mt-0.5" style={{ color: C.tertiary400 }}>Employees currently assigned to this branch.</p>
             </div>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5" style={{ color: C.tertiary400 }} />
-              <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search employees" className="h-8 pl-9 pr-8 text-xs w-full sm:w-64" />
-              {search && <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 size-6" onClick={() => setSearch("")}><X className="size-3" /></Button>}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5" style={{ color: C.tertiary400 }} />
+                <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search employees" className="h-8 pl-9 pr-8 text-xs w-full sm:w-64" />
+                {search && <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 size-6" onClick={() => setSearch("")}><X className="size-3" /></Button>}
+              </div>
+              <StructureViewToggle value={membersView} onChange={setMembersView} label="Employee list view" />
             </div>
           </div>
           {filtered.length === 0 ? (
@@ -699,41 +554,44 @@ export function BranchDetailsPage({
                 <Users className="size-5" style={{ color: C.purple }} />
               </div>
               <div className="text-[12px] font-semibold mt-3">{search ? "No employees found" : "No employees assigned"}</div>
-              <p className="text-[10px] mt-1" style={{ color: C.tertiary400 }}>{search ? "Try a different search." : "Use Manage Employees to assign employees to this branch."}</p>
+              <p className="text-[10px] mt-1" style={{ color: C.tertiary400 }}>{search ? "Try a different search." : "Click Manage Employees to add people to this branch."}</p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-12 px-4 text-[10px]">#</TableHead>
-                  <TableHead className="text-[10px]">First Name</TableHead>
-                  <TableHead className="text-[10px]">Last Name</TableHead>
-                  <TableHead className="text-[10px]">Employee Email</TableHead>
-                  <TableHead className="text-[10px]">Job Role</TableHead>
-                  <TableHead className="px-4 text-[10px] text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((employee, index) => (
-                  <TableRow key={employee.id} tabIndex={0} role="link" onClick={() => onViewEmployee?.({ name: `${employee.firstName} ${employee.lastName}`, email: employee.email, jobRole: employee.jobRole, branch: branch.name })} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onViewEmployee?.({ name: `${employee.firstName} ${employee.lastName}`, email: employee.email, jobRole: employee.jobRole, branch: branch.name }); } }} className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-                    <TableCell className="px-4 text-[10px]">{index + 1}</TableCell>
-                    <TableCell className="text-[10px] font-semibold">{employee.firstName}</TableCell>
-                    <TableCell className="text-[10px]">{employee.lastName}</TableCell>
-                    <TableCell className="text-[10px] max-w-72 truncate" title={employee.email}>{employee.email}</TableCell>
-                    <TableCell className="text-[10px]">{employee.jobRole}</TableCell>
-                    <TableCell className="px-4 text-right" onClick={event => event.stopPropagation()}>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-8"><MoreHorizontal /></Button></DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => setTransferringEmployee(employee)}><ArrowRightLeft /> Transfer</DropdownMenuItem>
-                          <DropdownMenuItem variant="destructive" onSelect={() => setRemovingEmployee(employee)}><UserMinus /> Remove</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+            membersView === "grid" ? (
+              <StructureMemberGrid
+                items={filtered}
+                member={employee => ({ name: `${employee.firstName} ${employee.lastName}`, email: employee.email, jobRole: employee.jobRole })}
+                onOpen={employee => onViewEmployee?.({ name: `${employee.firstName} ${employee.lastName}`, email: employee.email, jobRole: employee.jobRole, branch: branch.name })}
+                renderActions={memberActions}
+                viewMode={viewMode}
+                label="Employee cards"
+              />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-12 px-4 text-[10px]">#</TableHead>
+                    <TableHead className="text-[10px]">First Name</TableHead>
+                    <TableHead className="text-[10px]">Last Name</TableHead>
+                    <TableHead className="text-[10px]">Employee Email</TableHead>
+                    <TableHead className="text-[10px]">Job Role</TableHead>
+                    <TableHead className="px-4 text-[10px] text-right">Action</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((employee, index) => (
+                    <TableRow key={employee.id} tabIndex={0} role="link" onClick={() => onViewEmployee?.({ name: `${employee.firstName} ${employee.lastName}`, email: employee.email, jobRole: employee.jobRole, branch: branch.name })} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onViewEmployee?.({ name: `${employee.firstName} ${employee.lastName}`, email: employee.email, jobRole: employee.jobRole, branch: branch.name }); } }} className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                      <TableCell className="px-4 text-[10px]">{index + 1}</TableCell>
+                      <TableCell className="text-[10px] font-semibold">{employee.firstName}</TableCell>
+                      <TableCell className="text-[10px]">{employee.lastName}</TableCell>
+                      <TableCell className="text-[10px] max-w-72 truncate" title={employee.email}>{employee.email}</TableCell>
+                      <TableCell className="text-[10px]">{employee.jobRole}</TableCell>
+                      <TableCell className="px-4 text-right" onClick={event => event.stopPropagation()}>{memberActions(employee)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )
           )}
         </section>
       </div>

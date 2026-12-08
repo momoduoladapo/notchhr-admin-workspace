@@ -50,19 +50,28 @@ const LAST_12 = Array.from({ length: 12 }, (_, index) => {
 });
 export const SPARK_LABELS = LAST_12.map(month => month.label);
 const monthly = (count: (month: (typeof LAST_12)[number]) => number) => LAST_12.map(count);
-const headcount = monthly(month => headcountOn(month.to).length);
-const active = monthly(month => headcountOn(month.to).filter(employee => statusOn(employee, month.to) === "Active").length);
-const departments = monthly(month => new Set(headcountOn(month.to).map(employee => employee.department)).size);
-const hires = monthly(month => ALL_EMPLOYEES.filter(employee => joinedBetween(employee, month.from, month.to)).length);
-const exits = monthly(month => ALL_EMPLOYEES.filter(employee => leftBetween(employee, month.from, month.to)).length);
 const delta = (series: number[], back = 1) => series[11] - series[11 - back];
-export const DASHBOARD_KPIS = [
+/** Who was Active on a date. Pass the session-aware `statusWithChanges` from employeeStore for live figures. */
+export type StatusOnDate = (employee: Employee, date: string) => "Active" | "Inactive";
+/**
+ * The five Dashboard KPIs, counted from the employee records passed in (current and former).
+ * Total Employees = everyone on record (still employed, active or inactive); Active Employees =
+ * those whose status on that date is Active; people who have left are in neither.
+ */
+export function dashboardKpis(people: readonly Employee[] = ALL_EMPLOYEES, status: StatusOnDate = statusOn) {
+const headcount = monthly(month => headcountOn(month.to, people).length);
+const active = monthly(month => headcountOn(month.to, people).filter(employee => status(employee, month.to) === "Active").length);
+const departments = monthly(month => new Set(headcountOn(month.to, people).map(employee => employee.department).filter(Boolean)).size);
+const hires = monthly(month => people.filter(employee => joinedBetween(employee, month.from, month.to)).length);
+const exits = monthly(month => people.filter(employee => leftBetween(employee, month.from, month.to)).length);
+return [
   { label: "Total Employees", value: headcount[11], trend: signed(changePercent(headcount[11], headcount[10]), "%"), compare: "vs last month", good: delta(headcount) >= 0, spark: headcount, unit: "employees" },
   { label: "Active Employees", value: active[11], trend: signed(changePercent(active[11], active[10]), "%"), compare: "vs last month", good: delta(active) >= 0, spark: active, unit: "active" },
   { label: "Total Departments", value: departments[11], trend: delta(departments, 3) ? signed(delta(departments, 3)) : "No change", compare: "this quarter", good: true, spark: departments, unit: "departments" },
   { label: "New Hires", value: hires[11], trend: signed(delta(hires)) || "0", compare: "vs last month", good: delta(hires) >= 0, spark: hires, unit: "new hires" },
   { label: "Exits", value: exits[11], trend: signed(delta(exits)) || "0", compare: "vs last month", good: delta(exits) <= 0, spark: exits, unit: "exits" },
 ];
+}
 
 // ─── Workforce cards ──────────────────────────────────────────────────────────
 export function growthData(period: DashboardPeriod) {
@@ -80,8 +89,8 @@ const countBy = (people: readonly Employee[], valueOf: (employee: Employee) => s
   people.forEach(employee => counts.set(valueOf(employee), (counts.get(valueOf(employee)) ?? 0) + 1));
   return [...counts.entries()].sort((a, b) => b[1] - a[1]);
 };
-export function departmentData(period: DashboardPeriod) {
-  const people = headcountOn(period.to);
+export function departmentData(period: DashboardPeriod, records: readonly Employee[] = ALL_EMPLOYEES) {
+  const people = headcountOn(period.to, records);
   const all = countBy(people, employee => employee.department);
   const rest = all.slice(5);
   return {
@@ -99,8 +108,8 @@ const ageBand = (employee: Employee, date: string) => {
   const age = Number(date.slice(0, 4)) - Number(employee.dateOfBirth.slice(0, 4)) - (date.slice(5) < employee.dateOfBirth.slice(5) ? 1 : 0);
   return AGE_BANDS[age <= 25 ? 0 : age <= 35 ? 1 : age <= 45 ? 2 : 3];
 };
-export function demographicData(period: DashboardPeriod, key: DemographicKey) {
-  const people = headcountOn(period.to);
+export function demographicData(period: DashboardPeriod, key: DemographicKey, records: readonly Employee[] = ALL_EMPLOYEES) {
+  const people = headcountOn(period.to, records);
   const entries = key === "gender" ? countBy(people, employee => employee.gender)
     : key === "location" ? countBy(people, employee => employee.branch)
       : key === "employment" ? countBy(people, employee => employee.category)

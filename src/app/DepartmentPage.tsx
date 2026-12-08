@@ -9,13 +9,15 @@ import { Input } from "./components/ui/input";
 import { Checkbox } from "./components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./components/ui/table";
-import { C, S, type ViewMode } from "./tokens";
+import { C, KPI_CARD_RADIUS, S, type ViewMode } from "./tokens";
 import type { DepartmentRecord } from "./departments";
-import { StructureRecentCard, StructureRecentGrid, StructureRecentSection } from "./StructureOverviewSections";
+import { KpiCardLabel, StructureRecentCard, StructureRecentGrid, StructureRecentSection, StructureMemberGrid, StructureViewToggle, useStructureView } from "./StructureOverviewSections";
 import { EMPLOYEES } from "./AllEmployeesPage";
 import { EmployeeAssignmentPage } from "./ManageEmployeesPage";
+import { EmployeePickerDialog } from "./EmployeePicker";
+import { assignDepartmentEmployees, departmentNote } from "./departments";
 import { AddDepartmentPage } from "./AddDepartmentPage";
-import { activeCount, useEmployeeChanges } from "./employeeStore";
+import { activeCount, currentCount, useEmployeeChanges } from "./employeeStore";
 import type { EmployeeProfileReference } from "./employeeProfileNavigation";
 import { toast } from "./lib/toast";
 
@@ -67,14 +69,15 @@ export function DepartmentPage({
     return (
       <AddDepartmentPage departments={departments} initial={editingDepartment} viewMode={viewMode} navigationControl={navigationControl} horizontalNavigation={horizontalNavigation}
         onCancel={() => setEditingDepartment(null)}
-        onCreate={updated => { onChange(departments.map(item => item.id === updated.id ? updated : item)); setEditingDepartment(null); }} />
+        onCreate={updated => { onChange(assignDepartmentEmployees(departments.map(item => item.id === updated.id ? updated : item), updated.id, updated.employeeIds ?? [])); setEditingDepartment(null); }} />
     );
   }
   const isMobile = viewMode === "mobile";
   // Headcounts count active employees only.
   const activeIn = (department: DepartmentRecord) => activeCount(getDepartmentEmployeeIds(department));
   const statColumns = isMobile ? "repeat(2, minmax(0, 1fr))" : viewMode === "tablet" ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))";
-  const representedEmployees = activeCount(departments.flatMap(getDepartmentEmployeeIds));
+  const representedEmployees = currentCount(departments.flatMap(getDepartmentEmployeeIds));
+  const activeEmployees = activeCount(departments.flatMap(getDepartmentEmployeeIds));
   const assignedDepartments = departments.filter(department => activeIn(department) > 0);
   const emptyDepartments = departments.filter(department => activeIn(department) === 0);
   const strengthDepartments = [...assignedDepartments]
@@ -83,10 +86,10 @@ export function DepartmentPage({
   const largestDepartment = Math.max(...strengthDepartments.map(activeIn), 1);
   const barColors = [C.purple, C.magenta, C.purple300, C.tertiary400, C.tertiary, C.purple200];
   const departmentStats = [
-    { label: "Total Employees", value: String(representedEmployees), icon: User, background: C.purple100, color: C.purple },
-    { label: "Total Departments", value: String(departments.length), icon: Briefcase, background: S.info50, color: S.info },
-    { label: "Departments (Assigned Employees)", value: String(assignedDepartments.length), icon: CheckCircle2, background: S.success50, color: S.success },
-    { label: "Departments (No Employee)", value: String(emptyDepartments.length), icon: UserX, background: S.error50, color: S.error },
+    { label: "Active Employees", value: String(activeEmployees), icon: User, background: C.purple100, color: C.purple, info: "People in your departments who are active at work." },
+    { label: "Total Departments", value: String(departments.length), icon: Briefcase, background: S.info50, color: S.info, info: "The number of departments you have set up." },
+    { label: "Departments (Assigned Employees)", value: String(assignedDepartments.length), icon: CheckCircle2, background: S.success50, color: S.success, info: "Departments with at least one person who is active at work." },
+    { label: "Departments (No Employee)", value: String(emptyDepartments.length), icon: UserX, background: S.error50, color: S.error, info: "Departments with nobody active at work. Some may still have inactive people." },
   ];
   const featuredDepartmentIds = new Set([
     "intellectual-property",
@@ -166,17 +169,16 @@ export function DepartmentPage({
           </Button>
         </div>
 
-        <section className="rounded-2xl border border-border p-3 mb-4" style={{ background: C.white }}>
-          <div className="text-[12px] font-bold mb-3" style={{ color: C.tertiary400 }}>Overall</div>
-          <div className="grid gap-2.5" style={{ gridTemplateColumns: statColumns }}>
+        <section className="mb-4" aria-label="Overall">
+          <div className="grid gap-1.5" style={{ gridTemplateColumns: statColumns }}>
             {departmentStats.map(stat => (
-              <div key={stat.label} className="rounded-xl border border-border p-3 flex items-center gap-3" style={{ background: C.tertiary50 }}>
+              <div key={stat.label} className={`relative flex min-w-0 items-center gap-3 ${KPI_CARD_RADIUS.inner} border bg-white p-3`} style={{ borderColor: "var(--c-border-solid)" }}>
                 <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: stat.background }}>
                   <stat.icon size={16} style={{ color: stat.color }} />
                 </div>
                 <div className="min-w-0">
                   <div className="text-[18px] font-bold leading-none mb-1.5" style={{ color: C.tertiary400 }}>{stat.value}</div>
-                  <div className="text-[9px] font-medium leading-snug" style={{ color: C.tertiary400 }}>{stat.label}</div>
+                  <KpiCardLabel label={stat.label} info={stat.info} />
                 </div>
               </div>
             ))}
@@ -287,21 +289,18 @@ export function DepartmentPage({
           </div>
         </section>
       </div>
-      <Dialog open={Boolean(assigningDepartment)} onOpenChange={open => { if (!open) setAssigningDepartment(null); }}>
-        <DialogContent className="bg-white font-['Poppins'] sm:max-w-md">
-          <DialogHeader><DialogTitle>Add Employee</DialogTitle><DialogDescription>Add one employee to {assigningDepartment?.name} using realistic prototype data.</DialogDescription></DialogHeader>
-          <div className="rounded-xl border border-border p-3 text-[11px]">Amina Bello · {EMPLOYEES.find(employee => employee.firstName === "Amina" && employee.lastName === "Bello")?.jobRole}</div>
-          <DialogFooter><Button type="button" variant="outline" onClick={() => setAssigningDepartment(null)}>Cancel</Button><Button type="button" onClick={() => {
-            // Moving one person between departments keeps the overall headcount unchanged.
-            const amina = EMPLOYEES.find(employee => employee.firstName === "Amina" && employee.lastName === "Bello");
-            if (assigningDepartment && amina) onChange(departments.map(item => {
-              const others = getDepartmentEmployeeIds(item).filter(id => id !== amina.id);
-              return departmentWithEmployees(item, item.id === assigningDepartment.id ? [...others, amina.id] : others);
-            }));
-            setAssigningDepartment(null);
-          }}>Add Employee</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <EmployeePickerDialog
+        open={Boolean(assigningDepartment)}
+        onOpenChange={open => { if (!open) setAssigningDepartment(null); }}
+        initialIds={assigningDepartment ? getDepartmentEmployeeIds(assigningDepartment) : []}
+        unitKind="department"
+        unitLabel={assigningDepartment?.name ?? "this department"}
+        note={departmentNote(departments, assigningDepartment?.id)}
+        onConfirm={employeeIds => {
+          if (assigningDepartment) onChange(assignDepartmentEmployees(departments, assigningDepartment.id, employeeIds));
+          toast.success("Department employees saved.");
+        }}
+      />
       <AlertDialog open={Boolean(deletingDepartment)} onOpenChange={open => { if (!open) setDeletingDepartment(null); }}>
         <AlertDialogContent className="bg-white font-['Poppins']">
           <AlertDialogHeader><AlertDialogTitle>Delete Department?</AlertDialogTitle><AlertDialogDescription>Delete {deletingDepartment?.name}? Employee records will remain available.</AlertDialogDescription></AlertDialogHeader>
@@ -342,15 +341,11 @@ export function DepartmentManageEmployeesPage({ departmentId, departments, onCha
       key={department.id}
       unitName={department.name}
       unitKind="department"
-      employees={EMPLOYEES.map(employee => ({
-        id: employee.id,
-        name: `${employee.firstName} ${employee.lastName}`,
-        detail: `${employee.email} · ${employee.jobRole || "No job role"}`,
-      }))}
       initialIds={getDepartmentEmployeeIds(department)}
+      note={departmentNote(departments, department.id)}
       saveLabel="Save Assignments"
       onSave={employeeIds => {
-        onChange(departments.map(item => item.id === department.id ? departmentWithEmployees(item, employeeIds) : item));
+        onChange(assignDepartmentEmployees(departments, department.id, employeeIds));
         toast.success("Department employees updated.");
         onBack();
       }}
@@ -443,6 +438,7 @@ export function DepartmentDetailsPage({
 }) {
   const department = departments.find(item => item.id === departmentId);
   const [search, setSearch] = useState("");
+  const [membersView, setMembersView] = useStructureView("notchhr-department-members-view");
   const [removingEmployee, setRemovingEmployee] = useState<DepartmentEmployee | null>(null);
   const [transferringEmployee, setTransferringEmployee] = useState<DepartmentEmployee | null>(null);
   const [editing, setEditing] = useState(false);
@@ -453,7 +449,7 @@ export function DepartmentDetailsPage({
     return (
       <AddDepartmentPage departments={departments} initial={department} viewMode={viewMode} navigationControl={navigationControl} horizontalNavigation={horizontalNavigation} onViewEmployee={onViewEmployee}
         onCancel={() => setEditing(false)}
-        onCreate={updated => { onChange(departments.map(item => item.id === updated.id ? updated : item)); setEditing(false); }} />
+        onCreate={updated => { onChange(assignDepartmentEmployees(departments.map(item => item.id === updated.id ? updated : item), updated.id, updated.employeeIds ?? [])); setEditing(false); }} />
     );
   }
   const employeeIds = getDepartmentEmployeeIds(department);
@@ -473,6 +469,15 @@ export function DepartmentDetailsPage({
     ? new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(new Date(department.createdAt))
     : "Not recorded";
 
+  const memberActions = (employee: (typeof filtered)[number]) => (
+    <DropdownMenu>
+                        <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-8" aria-label={`Actions for ${employee.firstName} ${employee.lastName}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="bg-white">
+                          <DropdownMenuItem onSelect={() => setTransferringEmployee(employee)}><ArrowRightLeft /> Transfer</DropdownMenuItem>
+                          <DropdownMenuItem variant="destructive" onSelect={() => setRemovingEmployee(employee)}><UserMinus /> Remove</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+  );
   return (
     <div className="flex h-full min-h-0 flex-col font-['Poppins']" style={{ background: C.bg }}>
       <div className={`flex-shrink-0 ${isMobile ? "px-3" : "px-6"} py-2`} style={{ background: C.white, borderBottom: "1px solid var(--c-border-solid)" }}>
@@ -504,51 +509,57 @@ export function DepartmentDetailsPage({
               <div className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>Employee List</div>
               <p className="mt-0.5 text-[9px]" style={{ color: C.tertiary400 }}>Employees currently assigned to this department.</p>
             </div>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2" style={{ color: C.tertiary400 }} />
-              <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search employees" className="h-8 w-full pl-9 pr-8 text-xs sm:w-64" />
-              {search && <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 size-6 -translate-y-1/2" onClick={() => setSearch("")}><X className="size-3" /></Button>}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2" style={{ color: C.tertiary400 }} />
+                <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search employees" className="h-8 w-full pl-9 pr-8 text-xs sm:w-64" />
+                {search && <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 size-6 -translate-y-1/2" onClick={() => setSearch("")}><X className="size-3" /></Button>}
+              </div>
+              <StructureViewToggle value={membersView} onChange={setMembersView} label="Employee list view" />
             </div>
           </div>
           {filtered.length === 0 ? (
             <div className="px-4 py-14 text-center">
               <div className="mx-auto flex size-12 items-center justify-center rounded-2xl" style={{ background: C.purple100 }}><Users className="size-5" style={{ color: C.purple }} /></div>
               <div className="mt-3 text-[12px] font-semibold">{search ? "No employees found" : "No employees assigned"}</div>
-              <p className="mt-1 text-[10px]" style={{ color: C.tertiary400 }}>{search ? "Try a different search." : "Use Manage Employees to assign employees to this department."}</p>
+              <p className="mt-1 text-[10px]" style={{ color: C.tertiary400 }}>{search ? "Try a different search." : "Click Manage Employees to add people to this department."}</p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-12 px-4 text-[10px]">#</TableHead>
-                  <TableHead className="text-[10px]">First Name</TableHead>
-                  <TableHead className="text-[10px]">Last Name</TableHead>
-                  <TableHead className="text-[10px]">Employee Email</TableHead>
-                  <TableHead className="text-[10px]">Job Role</TableHead>
-                  <TableHead className="px-4 text-right text-[10px]">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((employee, index) => (
-                  <TableRow key={employee.id} tabIndex={0} role="link" onClick={() => onViewEmployee?.({ name: `${employee.firstName} ${employee.lastName}`, email: employee.email, jobRole: employee.jobRole, department: department.name })} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onViewEmployee?.({ name: `${employee.firstName} ${employee.lastName}`, email: employee.email, jobRole: employee.jobRole, department: department.name }); } }} className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-                    <TableCell className="px-4 text-[10px]">{index + 1}</TableCell>
-                    <TableCell className="text-[10px] font-semibold">{employee.firstName}</TableCell>
-                    <TableCell className="text-[10px]">{employee.lastName}</TableCell>
-                    <TableCell className="max-w-72 truncate text-[10px]" title={employee.email}>{employee.email}</TableCell>
-                    <TableCell className="text-[10px]">{employee.jobRole}</TableCell>
-                    <TableCell className="px-4 text-right" onClick={event => event.stopPropagation()}>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-8"><MoreHorizontal /></Button></DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="bg-white">
-                          <DropdownMenuItem onSelect={() => setTransferringEmployee(employee)}><ArrowRightLeft /> Transfer</DropdownMenuItem>
-                          <DropdownMenuItem variant="destructive" onSelect={() => setRemovingEmployee(employee)}><UserMinus /> Remove</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+            membersView === "grid" ? (
+              <StructureMemberGrid
+                items={filtered}
+                member={employee => ({ name: `${employee.firstName} ${employee.lastName}`, email: employee.email, jobRole: employee.jobRole })}
+                onOpen={employee => onViewEmployee?.({ name: `${employee.firstName} ${employee.lastName}`, email: employee.email, jobRole: employee.jobRole, department: department.name })}
+                renderActions={memberActions}
+                viewMode={viewMode}
+                label="Employee cards"
+              />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-12 px-4 text-[10px]">#</TableHead>
+                    <TableHead className="text-[10px]">First Name</TableHead>
+                    <TableHead className="text-[10px]">Last Name</TableHead>
+                    <TableHead className="text-[10px]">Employee Email</TableHead>
+                    <TableHead className="text-[10px]">Job Role</TableHead>
+                    <TableHead className="px-4 text-right text-[10px]">Action</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((employee, index) => (
+                    <TableRow key={employee.id} tabIndex={0} role="link" onClick={() => onViewEmployee?.({ name: `${employee.firstName} ${employee.lastName}`, email: employee.email, jobRole: employee.jobRole, department: department.name })} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onViewEmployee?.({ name: `${employee.firstName} ${employee.lastName}`, email: employee.email, jobRole: employee.jobRole, department: department.name }); } }} className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                      <TableCell className="px-4 text-[10px]">{index + 1}</TableCell>
+                      <TableCell className="text-[10px] font-semibold">{employee.firstName}</TableCell>
+                      <TableCell className="text-[10px]">{employee.lastName}</TableCell>
+                      <TableCell className="max-w-72 truncate text-[10px]" title={employee.email}>{employee.email}</TableCell>
+                      <TableCell className="text-[10px]">{employee.jobRole}</TableCell>
+                      <TableCell className="px-4 text-right" onClick={event => event.stopPropagation()}>{memberActions(employee)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )
           )}
         </section>
       </div>

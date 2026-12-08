@@ -124,10 +124,10 @@ export function ShiftPlanner({ viewMode }: { viewMode: ViewMode }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <KpiGrid count={4}>
-        <Kpi label="Employees in view" icon={KpiUsers} value={scope.length} sub={`${stats.unassigned} without a shift assigned`} info="People in the selected departments, branches and employment types who work during this week." />
-        <Kpi label="Planned shifts" icon={KpiCalendarClock} value={stats.shifts} sub={futureDates.length ? `From ${formatShortDate(futureDates[0])}, not counting leave and holidays` : "This week has already happened"} info="Shifts still to come this week. Days that have already happened are not counted." />
-        <Kpi label="Planned working hours" icon={KpiTimer} value={formatDuration(stats.minutes)} sub="Shift length minus unpaid breaks" info="Total hours people are planned to work this week, excluding unpaid breaks." />
-        <Kpi label="Problems this week" icon={KpiAlertTriangle} value={conflicts.length} sub={conflictTypes.length ? [...new Set(conflictTypes.map(t => CONFLICT_TITLE[t]))].join(" · ") : "None found"} info="Schedule problems such as overlapping shifts, shifts during leave, no rest day, or no shift assigned. They are listed below." />
+        <Kpi label="Employees in view" icon={KpiUsers} value={scope.length} sub={`${stats.unassigned} without a shift assigned`} info="People who work this week, in the teams and offices you picked." />
+        <Kpi label="Planned shifts" icon={KpiCalendarClock} value={stats.shifts} sub={futureDates.length ? `From ${formatShortDate(futureDates[0])}, not counting leave and holidays` : "This week has already happened"} info="Shifts still to come this week. Past days are not counted." />
+        <Kpi label="Planned working hours" icon={KpiTimer} value={formatDuration(stats.minutes)} sub="Shift length minus unpaid breaks" info="All the hours people should work this week, without unpaid breaks." />
+        <Kpi label="Problems this week" icon={KpiAlertTriangle} value={conflicts.length} sub={conflictTypes.length ? [...new Set(conflictTypes.map(t => CONFLICT_TITLE[t]))].join(" · ") : "None found"} info="Problems in the plan, like two shifts at once, a shift during leave, or no day off. See the list below." />
       </KpiGrid>
       <Card padded={false}>
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border p-3">

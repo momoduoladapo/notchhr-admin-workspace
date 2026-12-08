@@ -8,7 +8,7 @@ import { EmployeeAvatar } from "../../components/EmployeeAvatar";
 import { InfoTip } from "../../components/InfoTip";
 import { DARK_TOOLTIP } from "../../components/interactionTheme";
 import { Button } from "../../components/ui/button";
-import { C, S, type ViewMode } from "../../tokens";
+import { C, KPI_CARD_RADIUS, S, type KpiSurface, type ViewMode } from "../../tokens";
 import type { ConceptEmployee, DayStatus, Severity } from "../data/types";
 
 // The Employee Overview uses the sidebar menu-item colour for its text, headings and figures.
@@ -79,13 +79,13 @@ export function SectionHeader({ title, description, action, info }: { title: str
 }
 
 /** The Employee Overview KPI card, unchanged in dimensions, typography and treatment. */
-export function Kpi({ label, value, sub, onClick, icon: Icon = Gauge, info }: { label: string; value: string | number; sub?: React.ReactNode; onClick?: () => void; tone?: string; icon?: React.ElementType; info?: React.ReactNode }) {
+export function Kpi({ label, value, sub, onClick, icon: Icon = Gauge, info, surface = "inner" }: { label: string; value: string | number; sub?: React.ReactNode; onClick?: () => void; tone?: string; surface?: KpiSurface; icon?: React.ElementType; info?: React.ReactNode }) {
   const viewMode = useContext(ViewModeContext);
   const words = label.split(" ");
   const display = typeof value === "number" ? value.toLocaleString() : value;
   return (
-    <div className={`relative h-full min-h-28 min-w-0 rounded-[4px] border border-border bg-white transition-colors hover:border-primary/30 ${viewMode === "desktop" ? "p-2" : "p-3"}`}>
-      {onClick && <button type="button" className="absolute inset-0 cursor-pointer rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={onClick} aria-label={`${label}: ${display}. Open the records behind this figure`} />}
+    <div className={`relative h-full min-h-28 min-w-0 ${KPI_CARD_RADIUS[surface]} border border-border bg-white transition-colors hover:border-primary/30 ${viewMode === "desktop" ? "p-2" : "p-3"}`}>
+      {onClick && <button type="button" className={`absolute inset-0 cursor-pointer ${KPI_CARD_RADIUS[surface]} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`} onClick={onClick} aria-label={`${label}: ${display}. Open the records behind this figure`} />}
       <span className="pointer-events-none flex h-full w-full min-w-0 flex-col justify-between gap-1">
         <span className="block min-h-7 text-[11px] font-semibold leading-tight" style={{ color: TEXT }}>
           {words.slice(0, -1).join(" ")}{" "}

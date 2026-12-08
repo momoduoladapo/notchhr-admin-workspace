@@ -13,6 +13,8 @@ export type BranchRecord = {
   name: string;
   dateAdded: string;
   employeeIds: string[];
+  /** The employee who leads it (the Head of …). Unset means not assigned. */
+  headId?: string;
 };
 
 // Structure pages (branch, division, team, business unit) list the same people as the directory.

@@ -182,12 +182,12 @@ export function Overview({ viewMode }: { viewMode: ViewMode }) {
       {/* 1. Today */}
       <section aria-label="Today">
         <SectionHeader title={`Today, ${formatDate(DEMO_DATE, true)} at ${formatClock(NOW_MINUTES)}`}
-          info={<>Expected today {today.expected} = Clocked in {today.clockedIn} + Not yet clocked in {today.notClockedIn} + Not yet due {today.notYetDue}. People on leave, rest days, holidays and staff without a shift are not expected. Select a figure to see the people behind it.</>} />
+          info={<>{today.expected} people should work today: {today.clockedIn} are in, {today.notClockedIn} are not in yet, {today.notYetDue} start later. People on leave or a day off are not counted. Click a number to see who.</>} />
         <KpiGrid count={4}>
-          <Kpi label="Expected today" value={today.expected} sub="Scheduled to work today" icon={Users} info="Everyone with a shift today, excluding approved leave, rest days and holidays." onClick={() => toRegister(statusDrill(ALL, "Expected today"), DEMO_DATE)} />
-          <Kpi label="Clocked in" value={today.clockedIn} sub={`${today.workingNow} currently clocked in`} icon={LogIn} info="People who have clocked in today, on time or late." onClick={() => toRegister({ label: "Clocked in today", statuses: ["On time", "Late"] }, DEMO_DATE)} />
-          <Kpi label="Late arrivals" value={today.late} sub="Clocked in after the grace period" icon={Clock} info="People who clocked in after their shift start plus the grace period." onClick={() => toRegister(statusDrill("Late", "Late arrivals today"), DEMO_DATE)} />
-          <Kpi label="Not yet clocked in" value={today.notClockedIn} sub={`Shift has started · ${today.notYetDue} more not yet due`} icon={AlertTriangle} info="People whose shift started (plus the grace period) who have not clocked in yet." onClick={() => toRegister(statusDrill("Not clocked in", "Not yet clocked in today"), DEMO_DATE)} />
+          <Kpi surface="overview" label="Expected today" value={today.expected} sub="Scheduled to work today" icon={Users} info="Everyone who should work today. People on leave or a day off are not counted." onClick={() => toRegister(statusDrill(ALL, "Expected today"), DEMO_DATE)} />
+          <Kpi surface="overview" label="Clocked in" value={today.clockedIn} sub={`${today.workingNow} currently clocked in`} icon={LogIn} info="People who have clocked in today, on time or late." onClick={() => toRegister({ label: "Clocked in today", statuses: ["On time", "Late"] }, DEMO_DATE)} />
+          <Kpi surface="overview" label="Late arrivals" value={today.late} sub="Came in after the extra minutes allowed" icon={Clock} info="People who clocked in after their start time and the few extra minutes allowed." onClick={() => toRegister(statusDrill("Late", "Late arrivals today"), DEMO_DATE)} />
+          <Kpi surface="overview" label="Not yet clocked in" value={today.notClockedIn} sub={`Shift has started · ${today.notYetDue} more not yet due`} icon={AlertTriangle} info="People whose shift has started who have not clocked in yet." onClick={() => toRegister(statusDrill("Not clocked in", "Not yet clocked in today"), DEMO_DATE)} />
         </KpiGrid>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button type="button" aria-expanded={breakdownOpen} aria-controls="today-breakdown" onClick={() => setBreakdownOpen(open => !open)}
@@ -280,30 +280,30 @@ export function Overview({ viewMode }: { viewMode: ViewMode }) {
 
       {/* 3. Period performance */}
       <section aria-label="Period performance">
-        <SectionHeader title={`Performance, ${periodText}`} info={<>Completed days only, up to {formatShortDate(YESTERDAY)}. Today is shown above. {compareText}</>} />
+        <SectionHeader title={`Performance, ${periodText}`} info={<>Finished days only, up to {formatShortDate(YESTERDAY)}. Today is shown above. {compareText}</>} />
         <KpiGrid count={8}>
-          <Kpi label="Attendance rate" value={formatPercent(summary.attendanceRate)} icon={UserCheck} sub={`${summary.attended.toLocaleString()} of ${summary.expected.toLocaleString()} working days`}
-            info={<>Share of scheduled working days the person turned up, on time or late. Approved leave is not counted. {delta(summary.attendanceRate, previous?.summary.attendanceRate ?? null, " points", true)}</>} />
-          <Kpi label="Punctuality rate" value={formatPercent(summary.punctualityRate)} icon={Clock} sub={`${summary.late.toLocaleString()} late arrivals`}
-            info={<>Share of attended days that started on time. {delta(summary.punctualityRate, previous?.summary.punctualityRate ?? null, " points", true)} Select to see the late arrivals.</>}
+          <Kpi surface="overview" label="Attendance rate" value={formatPercent(summary.attendanceRate)} icon={UserCheck} sub={`${summary.attended.toLocaleString()} of ${summary.expected.toLocaleString()} working days`}
+            info={<>How often people came to work when they should, on time or late. Leave does not count. {delta(summary.attendanceRate, previous?.summary.attendanceRate ?? null, " points", true)}</>} />
+          <Kpi surface="overview" label="Punctuality rate" value={formatPercent(summary.punctualityRate)} icon={Clock} sub={`${summary.late.toLocaleString()} late arrivals`}
+            info={<>How often people who came were on time. {delta(summary.punctualityRate, previous?.summary.punctualityRate ?? null, " points", true)} Click to see who was late.</>}
             onClick={() => toRegister({ label: `Late arrivals, ${periodText}`, statuses: ["Late"] })} />
-          <Kpi label="Absence rate" value={formatPercent(summary.absenceRate)} icon={UserX} sub={`${summary.absent.toLocaleString()} absences`}
-            info={<>Share of scheduled working days with no clock-in and no approved leave. {delta(summary.absenceRate, previous?.summary.absenceRate ?? null, " points", false)} Select to see the absences.</>}
+          <Kpi surface="overview" label="Absence rate" value={formatPercent(summary.absenceRate)} icon={UserX} sub={`${summary.absent.toLocaleString()} absences`}
+            info={<>How often people missed work without approved leave. {delta(summary.absenceRate, previous?.summary.absenceRate ?? null, " points", false)} Click to see who was away.</>}
             onClick={() => toRegister({ label: `Absences, ${periodText}`, statuses: ["Absent"] })} />
-          <Kpi label="Average working hours" value={summary.averageWorkedMinutes === null ? "—" : formatDuration(summary.averageWorkedMinutes)} icon={TrendingUp} sub={`${summary.completedDays.toLocaleString()} completed days`}
-            info="Average hours worked on a completed working day. Days with a missing clock-out are left out until corrected. Select to open the register."
+          <Kpi surface="overview" label="Average working hours" value={summary.averageWorkedMinutes === null ? "—" : formatDuration(summary.averageWorkedMinutes)} icon={TrendingUp} sub={`${summary.completedDays.toLocaleString()} completed days`}
+            info="The average hours people worked in a day. Days with no clock-out are left out. Click to open the register."
             onClick={() => toRegister(null)} />
-          <Kpi label="Total overtime" value={`${formatHours(summary.overtimeMinutes)} h`} icon={TimerReset} sub={`${summary.overtimeDays.toLocaleString()} days`}
-            info={`${formatDuration(summary.overtimeMinutes)} in total. Hours worked beyond the scheduled hours, counted when more than ${engine.thresholds.overtimeMinutes} minutes. Work on rest days and holidays counts in full. Select to see the days.`}
+          <Kpi surface="overview" label="Total overtime" value={`${formatHours(summary.overtimeMinutes)} h`} icon={TimerReset} sub={`${summary.overtimeDays.toLocaleString()} days`}
+            info={`${formatDuration(summary.overtimeMinutes)} in total. Extra time worked after the shift, if more than ${engine.thresholds.overtimeMinutes} minutes. Work on days off counts in full. Click to see the days.`}
             onClick={() => go("exceptions", { exceptionType: "Overtime" })} />
-          <Kpi label="Total undertime" value={`${formatHours(summary.undertimeMinutes)} h`} icon={TimerOff} sub={`${summary.undertimeDays.toLocaleString()} days`}
-            info={`${formatDuration(summary.undertimeMinutes)} in total. Hours short of the scheduled hours, counted when more than ${engine.thresholds.undertimeMinutes} minutes. Select to see the days.`}
+          <Kpi surface="overview" label="Total undertime" value={`${formatHours(summary.undertimeMinutes)} h`} icon={TimerOff} sub={`${summary.undertimeDays.toLocaleString()} days`}
+            info={`${formatDuration(summary.undertimeMinutes)} in total. Time missing from the shift, if more than ${engine.thresholds.undertimeMinutes} minutes. Click to see the days.`}
             onClick={() => go("exceptions", { exceptionType: "Undertime" })} />
-          <Kpi label="Average lateness" value={summary.averageLateMinutes === null ? "—" : `${summary.averageLateMinutes} min`} icon={Clock} sub={`${summary.late.toLocaleString()} late arrivals`}
-            info="How late people were, on average, when they arrived late. Select to see the late arrivals."
+          <Kpi surface="overview" label="Average lateness" value={summary.averageLateMinutes === null ? "—" : `${summary.averageLateMinutes} min`} icon={Clock} sub={`${summary.late.toLocaleString()} late arrivals`}
+            info="How late people usually were when they came late. Click to see who was late."
             onClick={() => toRegister({ label: `Late arrivals, ${periodText}`, statuses: ["Late"] })} />
-          <Kpi label="Unscheduled work" value={`${formatHours(summary.unscheduledWorkMinutes)} h`} icon={CalendarOff} sub={`${summary.unscheduledWorkDays} days`}
-            info="Hours worked by people who have no shift assigned. Select to see the days."
+          <Kpi surface="overview" label="Unscheduled work" value={`${formatHours(summary.unscheduledWorkMinutes)} h`} icon={CalendarOff} sub={`${summary.unscheduledWorkDays} days`}
+            info="Hours worked by people who had no shift. Click to see the days."
             onClick={() => go("exceptions", { exceptionType: "Unscheduled work" })} />
         </KpiGrid>
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4" style={grid(viewMode, 2, 1)}>
@@ -313,7 +313,7 @@ export function Overview({ viewMode }: { viewMode: ViewMode }) {
           </Card>
           <Card>
             <SectionHeader title="How days were spent" description="Every person-day in the period by status. Select a status to see its records."
-              info={`${summary.records.toLocaleString()} person-days in the period. Working days ${summary.expected.toLocaleString()} = On time + Late + Absent.`} />
+              info={`${summary.records.toLocaleString()} days of work in this time. ${summary.expected.toLocaleString()} working days = on time + late + away.`} />
             <StackedBar label="How days were spent" onSelect={key => toRegister({ label: `${key}, ${periodText}`, statuses: [key as DayStatus] })}
               parts={distribution.map(part => ({ key: part.key, label: part.key, value: part.value, color: STATUS_META[part.key].fg, code: "" }))} />
           </Card>
@@ -344,7 +344,7 @@ export function Overview({ viewMode }: { viewMode: ViewMode }) {
             <Heatmap label="Department attendance heatmap" rows={heatRows} dates={heatDates} onSelect={(department, date) => toRegister({ label: `${department}, ${formatShortDate(date)}`, departments: [department] }, date)} />
           </Card>
           <Card className="flex flex-col">
-            <SectionHeader title="Employees with recurring exceptions" info="People with 3 or more late arrivals, 2 or more absences, 2 or more missing clock-outs, or 3 or more early departures in the period."
+            <SectionHeader title="Employees with recurring exceptions" info="People who were late 3 times or more, away 2 times or more, forgot to clock out 2 times or more, or left early 3 times or more."
               description="Select a person to open their timeline." />
             {recurring.length === 0 ? empty("No repeated patterns in this period.") : (
               <ul className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-0.5 overflow-y-auto" style={{ maxHeight: 420 }}>

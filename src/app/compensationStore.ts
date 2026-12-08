@@ -22,6 +22,12 @@ export type CompensationRecord = {
   reference?: string;
   provider?: string;
   reason?: string;
+  /** Bonuses only: whether the bonus is taxable. Undefined when not recorded. */
+  taxable?: boolean;
+  /** Bonuses only: the debit general ledger code, when recorded. */
+  debitGlCode?: string;
+  /** Tax Relief only: the supporting document attached to this record. */
+  evidence?: EvidenceFile;
   source: "Manual" | "Spreadsheet";
   fileName?: string;
   /**
@@ -32,6 +38,9 @@ export type CompensationRecord = {
   createdAt: string;
   updatedAt?: string;
 };
+
+/** A supporting document attached to one record. The file itself is kept by id (see storeEvidence). */
+export type EvidenceFile = { id: string; name: string; type: string; size: number; uploadedAt: string };
 
 export type ImportedFile = { fingerprint: string; fileName: string; importedAt: string; count: number };
 
@@ -155,11 +164,49 @@ export function addCompensationRecords(kind: CompensationKind, records: Array<Om
 }
 
 export function updateCompensationRecord(kind: CompensationKind, id: string, values: Omit<CompensationRecord, "id" | "createdAt" | "source">) {
+  const previous = state[kind].find(record => record.id === id);
   commit(kind, state[kind].map(record => record.id === id ? { ...record, ...values, updatedAt: now() } : record));
+  // Replaced evidence is removed with the record change, so no orphaned file is kept.
+  if (previous?.evidence && "evidence" in values && values.evidence?.id !== previous.evidence.id) removeEvidence(previous.evidence.id);
 }
 
 export function deleteCompensationRecord(kind: CompensationKind, id: string) {
-  commit(kind, state[kind].filter(record => record.id !== id));
+  const record = state[kind].find(item => item.id === id);
+  commit(kind, state[kind].filter(item => item.id !== id));
+  // A deleted record's evidence goes with it.
+  if (record?.evidence) removeEvidence(record.evidence.id);
+}
+
+// ─── Evidence files ─────────────────────────────────────────────────────────────────────────
+// The file is read once and kept for this browser session: in memory, and in session storage
+// when it fits. Records only hold the file's details, so lists stay small.
+const evidenceKey = (id: string) => `notchhr-compensation-evidence-${id}`;
+const evidenceFiles = new Map<string, string>();
+
+/** Reads the chosen file and keeps it, returning the details to save on the record. */
+export function storeEvidence(file: File): Promise<EvidenceFile> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error ?? new Error("The file could not be read."));
+    reader.onload = () => {
+      const id = `evidence-${Date.now().toString(36)}-${(sequence += 1).toString(36)}`;
+      const dataUrl = String(reader.result);
+      evidenceFiles.set(id, dataUrl);
+      try { sessionStorage.setItem(evidenceKey(id), dataUrl); } catch { /* too large for session storage: kept in memory for this visit */ }
+      resolve({ id, name: file.name, type: file.type, size: file.size, uploadedAt: now() });
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/** The stored file as a data URL, or null when it is no longer available in this browser session. */
+export function evidenceDataUrl(id: string): string | null {
+  return evidenceFiles.get(id) ?? (typeof sessionStorage === "undefined" ? null : sessionStorage.getItem(evidenceKey(id)));
+}
+
+export function removeEvidence(id: string) {
+  evidenceFiles.delete(id);
+  try { sessionStorage.removeItem(evidenceKey(id)); } catch { /* storage unavailable */ }
 }
 
 export function findImportedFile(kind: CompensationKind, fingerprint: string) {
@@ -177,12 +224,15 @@ export const duplicateKey = (record: Pick<CompensationRecord, "employeeId" | "ty
 
 export type EmployeeTotal = { employeeId: number; employeeName: string; department: string; count: number; totalKobo: number; records: CompensationRecord[] };
 
+/** How many items one record counts as: a historical total counts as the items it covers. */
+export const recordItemCount = (record: CompensationRecord) => record.historicalCount ?? 1;
+
 /** Employee-level count and total, worked out from the individual records. */
 export function totalsByEmployee(records: CompensationRecord[]): EmployeeTotal[] {
   const totals = new Map<number, EmployeeTotal>();
   records.forEach(record => {
     const current = totals.get(record.employeeId) ?? { employeeId: record.employeeId, employeeName: record.employeeName, department: record.department, count: 0, totalKobo: 0, records: [] };
-    current.count += record.historicalCount ?? 1;
+    current.count += recordItemCount(record);
     current.totalKobo += record.amountKobo;
     current.records.push(record);
     totals.set(record.employeeId, current);

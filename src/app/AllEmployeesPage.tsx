@@ -8,7 +8,7 @@ import {
   AlertTriangle, CheckCheck, DollarSign, FileText,
   LayoutList, LayoutGrid, Filter, Briefcase,
 } from "lucide-react";
-import { C, S, type ViewMode } from "./tokens";
+import { C, KPI_CARD_RADIUS, S, type ViewMode } from "./tokens";
 import { TableSkeleton } from "@/components/ui/LoadingSkeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Button } from "./components/ui/button";
@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./components/ui/select";
+import { useScreenViewMode } from "./attendance-concept/ui/kit";
 
 // ─── Dataset ──────────────────────────────────────────────────────────────────
 export { EMPLOYEES, type Employee } from "./workforce";
@@ -121,7 +122,7 @@ function Dropdown({ label, items, onSelect }:
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 top-full mt-1.5 z-50 rounded-2xl border border-border shadow-xl py-1.5 min-w-[230px]"
+          <div className="light-surface absolute left-0 top-full mt-1.5 z-50 rounded-2xl border border-border shadow-xl py-1.5 min-w-[230px]"
             style={{ background: "var(--c-white)" }}>
             {groups.map(({ g, items: gi }, idx) => (
               <div key={idx}>
@@ -150,7 +151,7 @@ function Modal({ title, onClose, children, width = 480 }:
   { title: string; onClose: () => void; children: React.ReactNode; width?: number }) {
   return (
     <div className="fixed inset-0 z-[9000] flex items-center justify-center p-4" style={{ background: "var(--c-overlay)" }}>
-      <div className="rounded-2xl border border-border shadow-2xl flex flex-col overflow-hidden"
+      <div className="light-surface rounded-2xl border border-border shadow-2xl flex flex-col overflow-hidden"
         style={{ background: "var(--c-white)", width, maxHeight: "85vh" }}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
           <span className="text-[14px] font-bold" style={{ color: C.tertiary400 }}>{title}</span>
@@ -283,10 +284,12 @@ const COMPACT_COL_W: Record<string, number> = {
 };
 
 // Rows per page. Larger pages are for reviewing or bulk-selecting many employees at once.
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 200, 500];
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 200, 300, 500];
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
-export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManageEmployee, departments, onAssignDepartment, viewMode = "desktop", navigationControl, horizontalNavigation }: { onBack: () => void; onViewProfile?: (id: number) => void; onAddEmployee?: () => void; onManageEmployee?: (id: number) => void; departments?: DepartmentRecord[]; onAssignDepartment?: (employeeIds: number[], departmentId: string) => void; viewMode?: ViewMode; navigationControl?: React.ReactNode; horizontalNavigation?: React.ReactNode }) {
+export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManageEmployee, departments, onAssignDepartment, viewMode: previewMode = "desktop", navigationControl, horizontalNavigation }: { onBack: () => void; onViewProfile?: (id: number) => void; onAddEmployee?: () => void; onManageEmployee?: (id: number) => void; departments?: DepartmentRecord[]; onAssignDepartment?: (employeeIds: number[], departmentId: string) => void; viewMode?: ViewMode; navigationControl?: React.ReactNode; horizontalNavigation?: React.ReactNode }) {
+  // Follows the preview size, or the real screen width when no preview size is set.
+  const viewMode = useScreenViewMode(previewMode);
   // Current employees with any session changes (status, job role), and their department from the Department records.
   const currentEmployees = useEmployees();
   const departmentByEmployee = useMemo(() => {
@@ -485,10 +488,10 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
   const share = (value: number) => (onboarded ? `${((value / onboarded) * 100).toFixed(1)}%` : "0%");
   const fulltimeTotal = employees.filter(employee => employee.category === "Fulltime").length;
   const employeeStats = [
-    { label: "Total Employees", value: onboarded, icon: Users, sub: `${fulltimeTotal} Fulltime · ${onboarded - fulltimeTotal} Outsourced`, info: "Current employees, active or temporarily inactive. Employees who have exited are not included.", filter: "All" },
-    { label: "Active Employees", value: activeTotal, icon: CheckCircle2, sub: `${share(activeTotal)} of employees`, info: "Employees with system access who count towards department, branch and team headcounts.", filter: "Active Employee" },
-    { label: "Inactive Employees", value: inactiveTotal, icon: XCircle, sub: `${share(inactiveTotal)} of employees`, info: "Employees whose access is paused. They are not counted in organisational headcounts.", filter: "Inactive Employee" },
-    { label: "Complete Profiles", value: completeProfiles, icon: CheckCheck, sub: `${onboarded - completeProfiles} profiles need attention`, info: "Employees whose profile information is 100% complete.", filter: null },
+    { label: "Total Employees", value: onboarded, icon: Users, sub: `${fulltimeTotal} Fulltime · ${onboarded - fulltimeTotal} Outsourced`, info: "Everyone who works here now. People who have left are not counted.", filter: "All" },
+    { label: "Active Employees", value: activeTotal, icon: CheckCircle2, sub: `${share(activeTotal)} of employees`, info: "People who are active at work now.", filter: "Active Employee" },
+    { label: "Inactive Employees", value: inactiveTotal, icon: XCircle, sub: `${share(inactiveTotal)} of employees`, info: "People who still work here but are away for now, like on long leave.", filter: "Inactive Employee" },
+    { label: "Complete Profiles", value: completeProfiles, icon: CheckCheck, sub: `${onboarded - completeProfiles} profiles need attention`, info: "People whose profile has all its details filled in.", filter: null },
   ];
 
   const handleBulk = (item: DItem) => {
@@ -551,9 +554,9 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
               {employeeStats.map(stat => {
                 const selectedFilter = stat.filter !== null && employeeFilters.status === stat.filter;
                 return (
-                  <div key={stat.label} className="relative min-h-28 min-w-0 rounded-[4px] border bg-white p-3 transition-colors hover:border-primary/30" style={{ borderColor: selectedFilter && stat.filter !== "All" ? "var(--ov-lead, var(--c-purple))" : "var(--c-border-solid)" }}>
+                  <div key={stat.label} className={`relative min-w-0 ${KPI_CARD_RADIUS.inner} border bg-white px-3 py-2.5 transition-colors hover:border-primary/30`} style={{ borderColor: selectedFilter && stat.filter !== "All" ? "var(--ov-lead, var(--c-purple))" : "var(--c-border-solid)" }}>
                     {stat.filter !== null && (
-                      <button type="button" className="absolute inset-0 cursor-pointer rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      <button type="button" className={`absolute inset-0 cursor-pointer ${KPI_CARD_RADIUS.inner} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
                         aria-pressed={selectedFilter} aria-label={`${stat.label}: ${stat.value}. ${stat.filter === "All" ? "Show all employees" : `Show ${stat.label.toLowerCase()} only`}`}
                         onClick={() => setEmployeeFilters(current => ({ ...current, status: stat.filter === "All" || current.status === stat.filter ? "All" : stat.filter! }))} />
                     )}
@@ -562,10 +565,12 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
                         {stat.label}<span className="pointer-events-auto relative z-10 inline-flex"><InfoTip label={stat.label}>{stat.info}</InfoTip></span>
                       </span>
                       <span className="flex items-center justify-between gap-2">
-                        <strong className="text-[24px] leading-none" style={{ color: C.tertiary400 }}>{stat.value.toLocaleString()}</strong>
-                        <span className="flex size-7 flex-shrink-0 items-center justify-center rounded-md bg-muted"><stat.icon className="size-4" style={{ color: C.tertiary400 }} /></span>
+                        <span className="flex min-w-0 items-baseline gap-1.5">
+                          <strong className="text-[20px] leading-none" style={{ color: C.tertiary400 }}>{stat.value.toLocaleString()}</strong>
+                          <span className="truncate text-[10px] font-medium leading-tight" style={{ color: C.tertiary400 }}>{stat.sub}</span>
+                        </span>
+                        <span className="flex size-6 flex-shrink-0 items-center justify-center rounded-md bg-muted"><stat.icon className="size-3.5" style={{ color: C.tertiary400 }} /></span>
                       </span>
-                      <span className="block text-[10px] font-medium leading-tight" style={{ color: C.tertiary400 }}>{stat.sub}</span>
                     </span>
                   </div>
                 );
@@ -673,6 +678,14 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
                 </SelectContent>
               </Select>
               ))}
+              {/* Rows per page, also offered at the bottom of the table: both use the same pageSize state, so they always agree. */}
+              <label className="flex items-center gap-2 text-[10px] sm:col-span-2 lg:col-span-4" style={{ color: C.tertiary400 }}>
+                Rows per page
+                <Select value={String(pageSize)} onValueChange={value => setPageSize(Number(value))}>
+                  <SelectTrigger size="sm" className="h-7 w-[76px] text-[10px]" aria-label="Rows per page (filters)"><SelectValue /></SelectTrigger>
+                  <SelectContent className="font-['Poppins']">{PAGE_SIZE_OPTIONS.map(option => <SelectItem key={option} value={String(option)}>{option}</SelectItem>)}</SelectContent>
+                </Select>
+              </label>
               <div className="flex items-center gap-2 lg:col-span-4">
                 <span className="text-[10px]" style={{ color: C.tertiary400 }}>
                   {activeEmployeeFilterCount ? `${activeEmployeeFilterCount} filters applied` : "Select one or more filters to refine the table."}
@@ -852,7 +865,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
                                   {rowMenu === emp.id && (
                                     <>
                                       <div className="fixed inset-0 z-40" onClick={() => setRowMenu(null)} />
-                                      <div className="absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
+                                      <div className="light-surface absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
                                         <button
                                           className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted"
                                           style={{ color: C.tertiary400 }}
@@ -1038,7 +1051,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
                                 {rowMenu === emp.id && (
                                   <>
                                     <div className="fixed inset-0 z-40" onClick={() => setRowMenu(null)} />
-                                    <div className="absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
+                                    <div className="light-surface absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
                                       <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }}
                                         onClick={() => { setRowMenu(null); onViewProfile?.(emp.id); }}>
                                         <Eye size={12} style={{ color: C.tertiary400 }} /> View Profile
@@ -1126,7 +1139,7 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
                             {rowMenu === emp.id && (
                               <>
                                 <div className="fixed inset-0 z-40" onClick={() => setRowMenu(null)} />
-                                <div className="absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
+                                <div className="light-surface absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
                                   <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }} onClick={() => { setRowMenu(null); onViewProfile?.(emp.id); }}>
                                     <Eye size={12} style={{ color: C.tertiary400 }} /> View Profile
                                   </button>

@@ -1,10 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { BackButton } from "./components/BackButton";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Button } from "./components/ui/button";
-import { Checkbox } from "./components/ui/checkbox";
-import { Input } from "./components/ui/input";
-import { EmployeeAvatar } from "./components/EmployeeAvatar";
+import { EmployeePicker, type PickerNote } from "./EmployeePicker";
 import { C, type ViewMode } from "./tokens";
 
 // Page frame shared by every Manage Employees page.
@@ -51,71 +49,30 @@ export function ManageEmployeesLayout({ backLabel, trail, title, description, on
   );
 }
 
-const PAGE_SIZE = 30;
-
-type AssignableEmployee<Id> = { id: Id; name: string; detail: string; lockedReason?: string };
-
-// Assign employees to a department or branch.
-export function EmployeeAssignmentPage<Id extends string | number>({ unitName, unitKind, employees, initialIds, saveLabel, onSave, onBack, ...layout }: {
+/**
+ * Manage Employees for a department, branch, business unit, division or team.
+ * Uses the shared EmployeePicker, so it works the same way as the Add and Edit forms.
+ */
+export function EmployeeAssignmentPage({ unitName, unitKind, initialIds, note, saveLabel, onSave, onBack, ...layout }: {
   unitName: string;
   unitKind: string;
-  employees: AssignableEmployee<Id>[];
-  initialIds: Id[];
+  initialIds: number[];
+  note?: PickerNote;
   saveLabel: string;
-  onSave: (ids: Id[]) => void;
+  onSave: (ids: number[]) => void;
   onBack: () => void;
   viewMode?: ViewMode;
   navigationControl?: ReactNode;
   horizontalNavigation?: ReactNode;
 }) {
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [selectedIds, setSelectedIds] = useState<Id[]>(initialIds);
-  const query = search.trim().toLowerCase();
-  const filtered = employees.filter(employee => `${employee.name} ${employee.detail}`.toLowerCase().includes(query));
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, pages);
-  const visible = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  const toggle = (id: Id) => setSelectedIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
-
+  const [selectedIds, setSelectedIds] = useState<number[]>(initialIds);
   return (
-    <ManageEmployeesLayout backLabel={unitName} title="Manage Employees" description={`Choose employees assigned to ${unitName}.`} onBack={onBack} {...layout}>
-      <section className="overflow-hidden rounded-2xl border border-border" style={{ background: C.white }}>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-          <div>
-            <div className="text-[13px] font-bold" style={{ color: C.tertiary400 }}>Employees</div>
-            <p className="mt-0.5 text-[9px]" style={{ color: C.tertiary400 }}>{selectedIds.length} selected for this {unitKind}.</p>
-          </div>
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2" style={{ color: C.tertiary400 }} />
-            <Input value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Search employees by name, email or role" aria-label="Search employees" className="h-8 pl-9 text-xs" />
-          </div>
-        </div>
-        <div className="grid min-h-48 content-start gap-1 p-2 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map(employee => (
-            <label key={employee.id} className={`flex min-w-0 items-center gap-3 rounded-lg px-2 py-2 ${employee.lockedReason ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-muted"}`}>
-              <Checkbox checked={selectedIds.includes(employee.id)} disabled={Boolean(employee.lockedReason)} onCheckedChange={() => toggle(employee.id)} aria-label={`Select ${employee.name}`} />
-              <EmployeeAvatar name={employee.name} className="size-8" />
-              <span className="min-w-0 flex-1">
-                <strong className="block truncate text-[11px]" style={{ color: C.tertiary400 }}>{employee.name}</strong>
-                <span className="block truncate text-[9px]" style={{ color: C.tertiary400 }}>{employee.lockedReason ?? employee.detail}</span>
-              </span>
-            </label>
-          ))}
-          {filtered.length === 0 && <div className="col-span-full py-10 text-center text-xs text-muted-foreground">No employees match your search.</div>}
-        </div>
-        {pages > 1 && (
-          <nav className="flex items-center justify-between gap-2 border-t border-border px-4 py-2" aria-label="Employee pagination">
-            <span className="text-[9px] font-medium" style={{ color: C.tertiary400 }}>Page {safePage} of {pages}</span>
-            <div className="flex items-center gap-1">
-              <Button type="button" variant="soft" size="sm" className="h-7 text-[9px]" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}><ChevronLeft /> Previous</Button>
-              <Button type="button" variant="soft" size="sm" className="h-7 text-[9px]" disabled={safePage >= pages} onClick={() => setPage(safePage + 1)}>Next <ChevronRight /></Button>
-            </div>
-          </nav>
-        )}
-        <div className="flex justify-end gap-2 border-t border-border px-4 py-3">
+    <ManageEmployeesLayout backLabel={unitName} title="Manage Employees" description={`Choose who belongs to ${unitName}. Search by name or Staff ID, or use the filters.`} onBack={onBack} {...layout}>
+      <section className="rounded-2xl border border-border p-4" style={{ background: C.white }}>
+        <EmployeePicker selectedIds={selectedIds} onChange={setSelectedIds} unitKind={unitKind} note={note} viewMode={layout.viewMode} />
+        <div className="mt-4 flex justify-end gap-2 border-t border-border pt-3">
           <Button type="button" variant="outline" size="sm" onClick={onBack}>Cancel</Button>
-          <Button type="button" size="sm" onClick={() => onSave(selectedIds)}>{saveLabel}</Button>
+          <Button type="button" size="sm" onClick={() => onSave([...new Set(selectedIds)])}>{saveLabel}</Button>
         </div>
       </section>
     </ManageEmployeesLayout>

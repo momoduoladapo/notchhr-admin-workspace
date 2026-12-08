@@ -1,6 +1,9 @@
 @custom-variant dark (&:is(.dark *));
 
-:root {
+/* .light-surface re-applies the light palette, so popups (dialogs, drawers, form overlays) stay white with
+   readable text even when they open inside the dark-mode frame. */
+:root,
+.light-surface {
   --font-size: 14px;
   --background: #f4f0f9;
   --foreground: #2d2640;
@@ -48,6 +51,10 @@
   --brand-purple200: #d8c0ef;
   --brand-purple300: #b990e4;
   --brand-purple800: #2a0a4a;
+  /* Selected / active states and brand-coloured text on neutral surfaces. */
+  --primary-text: #440f7c;
+  --selected-bg: #f0e8f9;
+  --selected-border: #b990e4;
   --brand-magenta: #d62196;
   --brand-magenta-icon: #d62196;
   --brand-magenta100: #fce8f5;
@@ -155,7 +162,7 @@
   --switch-background: #5a5858;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: #440F7C;
+  --ring: #b28fe0;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -168,7 +175,7 @@
   --sidebar-accent: #424040;
   --sidebar-accent-foreground: #f2f2f2;
   --sidebar-border: rgba(255, 255, 255, 0.10);
-  --sidebar-ring: #440F7C;
+  --sidebar-ring: #b28fe0;
 
   /* ── Brand palette (dark — charcoal enterprise) ── */
   --brand-purple: #440F7C;
@@ -178,6 +185,9 @@
   --brand-purple200: rgba(168, 130, 220, 0.30);
   --brand-purple300: rgba(168, 130, 220, 0.45);
   --brand-purple800: #0e0820;
+  --primary-text: #dccbf7;
+  --selected-bg: rgba(168, 130, 220, 0.28);
+  --selected-border: rgba(220, 203, 247, 0.55);
   --brand-magenta: #f472b6;
   --brand-magenta-icon: #f472b6;
   --brand-magenta100: rgba(214, 33, 150, 0.15);
@@ -283,6 +293,9 @@
   --color-input-background: var(--input-background);
   --color-switch-background: var(--switch-background);
   --color-ring: var(--ring);
+  --color-primary-text: var(--primary-text);
+  --color-selected: var(--selected-bg);
+  --color-selected-border: var(--selected-border);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -311,6 +324,12 @@
     @apply bg-background text-foreground;
   }
 
+  /* Dark mode is a class on the app frame, not on <body>, so the frame must reset the inherited
+     text colour; otherwise unstyled text (breadcrumbs, ghost buttons) keeps the light-mode colour. */
+  .dark {
+    color: var(--foreground);
+  }
+
   html {
     font-size: var(--font-size);
   }
@@ -323,4 +342,20 @@
   label  { font-size: var(--text-base); font-weight: var(--font-weight-medium); line-height: 1.5; }
   button { font-size: var(--text-base); font-weight: var(--font-weight-medium); line-height: 1.5; }
   input  { font-size: var(--text-base); font-weight: var(--font-weight-normal);  line-height: 1.5; }
+
+}
+
+/* Popups and form overlays (unlayered, so they apply over component utility classes): always a white surface,
+   in light and dark mode. */
+[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="drawer-content"], .light-surface {
+  background-color: #ffffff;
+  color: var(--foreground);
+}
+/* Form fields inside popups get a visible edge against the white surface (body colour at low opacity).
+   Fields showing a validation error or keyboard focus keep their own border. */
+:is([data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"], [data-slot="drawer-content"], [data-slot="popover-content"], .light-surface)
+  :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), textarea, select):not([aria-invalid="true"]):not(:focus-visible) {
+  border-width: 1px;
+  border-style: solid;
+  border-color: rgba(94, 88, 115, 0.32);
 }

@@ -117,7 +117,7 @@ export function GlobalFilters({ keys, layout, onPopoverOpenChange }: { keys: Fil
   const title = (
     <span className="flex items-center gap-1 text-[13px] font-semibold" style={{ color: TEXT }}>
       Filters
-      <InfoTip className={TIP} label="Filters">Filters combine: a record must match every filter you set. They apply to every Attendance page that uses them and are remembered on this device. Only the filters that apply to this page are shown.</InfoTip>
+      <InfoTip className={TIP} label="Filters">Pick filters to see only some records. They work on every Attendance page and stay set on this device.</InfoTip>
     </span>
   );
 

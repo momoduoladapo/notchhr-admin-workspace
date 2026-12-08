@@ -66,3 +66,23 @@ export const DEFAULT_DEPARTMENTS: DepartmentRecord[] = DEPARTMENT_SPECS.map(spec
     employeeAssignments: Object.fromEntries(members.map(employee => [String(employee.id), employee.jobRole])),
   };
 });
+
+/** Each person has one department: saving a department takes anyone in it out of every other department. */
+export function assignDepartmentEmployees(departments: DepartmentRecord[], departmentId: string, employeeIds: number[]): DepartmentRecord[] {
+  const chosen = new Set(employeeIds);
+  const withIds = (department: DepartmentRecord, ids: number[]): DepartmentRecord => {
+    const unique = [...new Set(ids)];
+    return { ...department, employeeIds: unique, employeeCount: unique.length };
+  };
+  // Set this department's exact list, then let assignEmployeesToDepartment move people out of their old
+  // departments (it also tidies their job-role assignments and clears a Head of Department who moved).
+  const exact = departments.map(item => item.id === departmentId ? withIds(item, employeeIds) : item);
+  return chosen.size ? assignEmployeesToDepartment(exact, employeeIds, departmentId) : exact;
+}
+
+/** Picker note for people already in another department. */
+export function departmentNote(departments: DepartmentRecord[], currentId?: string): (employee: { id: number }) => string | undefined {
+  const elsewhere = new Map<number, string>();
+  departments.forEach(item => { if (item.id !== currentId) departmentEmployeeIds(item).forEach(id => elsewhere.set(id, item.name)); });
+  return employee => { const other = elsewhere.get(employee.id); return other ? `Now in ${other} · moves here when you save` : undefined; };
+}

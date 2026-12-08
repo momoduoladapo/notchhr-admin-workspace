@@ -3,7 +3,7 @@
 // layered on top so every page shows the same, current record. Stored in this browser session,
 // like the other Admin Workspace structure data.
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { EMPLOYEES, TODAY, type Employee } from "./workforce";
+import { ALL_EMPLOYEES, EMPLOYEES, TODAY, statusOn, type Employee } from "./workforce";
 import type { SalarySetup } from "./salarySetup";
 
 export type EmployeeStatus = Employee["status"];
@@ -36,10 +36,12 @@ function load(): Record<number, EmployeeChange> {
 }
 let changes: Record<number, EmployeeChange> = typeof sessionStorage === "undefined" ? {} : load();
 let effectiveCache: Employee[] | null = null;
+let allRecordsCache: Employee[] | null = null;
 
 function commit(next: Record<number, EmployeeChange>) {
   changes = next;
   effectiveCache = null;
+  allRecordsCache = null;
   try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(changes)); } catch { /* storage unavailable: changes last for this visit */ }
   listeners.forEach(listener => listener());
 }
@@ -81,6 +83,27 @@ export function useEmployees(): Employee[] {
   return effectiveCache;
 }
 
+/**
+ * Every employee record, current and former, with session changes applied (status, department,
+ * branch, team, cadre and other edits). Use with `statusWithChanges` for summary figures so
+ * they follow deactivations, reactivations and transfers straight away. Re-renders on change.
+ */
+export function useAllEmployeeRecords(): Employee[] {
+  useSyncExternalStore(subscribe, snapshot, snapshot);
+  if (!allRecordsCache) allRecordsCache = ALL_EMPLOYEES.map(employee => withChanges(employee));
+  return allRecordsCache;
+}
+
+/**
+ * Active or Inactive on a date. A status changed in this session applies from today onwards;
+ * earlier dates keep the recorded history, so past periods don't change.
+ */
+export function statusWithChanges(employee: Employee, date: string): "Active" | "Inactive" {
+  const changed = changes[employee.id]?.status;
+  if (changed && date >= TODAY) return changed === "Active Employee" ? "Active" : "Inactive";
+  return statusOn(employee, date);
+}
+
 /** All session changes, for pages that need the history or edited details. */
 export function useEmployeeChanges(): Record<number, EmployeeChange> {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
@@ -92,6 +115,15 @@ export function isActiveEmployee(id: number | string): boolean {
   const employee = BY_ID.get(Number(id));
   if (!employee) return false;
   return (changes[employee.id]?.status ?? employee.status) === "Active Employee";
+}
+
+/**
+ * The number of current employees among the given ids (duplicates counted once): everyone still employed,
+ * Fulltime or Outsourced, whether active or temporarily inactive (leave of absence, suspension, secondment).
+ * Employees who have left (FORMER_EMPLOYEES) are never counted. This is the rule for every "Total Employees" figure.
+ */
+export function currentCount(ids: ReadonlyArray<number | string>): number {
+  return [...new Set(ids.map(Number))].filter(id => BY_ID.has(id)).length;
 }
 
 /** The number of active employees among the given ids (duplicates counted once). */

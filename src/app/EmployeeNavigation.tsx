@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { C } from "./tokens";
 import type { ViewMode } from "./tokens";
+import { useScreenViewMode } from "./attendance-concept/ui/kit";
 
 export type EmployeeNavigationPreference = "sidebar" | "horizontal";
 export type NavigationItem = { id: string; label: string; icon: React.ElementType };
@@ -50,10 +51,11 @@ function PreferenceSelector({
             key={option.id}
             type="button"
             onClick={() => onChange(option.id)}
-            className="flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-semibold whitespace-nowrap transition-colors"
+            className={`flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "" : "hover:bg-muted"}`}
             style={{
-              background: active ? C.purple100 : "transparent",
-              color: active ? C.purple : C.tertiary400,
+              background: active ? C.selectedBg : undefined,
+              color: active ? C.selectedText : C.tertiary400,
+              boxShadow: active ? `inset 0 0 0 1px ${C.selectedBorder}` : undefined,
             }}
             aria-pressed={active}
             title={`${option.label} navigation`}
@@ -110,13 +112,14 @@ function NavigationItems({
             }}
             className={
               horizontal
-                ? "flex items-center gap-1.5 px-3 py-3.5 text-[10px] font-semibold whitespace-nowrap border-b-2 transition-colors"
-                : "w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[11px] font-medium transition-colors"
+                ? `flex items-center gap-1.5 px-3 py-3.5 text-[10px] font-semibold whitespace-nowrap border-b-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${active ? "" : "hover:bg-muted"}`
+                : `w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[11px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "font-semibold" : "font-medium hover:bg-muted"}`
             }
+            aria-current={active ? "page" : undefined}
             style={{
-              background: !horizontal && active ? C.purple100 : "transparent",
-              borderColor: horizontal && active ? C.purple : "transparent",
-              color: active ? C.purple : C.tertiary400,
+              background: !horizontal && active ? C.selectedBg : undefined,
+              borderColor: horizontal && active ? C.selectedText : "transparent",
+              color: active ? C.selectedText : C.tertiary400,
             }}
           >
             <item.icon size={13} className="flex-shrink-0" />
@@ -269,7 +272,8 @@ export function EmployeeNavigationShell({
   sidebarFooter?: React.ReactNode;
 }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const isMobile = viewMode === "mobile";
+  // Follows the preview size, or the real screen width when no preview size is set (phones get the menu button).
+  const isMobile = useScreenViewMode(viewMode) === "mobile";
   const showPersistentSidebar = preference === "sidebar" && !isMobile;
 
   useEffect(() => {
@@ -331,8 +335,8 @@ export function EmployeeNavigationShell({
             aria-label={`Close ${menuLabel.toLowerCase()} navigation`}
           />
           <aside
-            className="relative h-full flex flex-col border-r border-border shadow-2xl"
-            style={{ width: "min(82vw, 300px)", background: "var(--c-white)" }}
+            className="light-surface relative h-full flex flex-col border-r border-border shadow-2xl"
+            style={{ width: "min(82vw, 300px)" }}
             role="dialog"
             aria-modal="true"
             aria-label={`${menuLabel} navigation`}

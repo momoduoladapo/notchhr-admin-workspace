@@ -256,6 +256,8 @@ function Shell({ page, onPageChange, viewMode, navigationPreference, navigationC
 
           <main ref={mainRef} className={`${isMobile ? "p-3" : "p-5"} flex-1 overflow-y-auto`} onScroll={handleScroll} aria-label={meta.title}>
             <div className="mx-auto grid w-full max-w-[1440px] grid-cols-[minmax(0,1fr)] gap-5">
+              {/* Internal note: people come from the employee records; shifts, clock-ins and requests are generated
+                  for a fixed snapshot (25 Nov 2026, 14:30) in data/generate.ts and are not the Attendance module's records. */}
               {lastAction && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-white px-4 py-2.5 text-[12px]" role="status" aria-live="polite">
                   <span><b>{lastAction.message}</b></span>
@@ -267,8 +269,8 @@ function Shell({ page, onPageChange, viewMode, navigationPreference, navigationC
               )}
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h1 className="text-[20px] font-bold" style={{ color: C.tertiary400 }}>{meta.title}</h1>
-                  <p className="mt-1 max-w-4xl text-[13px]" style={{ color: C.tertiary400 }}>{meta.description}</p>
+                  <h1 className={`${page === "overview" ? "text-[20px]" : "text-[18px]"} font-bold`} style={{ color: C.tertiary400 }}>{meta.title}</h1>
+                  <p className={`mt-1 max-w-4xl ${page === "overview" ? "text-[12px]" : "text-[11px]"}`} style={{ color: C.tertiary400 }}>{meta.description}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" variant="outline" size="sm" onClick={() => setDialog("rules")}><BookOpen /> How figures are calculated</Button>
