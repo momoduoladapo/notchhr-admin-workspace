@@ -749,9 +749,9 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
                 { key: "staffId", label: "Staff ID", width: "9%" },
                 { key: "email", label: "Email", width: "18%" },
                 { key: "jobRole", label: "Job Title", width: "13%" },
-                { key: "category", label: "Employment Type", width: "10%" },
                 { key: "department", label: "Department", width: "11%" },
                 { key: "branch", label: "Work Location", width: "10%" },
+                { key: "category", label: "Employment Type", width: "10%" },
                 { key: "status", label: "Status", width: "7%" },
                 { key: "actions", label: "Actions", width: "4%" },
               ];
@@ -849,11 +849,6 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
                               <td className="px-3 py-2.5 text-[10px]">
                                 <div className="truncate" style={{ color: C.tertiary400 }} title={emp.jobRole || "—"}><Cell value={emp.jobRole} /></div>
                               </td>
-                              <td className="px-3 py-2.5" onClick={event => event.stopPropagation()}>
-                                <span className="inline-flex max-w-full px-2 py-0.5 rounded-md text-[9px] font-semibold truncate" style={{ background: C.purple100, color: "var(--ov-lead, var(--c-purple))" }} title={emp.category ? `Recorded category: ${emp.category}` : "No category recorded"}>
-                                  {employmentTypeOf(emp.category)}
-                                </span>
-                              </td>
                               <td className="px-3 py-2.5 text-[10px]">
                                 <div className="truncate" style={{ color: C.tertiary400 }} title={emp.department || "—"}><Cell value={emp.department} /></div>
                               </td>
@@ -861,6 +856,11 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
                                 <div className="truncate" style={{ color: C.tertiary400 }} title={emp.branch || emp.state || "—"}>
                                   <Cell value={emp.branch || emp.state} />
                                 </div>
+                              </td>
+                              <td className="px-3 py-2.5" onClick={event => event.stopPropagation()}>
+                                <span className="inline-flex max-w-full px-2 py-0.5 rounded-md text-[9px] font-semibold truncate" style={{ background: C.purple100, color: "var(--ov-lead, var(--c-purple))" }} title={emp.category ? `Recorded category: ${emp.category}` : "No category recorded"}>
+                                  {employmentTypeOf(emp.category)}
+                                </span>
                               </td>
                               <td className="px-3 py-2.5"><StatusBadge status={emp.status} /></td>
                               <td className="px-3 py-2.5" onClick={event => event.stopPropagation()}>
