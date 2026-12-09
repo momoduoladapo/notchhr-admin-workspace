@@ -32,6 +32,7 @@ import { employmentTypeOf } from "./employmentType";
 import { EMPLOYEES } from "./workforce";
 import { DEFAULT_CADRES, stepLabel, type CadreRecord } from "./cadres";
 import { C, S, type ViewMode } from "./tokens";
+import { useScreenViewMode } from "./attendance-concept/ui/kit";
 
 type Option = { value: string; label: string };
 type FormState = Record<string, string>;
@@ -69,7 +70,12 @@ const RELATIONSHIPS = ["Spouse", "Parent", "Sibling", "Child", "Guardian", "Rela
 const GENDERS = ["Female", "Male", "Non-binary", "Prefer not to say"].map(value => ({ value, label: value }));
 const RELIGIONS = ["Christianity", "Islam", "Traditional", "Other", "Prefer not to say"].map(value => ({ value, label: value }));
 const MARITAL_STATUSES = ["Single", "Married", "Divorced", "Widowed", "Separated"].map(value => ({ value, label: value }));
-const CATEGORIES = ["Permanent", "Consultant", "Intern"].map(value => ({ value, label: value }));
+// Staff category, chosen in Personal Information (saved as `staffCategory`; separate from the record's Fulltime/Outsourced category).
+const STAFF_CATEGORIES = ["Interns", "Management Trainees", "Permanent Staffs"].map(value => ({ value, label: value }));
+const EMPLOYEE_TYPES: Array<[string, string]> = [["Full-time Employee", "Fulltime Employee"], ["Outsourced Employee", "Outsourced Employee"]];
+// Readable form text: 12px labels, 13px field text and options, 40px fields. Applied to inputs and text areas across the form.
+const FIELD_TEXT = "[&_input[data-slot=input]]:h-[40px] [&_input[data-slot=input]]:text-[13px] [&_textarea]:text-[13px] [&_button[data-slot=button]]:text-[13px]";
+const OPTION_TEXT = "text-[13px] py-2";
 const SALARY_SCHEMES = ["Standard Grade A", "Management Scale", "Executive Package", "Entry Grade Scheme"].map(value => ({ value, label: value }));
 const TAX_AUTHORITIES = ["Lagos State Internal Revenue Service", "Federal Inland Revenue Service", "FCT Internal Revenue Service"].map(value => ({ value, label: value }));
 const PFAS = ["ARM Pension", "Leadway Pensure", "Stanbic IBTC Pension", "Trustfund Pensions", "Premium Pension"].map(value => ({ value, label: value }));
@@ -106,10 +112,10 @@ function RequiredMark() {
 
 function Field({ id, label, required, error, children }: { id?: string; label: string; required?: boolean; error?: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1.5 min-w-0">
-      <Label htmlFor={id} className="text-[9px] font-semibold">{label} {required && <RequiredMark />}</Label>
+    <div className="grid gap-2 min-w-0 content-start">
+      <Label htmlFor={id} className="text-[12px] font-semibold leading-snug" style={{ color: C.tertiary800 }}>{label} {required && <RequiredMark />}</Label>
       {children}
-      {error && <p className="text-[9px] text-destructive" role="alert">{error}</p>}
+      {error && <p className="text-[11.5px] text-destructive" role="alert">{error}</p>}
     </div>
   );
 }
@@ -133,19 +139,19 @@ function SearchableSelect({ label, placeholder, searchPlaceholder, options, valu
     <Field label={label} required={required} error={error}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button type="button" variant="outline" className={`h-9 w-full justify-between px-3 text-[10px] font-normal ${error ? "border-destructive" : ""}`} aria-invalid={Boolean(error)}>
+          <Button type="button" variant="outline" className={`h-[40px] w-full justify-between px-3 text-[13px] font-normal ${error ? "border-destructive" : ""}`} aria-invalid={Boolean(error)}>
             <span className={selected ? "truncate" : "truncate text-muted-foreground"}>{selected?.label ?? placeholder}</span>
-            <ChevronRight className="size-3.5 rotate-90" />
+            <ChevronRight className="size-4 rotate-90" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className={`w-[var(--radix-popover-trigger-width)] p-2 ${OVERLAY_HOVER_SCOPE}`}>
+        <PopoverContent align="start" className={`w-[var(--radix-popover-trigger-width)] p-2 font-['Poppins'] ${OVERLAY_HOVER_SCOPE}`}>
           <div className="relative mb-2">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 pointer-events-none" style={{ color: C.tertiary400 }} />
-            <Input value={search} onChange={event => setSearch(event.target.value)} placeholder={searchPlaceholder} className="h-8 pl-9 text-xs" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 pointer-events-none" style={{ color: C.tertiary400 }} />
+            <Input value={search} onChange={event => setSearch(event.target.value)} placeholder={searchPlaceholder} className="h-9 pl-9 text-[13px]" />
           </div>
-          <div className="max-h-52 overflow-y-auto grid gap-1">
+          <div className="max-h-60 overflow-y-auto grid gap-1">
             {filtered.map(option => (
-              <Button key={option.value} type="button" variant={value === option.value ? "secondary" : "ghost"} className="h-8 justify-start text-xs" onClick={() => {
+              <Button key={option.value} type="button" variant={value === option.value ? "secondary" : "ghost"} className="h-9 justify-start text-[13px] font-normal" onClick={() => {
                 onChange(option.value);
                 setOpen(false);
                 setSearch("");
@@ -154,7 +160,7 @@ function SearchableSelect({ label, placeholder, searchPlaceholder, options, valu
                 {option.label}
               </Button>
             ))}
-            {filtered.length === 0 && <div className="px-3 py-7 text-center text-xs text-muted-foreground">{emptyText}</div>}
+            {filtered.length === 0 && <div className="px-3 py-7 text-center text-[12px] text-muted-foreground">{emptyText}</div>}
           </div>
         </PopoverContent>
       </Popover>
@@ -174,8 +180,8 @@ function SelectField({ label, placeholder, options, value, onChange, required, e
   return (
     <Field label={label} required={required} error={error}>
       <Select value={value || undefined} onValueChange={onChange}>
-        <SelectTrigger className={`h-9 text-[10px] ${error ? "border-destructive" : ""}`} aria-invalid={Boolean(error)}><SelectValue placeholder={placeholder} /></SelectTrigger>
-        <SelectContent>{options.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+        <SelectTrigger className={`h-[40px] data-[size=default]:h-[40px] w-full text-[13px] ${error ? "border-destructive" : ""}`} aria-invalid={Boolean(error)} aria-label={label}><SelectValue placeholder={placeholder} /></SelectTrigger>
+        <SelectContent className="font-['Poppins']">{options.map(option => <SelectItem key={option.value} value={option.value} className={OPTION_TEXT}>{option.label}</SelectItem>)}</SelectContent>
       </Select>
     </Field>
   );
@@ -183,9 +189,9 @@ function SelectField({ label, placeholder, options, value, onChange, required, e
 
 function SectionCard({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-border p-4" style={{ background: C.white }}>
-      <div className="flex items-center justify-between gap-3 pb-3 mb-3 border-b border-border">
-        <div className="text-[13px] font-semibold" style={{ color: C.tertiary400 }}>{title}</div>
+    <section className="rounded-xl border border-border p-4 sm:p-5" style={{ background: C.white }}>
+      <div className="flex items-center justify-between gap-3 pb-3 mb-4 border-b border-border">
+        <h3 className="text-[15px] font-semibold" style={{ color: C.tertiary800 }}>{title}</h3>
         {action}
       </div>
       {children}
@@ -326,25 +332,35 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
   };
 
   return (
-    <div className="grid gap-4">
+    <div className={`grid gap-4 ${FIELD_TEXT}`}>
       <div className={`grid gap-4 ${viewMode === "desktop" ? "grid-cols-4" : "grid-cols-1"}`}>
-        <section className={`rounded-xl border border-border p-4 ${viewMode === "desktop" ? "col-span-3" : ""}`} style={{ background: C.white }}>
-          <div className="text-[13px] font-semibold mb-3" style={{ color: C.tertiary400 }}>Employee Type</div>
+        <section className={`rounded-xl border border-border p-4 sm:p-5 ${viewMode === "desktop" ? "col-span-3" : ""}`} style={{ background: C.white }}>
+          <h3 className="text-[15px] font-semibold mb-4" style={{ color: C.tertiary800 }}>Employee Type</h3>
           <Field label="Select Employee Type" required error={errors.employeeType}>
-            <RadioGroup value={form.employeeType ?? ""} onValueChange={setEmployeeType} className="flex flex-wrap gap-5 mt-2">
-              <Label className="flex items-center gap-2 text-[10px] font-normal cursor-pointer"><RadioGroupItem value="Full-time Employee" /> Fulltime Employee</Label>
-              <Label className="flex items-center gap-2 text-[10px] font-normal cursor-pointer"><RadioGroupItem value="Outsourced Employee" /> Outsourced Employee</Label>
+            {/* Each option is a bordered, clickable tile with a large radio; the chosen tile is filled and outlined in the brand colour. */}
+            <RadioGroup value={form.employeeType ?? ""} onValueChange={setEmployeeType} aria-label="Employee Type" className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2 max-w-[560px]"}`}>
+              {EMPLOYEE_TYPES.map(([value, label]) => {
+                const checked = form.employeeType === value;
+                return (
+                  <Label key={value} className={`flex items-center gap-3 min-h-12 rounded-xl border-2 px-4 py-3 text-[13px] cursor-pointer transition-colors ${checked
+                    ? "font-semibold border-[var(--c-purple)] bg-[var(--c-purple100)] text-[color:var(--c-purple)] dark:border-selected-border dark:bg-selected dark:text-primary-text"
+                    : "font-medium border-border hover:border-[var(--c-purple200)] hover:bg-muted"}`} style={checked ? undefined : { color: C.tertiary800 }}>
+                    <RadioGroupItem value={value} className="size-[20px] border-2 border-[var(--c-tertiary300)] bg-[var(--c-white)] data-[state=checked]:border-[var(--c-purple)] dark:data-[state=checked]:border-primary-text [&_svg]:size-[10px] [&_svg]:fill-[var(--c-purple)] [&_svg]:text-[var(--c-purple)] dark:[&_svg]:fill-primary-text dark:[&_svg]:text-primary-text" />
+                    {label}
+                  </Label>
+                );
+              })}
             </RadioGroup>
           </Field>
         </section>
-        <section id={fieldId("license-section")} data-license-section className="scroll-mt-4 rounded-xl border border-border p-4" style={{ background: C.white }}>
-          <div className="text-[13px] font-semibold mb-3" style={{ color: C.tertiary400 }}>Employee License</div>
+        <section id={fieldId("license-section")} data-license-section className="scroll-mt-4 rounded-xl border border-border p-4 sm:p-5" style={{ background: C.white }}>
+          <h3 className="text-[15px] font-semibold mb-4" style={{ color: C.tertiary800 }}>Employee License</h3>
           <SelectField label="Choose Organisation License" placeholder="Select license" options={LICENSE_OPTIONS} value={form.license ?? ""} onChange={value => setValue("license", value)} required error={errors.license} />
         </section>
       </div>
 
       <SectionCard title="Personal Information">
-        <div className={`grid gap-x-3 gap-y-3 ${fieldGrid}`}>
+        <div className={`grid gap-x-4 gap-y-4 ${fieldGrid}`}>
           <SelectField label="Title" placeholder="Enter title" options={["Mr", "Mrs", "Miss", "Dr", "Prof"].map(value => ({ value, label: value }))} value={form.title ?? ""} onChange={value => setValue("title", value)} />
           <Field id={fieldId("first-name")} label="First Name" required error={errors.firstName}><Input id={fieldId("first-name")} placeholder="Type first name" {...inputProps("firstName")} /></Field>
           <Field id={fieldId("middle-name")} label="Middle Name"><Input id={fieldId("middle-name")} placeholder="Type middle name" {...inputProps("middleName")} /></Field>
@@ -357,15 +373,18 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
           <SelectField label="Religion" placeholder="Select religion" options={RELIGIONS} value={form.religion ?? ""} onChange={value => setValue("religion", value)} />
           <SelectField label="Marital Status" placeholder="Select marital status" options={MARITAL_STATUSES} value={form.maritalStatus ?? ""} onChange={value => setValue("maritalStatus", value)} />
           <Field id={fieldId("children")} label="Number of Children"><Input id={fieldId("children")} type="number" min="0" placeholder="Enter number of children" {...inputProps("children")} /></Field>
-          <Field id={fieldId("address")} label="Home Address"><Input id={fieldId("address")} placeholder="Enter home address" {...inputProps("address")} /></Field>
+          {/* Always shown; it does not depend on Marital Status. */}
+          <Field id={fieldId("wedding-anniversary")} label="Wedding Anniversary Date"><Input id={fieldId("wedding-anniversary")} type="date" {...inputProps("weddingAnniversary")} /></Field>
+          <SelectField label="Category" placeholder="Select category" options={STAFF_CATEGORIES} value={form.staffCategory ?? ""} onChange={value => setValue("staffCategory", value)} />
         </div>
       </SectionCard>
 
       <SectionCard title="Work Information">
-        <div className={`grid gap-x-3 gap-y-3 ${fieldGrid}`}>
+        <div className={`grid gap-x-4 gap-y-4 ${fieldGrid}`}>
           <SearchableSelect label="Department" placeholder="Select department" searchPlaceholder="Search departments" options={selectOptions(departments)} value={form.department ?? ""} onChange={value => setValue("department", value)} emptyText="No departments available." />
+          <Field id={fieldId("job-role")} label="Job Role"><Input id={fieldId("job-role")} placeholder="Select or type job role" list={fieldId("job-role-options")} {...inputProps("jobRole")} /><datalist id={fieldId("job-role-options")}>{JOB_ROLE_OPTIONS.map(role => <option key={role} value={role} />)}</datalist></Field>
           <SearchableSelect label="Team" placeholder="Select team" searchPlaceholder="Search teams" options={selectOptions(teams)} value={form.team ?? ""} onChange={value => setValue("team", value)} emptyText="No teams available." />
-          {otherTeams.length > 0 && <p className="self-end pb-2 text-[9px]" style={{ color: C.tertiary400 }}>Also in {otherTeams.join(", ")}. Changing Team here does not affect {otherTeams.length === 1 ? "that team" : "those teams"}.</p>}
+          {otherTeams.length > 0 && <p className="self-end pb-2 text-[11.5px] leading-snug" style={{ color: C.tertiary600 }}>Also in {otherTeams.join(", ")}. Changing Team here does not affect {otherTeams.length === 1 ? "that team" : "those teams"}.</p>}
           <SearchableSelect label="Branch" placeholder="Select branch" searchPlaceholder="Search branches" options={selectOptions(branches)} value={form.branch ?? ""} onChange={value => setValue("branch", value)} emptyText="No branches available." />
           <SearchableSelect label="Division" placeholder="Select division" searchPlaceholder="Search divisions" options={selectOptions(divisions)} value={form.division ?? ""} onChange={value => setValue("division", value)} emptyText="No divisions available." />
           <SearchableSelect label="Business Unit" placeholder="Select business unit" searchPlaceholder="Search business units" options={selectOptions(businessUnits)} value={form.businessUnit ?? ""} onChange={value => setValue("businessUnit", value)} emptyText="No business units available." />
@@ -373,11 +392,9 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
       </SectionCard>
 
       <SectionCard title="Employment Data">
-        <div className={`grid gap-x-3 gap-y-3 ${fieldGrid}`}>
+        <div className={`grid gap-x-4 gap-y-4 ${fieldGrid}`}>
           <Field id={fieldId("employment-date")} label="Employment Date" required error={errors.employmentDate}><Input id={fieldId("employment-date")} type="date" {...inputProps("employmentDate")} /></Field>
           <Field id={fieldId("staff-id")} label="Staff ID"><Input id={fieldId("staff-id")} placeholder="Enter staff ID" {...inputProps("staffId")} /></Field>
-          <Field id={fieldId("job-role")} label="Job Role"><Input id={fieldId("job-role")} placeholder="Select or type job role" list={fieldId("job-role-options")} {...inputProps("jobRole")} /><datalist id={fieldId("job-role-options")}>{JOB_ROLE_OPTIONS.map(role => <option key={role} value={role} />)}</datalist></Field>
-          <SelectField label="Category" placeholder="Select category" options={CATEGORIES} value={form.category ?? ""} onChange={value => setValue("category", value)} />
         </div>
       </SectionCard>
 
@@ -386,11 +403,11 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
           {isFullTime && (
             <div>
               <div className="flex items-center justify-between gap-3 mb-3">
-                <div className="text-[11px] font-semibold" style={{ color: C.tertiary400 }}>Salary Data</div>
-                <Button type="button" variant={entry.salaryOpen ? "secondary" : "outline"} size="sm" onClick={() => patch({ salaryOpen: !entry.salaryOpen })}>{entry.salaryOpen ? <ChevronDown /> : <Plus />} {entry.salaryOpen ? "Collapse Salary Data" : "Add Salary Data"}</Button>
+                <h4 className="text-[13.5px] font-semibold" style={{ color: C.tertiary800 }}>Salary Data</h4>
+                <Button type="button" variant={entry.salaryOpen ? "outline" : "default"} className={entry.salaryOpen ? "h-[40px] px-4" : "h-[40px] px-4 font-semibold shadow-sm bg-[var(--c-purple)] text-white hover:bg-[var(--c-purple)]/90 dark:bg-[var(--c-magenta)] dark:text-[var(--c-magenta900)] dark:hover:bg-[var(--c-magenta)]/90"} onClick={() => patch({ salaryOpen: !entry.salaryOpen })}>{entry.salaryOpen ? <ChevronDown /> : <Plus />} {entry.salaryOpen ? "Collapse Salary Data" : "Add Salary Data"}</Button>
               </div>
               {entry.salaryOpen ? (
-                <div className={`grid gap-x-3 gap-y-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
+                <div className={`grid gap-x-4 gap-y-4 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
                   <Field id={fieldId("annual-salary")} label="Annual Salary" required error={errors.annualSalary}><Input id={fieldId("annual-salary")} type="number" min="0" placeholder="Enter annual salary" {...inputProps("annualSalary")} /></Field>
                   <SearchableSelect label="Cadre" placeholder="Select cadre" searchPlaceholder="Search cadres" options={cadreOptions} value={form.cadre ?? ""} onChange={value => patch({ form: { ...form, cadre: value, cadreStep: "" }, errors: { ...errors, cadre: "", cadreStep: "" } })} />
                   <SearchableSelect label="Cadre Step" placeholder="Select cadre step" searchPlaceholder="Search cadre steps" options={cadreSteps} value={form.cadreStep ?? ""} onChange={value => setValue("cadreStep", value)} emptyText={form.cadre ? (selectedCadre?.steps.length ? "No steps found." : "This cadre has no steps yet. Add steps in Cadre.") : "Select a cadre first."} />
@@ -400,18 +417,18 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
                   <Field id={fieldId("rsa-id")} label="RSA ID"><Input id={fieldId("rsa-id")} placeholder="Enter RSA ID" {...inputProps("rsaId")} /></Field>
                   <SearchableSelect label="PFA" placeholder="Select PFA" searchPlaceholder="Search PFAs" options={PFAS} value={form.pfa ?? ""} onChange={value => setValue("pfa", value)} />
                 </div>
-              ) : <p className="text-[10px]" style={{ color: C.tertiary400 }}>Salary information is optional and can be added now or later.</p>}
+              ) : <p className="text-[12px]" style={{ color: C.tertiary600 }}>Salary information is optional and can be added now or later.</p>}
             </div>
           )}
           {isOutsourced && (
-            <div className={`grid gap-x-3 gap-y-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
+            <div className={`grid gap-x-4 gap-y-4 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
               <Field id={fieldId("cost-of-hire")} label="Cost of Hire" required={!manage} error={errors.costOfHire}><Input id={fieldId("cost-of-hire")} type="number" min="0" step="0.01" placeholder="Enter cost of hire" {...inputProps("costOfHire")} /></Field>
             </div>
           )}
           {!isOutsourced && (
           <div className={isFullTime ? "border-t border-border pt-4" : ""}>
-            <div className="text-[11px] font-semibold mb-3" style={{ color: C.tertiary400 }}>Bank Account Details</div>
-            <div className={`grid gap-x-3 gap-y-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
+            <h4 className="text-[13.5px] font-semibold mb-3" style={{ color: C.tertiary800 }}>Bank Account Details</h4>
+            <div className={`grid gap-x-4 gap-y-4 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
               <SearchableSelect label="Bank Name" placeholder="Select bank" searchPlaceholder="Search banks" options={BANK_OPTIONS} value={form.bankName ?? ""} onChange={value => setBankValue("bankName", value)} required error={errors.bankName} emptyText="No banks found." />
               <Field id={fieldId("account-number")} label="Account Number" required error={errors.accountNumber}><Input id={fieldId("account-number")} inputMode="numeric" placeholder="Enter account number" value={form.accountNumber ?? ""} onChange={event => setBankValue("accountNumber", event.target.value.replace(/\D/g, "").slice(0, 10))} aria-invalid={Boolean(errors.accountNumber)} /></Field>
             </div>
@@ -421,7 +438,7 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
               </Button>
             </div>
             {entry.bankMessage && (
-              <div className="mt-3 rounded-lg border px-3 py-2 text-[10px] font-medium" role="status" style={{
+              <div className="mt-3 rounded-lg border px-3 py-2 text-[12px] font-medium" role="status" style={{
                 background: entry.bankVerification === "success" ? S.success50 : entry.bankVerification === "loading" ? C.purple100 : S.error50,
                 borderColor: entry.bankVerification === "success" ? S.success100 : entry.bankVerification === "loading" ? C.purple200 : S.error100,
                 color: entry.bankVerification === "success" ? S.success : entry.bankVerification === "loading" ? C.purple : S.error,
@@ -433,14 +450,14 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
       </SectionCard>
 
       <SectionCard title="Identification Data">
-        <div className={`grid gap-x-3 gap-y-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
+        <div className={`grid gap-x-4 gap-y-4 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
           <Field id={fieldId("bvn")} label="Bank Verification Number"><Input id={fieldId("bvn")} inputMode="numeric" placeholder="Enter bank verification number" {...inputProps("bvn")} /></Field>
           <Field id={fieldId("nin")} label="National Identification Number"><Input id={fieldId("nin")} inputMode="numeric" placeholder="Enter national identification number" {...inputProps("nin")} /></Field>
         </div>
       </SectionCard>
 
       <SectionCard title="Next-of-Kin Information">
-        <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
+        <div className={`grid gap-4 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
           <Field id={fieldId("next-first-name")} label="First Name"><Input id={fieldId("next-first-name")} placeholder="Type first name" {...inputProps("nextFirstName")} /></Field>
           <Field id={fieldId("next-last-name")} label="Last Name"><Input id={fieldId("next-last-name")} placeholder="Type last name" {...inputProps("nextLastName")} /></Field>
           <SearchableSelect label="Relationship" placeholder="Select Relationship" searchPlaceholder="Search relationships" options={RELATIONSHIPS} value={form.nextRelationship ?? ""} onChange={value => setValue("nextRelationship", value)} />
@@ -451,7 +468,7 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
       </SectionCard>
 
       <SectionCard title="Beneficiary Information">
-        <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
+        <div className={`grid gap-4 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
           <Field id={fieldId("beneficiary-first-name")} label="First Name"><Input id={fieldId("beneficiary-first-name")} placeholder="Type first name" {...inputProps("beneficiaryFirstName")} /></Field>
           <Field id={fieldId("beneficiary-last-name")} label="Last Name"><Input id={fieldId("beneficiary-last-name")} placeholder="Type last name" {...inputProps("beneficiaryLastName")} /></Field>
           <SearchableSelect label="Relationship" placeholder="Select Relationship" searchPlaceholder="Search relationships" options={RELATIONSHIPS} value={form.beneficiaryRelationship ?? ""} onChange={value => setValue("beneficiaryRelationship", value)} />
@@ -462,7 +479,7 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
       </SectionCard>
 
       <SectionCard title="Social Profiles">
-        <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
+        <div className={`grid gap-4 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
           {SOCIAL_FIELDS.map(([key, label, host]) => (
             <Field key={key} id={fieldId(key)} label={label} error={errors[key]}><Input id={fieldId(key)} type="url" placeholder={`https://${host}/profile`} {...inputProps(key)} /></Field>
           ))}
@@ -514,7 +531,7 @@ function EmployeeEntryForm({ entry, index, viewMode, branches, divisions, busine
 
       {!manage && <>
         <Button type="button" variant="outline" className="w-full border-dashed" onClick={onAddEntry}><Plus /> Add Additional Employee Row</Button>
-        <p className="text-[9px] text-center" style={{ color: C.tertiary400 }}>Employee {index + 1} is kept in this form while you add another entry.</p>
+        <p className="text-[11.5px] text-center" style={{ color: C.tertiary600 }}>Employee {index + 1} is kept in this form while you add another entry.</p>
       </>}
     </div>
   );
@@ -569,7 +586,9 @@ export function AddEmployeePage({ branches, divisions, businessUnits, department
   const [uploadState, setUploadState] = useState<"idle" | "uploading" | "uploaded" | "error">("idle");
   const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const isMobile = viewMode === "mobile";
+  // Follows the preview size, or the real screen width when no preview size is set (as the sidebar does).
+  const screenMode = useScreenViewMode(viewMode);
+  const isMobile = screenMode === "mobile";
 
   const updateEntry = (updated: EmployeeEntry) => setEntries(current => current.map(entry => entry.id === updated.id ? updated : entry));
   const addEntry = () => {
@@ -624,8 +643,8 @@ export function AddEmployeePage({ branches, divisions, businessUnits, department
       <div className="rounded-xl border border-dashed border-border p-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3 mb-3">
           <div>
-            <div className="text-[11px] font-semibold" style={{ color: C.tertiary400 }}>Upload Employee Data</div>
-            <p className="text-[9px] mt-0.5" style={{ color: C.tertiary400 }}>
+            <div className="text-[13.5px] font-semibold" style={{ color: C.tertiary800 }}>Upload Employee Data</div>
+            <p className="text-[12px] mt-1" style={{ color: C.tertiary600 }}>
               Complete the NotchHR template and upload it as an XLSX file.
             </p>
           </div>
@@ -635,8 +654,8 @@ export function AddEmployeePage({ branches, divisions, businessUnits, department
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex size-10 items-center justify-center rounded-xl" style={{ background: C.purple100 }}><FileSpreadsheet className="size-4" style={{ color: C.purple }} /></div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[10px] font-semibold">{file?.name ?? "No XLSX file selected"}</div>
-            <p className="text-[9px] mt-0.5" style={{ color: uploadState === "uploaded" ? S.success : uploadState === "error" ? S.error : C.tertiary400 }}>
+            <div className="truncate text-[13px] font-semibold">{file?.name ?? "No XLSX file selected"}</div>
+            <p className="text-[12px] mt-1" style={{ color: uploadState === "uploaded" ? S.success : uploadState === "error" ? S.error : C.tertiary400 }}>
               {uploadState === "uploaded"
                 ? "Upload complete."
                 : uploadState === "uploading"
@@ -645,7 +664,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, department
                     ? "Upload failed. Replace the file or retry."
                     : "Select the completed NotchHR employee template."}
             </p>
-            {fileError && <p className="text-[9px] text-destructive mt-1" role="alert">{fileError}</p>}
+            {fileError && <p className="text-[11.5px] text-destructive mt-1" role="alert">{fileError}</p>}
           </div>
           <Button type="button" variant="outline" size="sm" disabled={uploadState === "uploading"} onClick={() => fileRef.current?.click()}><Upload /> {file ? "Replace File" : "Select XLSX File"}</Button>
           {file && <Button type="button" variant="ghost" size="sm" disabled={uploadState === "uploading"} onClick={removeFile}><X /> Remove</Button>}
@@ -711,8 +730,8 @@ export function AddEmployeePage({ branches, divisions, businessUnits, department
       {bulkUploadMode ? (
         <div className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`}>
           <div className="mb-4">
-            <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary400 }}>Bulk Employees Upload</div>
-            <p className="text-[11px] mt-1" style={{ color: C.tertiary400 }}>Download the employee template, complete it offline, and upload the XLSX file.</p>
+            <div className="text-[20px] font-bold leading-tight" style={{ color: C.tertiary800 }}>Bulk Employees Upload</div>
+            <p className="text-[13px] mt-1.5" style={{ color: C.tertiary600 }}>Download the employee template, complete it offline, and upload the XLSX file.</p>
           </div>
           <div className="grid gap-4">
             {uploadPanel}
@@ -722,10 +741,10 @@ export function AddEmployeePage({ branches, divisions, businessUnits, department
           </div>
         </div>
       ) : (
-      <form onSubmit={submit} className={`flex-1 min-h-0 overflow-y-auto ${isMobile ? "p-3" : "p-5"}`} noValidate>
+      <form onSubmit={submit} className={`flex-1 min-h-0 overflow-y-auto ${FIELD_TEXT} ${isMobile ? "p-3" : "p-5"}`} noValidate>
         <div className="mb-4">
-          <div className="text-[18px] font-bold leading-tight" style={{ color: C.tertiary400 }}>{editing ? "Edit Employee" : "Add Employee"}</div>
-          <p className="text-[11px] mt-1" style={{ color: C.tertiary400 }}>{editing ? `Update ${edit!.employeeName}'s record. Saving changes this employee; it does not create a new one.` : "Complete one or more independent employee entries, then submit them together."}</p>
+          <div className="text-[20px] font-bold leading-tight" style={{ color: C.tertiary800 }}>{editing ? "Edit Employee" : "Add Employee"}</div>
+          <p className="text-[13px] mt-1.5" style={{ color: C.tertiary600 }}>{editing ? `Update ${edit!.employeeName}'s record. Saving changes this employee; it does not create a new one.` : "Complete one or more independent employee entries, then submit them together."}</p>
         </div>
 
         <div className="grid gap-4">
@@ -741,17 +760,17 @@ export function AddEmployeePage({ branches, divisions, businessUnits, department
                     <Button type="button" variant="ghost" className="h-auto min-w-0 flex-1 justify-start px-2 py-2 text-left">
                       <ChevronDown className={`size-4 flex-shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[12px] font-bold" style={{ color: C.tertiary400 }}>{editing ? edit!.employeeName : `Employee ${index + 1}`}</span>
-                        <span className="block truncate text-[9px] font-normal" style={{ color: C.tertiary400 }}>{summary} · {entry.form.employeeType ? `${employmentTypeOf(entry.form.employeeType)} Employee` : "Select employee type"}</span>
+                        <span className="block text-[14px] font-bold" style={{ color: C.tertiary800 }}>{editing ? edit!.employeeName : `Employee ${index + 1}`}</span>
+                        <span className="block truncate text-[12px] font-normal mt-0.5" style={{ color: C.tertiary600 }}>{summary} · {entry.form.employeeType ? `${employmentTypeOf(entry.form.employeeType)} Employee` : "Select employee type"}</span>
                       </span>
-                      {errorCount > 0 && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[9px] text-destructive">{errorCount} errors</span>}
+                      {errorCount > 0 && <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] text-destructive">{errorCount} errors</span>}
                     </Button>
                   </CollapsibleTrigger>
                   {index > 0 && <Button type="button" variant="ghost" size="icon" onClick={() => removeEntry(entry.id)} aria-label={`Remove employee ${index + 1}`}><Trash2 /></Button>}
                 </div>
                 <CollapsibleContent>
                   <div className={`grid gap-4 ${isMobile ? "p-3" : "p-4"}`}>
-                    <EmployeeEntryForm entry={entry} index={index} viewMode={viewMode} branches={branches} divisions={divisions} businessUnits={businessUnits} departments={departments} teams={teams} cadres={cadres} otherTeams={edit?.otherTeams} onChange={updateEntry} onAddEntry={addEntry} manage={editing} />
+                    <EmployeeEntryForm entry={entry} index={index} viewMode={screenMode} branches={branches} divisions={divisions} businessUnits={businessUnits} departments={departments} teams={teams} cadres={cadres} otherTeams={edit?.otherTeams} onChange={updateEntry} onAddEntry={addEntry} manage={editing} />
                   </div>
                 </CollapsibleContent>
               </Collapsible>
@@ -761,7 +780,7 @@ export function AddEmployeePage({ branches, divisions, businessUnits, department
           {!editing && uploadPanel}
 
           <div className={`rounded-xl border border-border p-3 flex ${isMobile ? "flex-col-reverse" : "items-center justify-between"} gap-3`} style={{ background: C.white }}>
-            <p className="text-[9px]" style={{ color: C.tertiary400 }}>Required fields are marked with an asterisk. Submissions are saved in this browser session.</p>
+            <p className="text-[12px]" style={{ color: C.tertiary600 }}>Required fields are marked with an asterisk. Submissions are saved in this browser session.</p>
             <div className="flex gap-2 justify-end">
               <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
               <Button type="submit" disabled={submitting}>{submitting ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} {submitting ? (editing ? "Saving…" : "Submitting…") : editing ? "Save Changes" : entries.length > 1 ? `Add ${entries.length} Employees` : "Add Employee"}</Button>

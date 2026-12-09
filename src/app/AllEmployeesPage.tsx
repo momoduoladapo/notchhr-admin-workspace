@@ -1229,7 +1229,8 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
               <span className="text-[10px] font-semibold" style={{ color: C.tertiary400 }}>Select Department</span>
               <Select value={bulkDepartmentId || undefined} onValueChange={setBulkDepartmentId}>
                 <SelectTrigger className="w-full text-[11px]" aria-label="Select department"><SelectValue placeholder={departments?.length ? "Choose a department" : "No departments available"} /></SelectTrigger>
-                <SelectContent className="font-['Poppins']">{(departments ?? []).map(department => <SelectItem key={department.id} value={department.id}>{department.name}</SelectItem>)}</SelectContent>
+                {/* The list is portalled to <body>; z-[9500] (the floating layer InfoTip uses) puts it above this page's z-[9000] modal. */}
+                <SelectContent className="z-[9500] font-['Poppins']">{(departments ?? []).map(department => <SelectItem key={department.id} value={department.id}>{department.name}</SelectItem>)}</SelectContent>
               </Select>
             </label>
           </div>

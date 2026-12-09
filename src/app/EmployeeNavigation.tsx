@@ -7,6 +7,7 @@ import {
 import { C } from "./tokens";
 import type { ViewMode } from "./tokens";
 import { useScreenViewMode } from "./attendance-concept/ui/kit";
+import { OrganisationSwitcher } from "./components/OrganisationSwitcher";
 
 export type EmployeeNavigationPreference = "sidebar" | "horizontal";
 export type NavigationItem = { id: string; label: string; icon: React.ElementType };
@@ -304,6 +305,8 @@ export function EmployeeNavigationShell({
               <NavigationItems activeItem={activeItem} onNavigate={onNavigate} horizontal={false} items={items} />
               {sidebarFooter && <div className="mx-2 mt-2 border-t border-border px-1 pb-4 pt-4">{sidebarFooter}</div>}
             </div>
+            {/* Current organisation, pinned to the bottom of the sidebar; its list opens above it. */}
+            <div className="flex-shrink-0 border-t border-border p-2"><OrganisationSwitcher /></div>
           </aside>
         )}
 
@@ -362,6 +365,7 @@ export function EmployeeNavigationShell({
               />
               {sidebarFooter && <div className="mx-2 mt-2 border-t border-border px-2 pb-4 pt-4">{sidebarFooter}</div>}
             </div>
+            <div className="flex-shrink-0 border-t border-border p-3"><OrganisationSwitcher /></div>
           </aside>
         </div>
       )}

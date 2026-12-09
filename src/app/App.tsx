@@ -17,6 +17,7 @@ import { toast, Toaster } from "./lib/toast";
 import { DonutChart, SimpleAreaChart } from "./lib/charts";
 import imgLogo from "@/imports/Header/1e98815916c2da691000efb84bd865b81ff2aff7.png";
 import { ProductSwitcher } from "./components/ProductSwitcher";
+import { OrganisationSwitcherContext } from "./components/OrganisationSwitcher";
 import { useScreenViewMode } from "./attendance-concept/ui/kit";
 import { ExperienceSwitchLink, ModuleHeaderControls } from "./components/ExperienceSwitch";
 import { attendanceConceptPath, attendanceExistingPath, eventsConceptPath, eventsExistingPath, volunteeringConceptPath, volunteeringExistingPath } from "./moduleExperiences";
@@ -5753,6 +5754,7 @@ function AppInner() {
   useMembershipHistory("Business Unit", businessUnits, unit => unit.employeeIds);
   const [rewindOpen, setRewindOpen] = useState(false);
   const [pendingOrg, setPendingOrg] = useState<OrgAccount | null>(null);
+  const organisationSwitcher = useMemo(() => ({ organisations: ORG_ACCOUNTS, activeId: activeOrgId, onSelect: setPendingOrg }), [activeOrgId]);
   const [bulkEmployeeUploadMode, setBulkEmployeeUploadMode] = useState(false);
   const [pendingSpreadsheetUpload, setPendingSpreadsheetUpload] = useState<
     "bonuses" | "deductions" | "tax-relief" | "benefits" | null
@@ -6114,6 +6116,8 @@ function AppInner() {
       {/* ── Preview Frame ────────────────────────────────────────────────────── */}
       <div className="flex-1 flex justify-center items-start overflow-hidden" style={{ padding: isConstrained ? "20px 20px 0" : "0" }}>
         <div style={frameStyle} className={isDark ? "dark" : ""}>
+          {/* Sidebar organisation switcher: the admin's organisations and the existing switch action (confirmation, then switch). */}
+          <OrganisationSwitcherContext.Provider value={organisationSwitcher}>
           <DashboardHeader scenario={scenario} plan={plan} viewMode={viewMode} activeModule={appView === "employee" || appView === "all-employees" || appView === "employee-profile" || appView === "employee-manage" || appView === "employee-salary" || appView === "employee-subpage" || appView === "add-employee" || appView === "department" || appView === "department-details" || appView === "department-manage" || appView === "all-departments" || appView === "add-department" || appView === "branch" || appView === "branch-details" || appView === "branch-manage" || appView === "business-unit" || appView === "business-unit-details" || appView === "division" || appView === "division-details" || appView === "teams" || appView === "team-details" || appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre" || appView === "transfer" ? "employee" : appView === "module" ? selectedModule : appView === "dashboard" ? "dashboard" : appView === "events" || appView === "events-concept" ? "events" : appView === "volunteering" || appView === "volunteering-concept" ? "volunteering" : appView} tourStep={tourStep} onTourStep={setTourStep} onTourComplete={completeTour} tourCompleted={tourCompleted} activeOrgId={activeOrgId} onLogout={() => { setAuthInitialStep("login"); logout(); setActiveOrgId("notchhr-000"); navigate("/auth/login"); }} onSwitchOrg={setPendingOrg} onStartTour={() => { setAppView("dashboard"); setTourStep(0); }} onPlanChange={setPlan} walletState={walletState} attendanceState={attendanceState} isDark={isDark} onToggleDark={() => setIsDark(d => !d)} onManageSub={() => setAppView("subscription")} onNavigate={mod => {
             if (mod === "employee") setAppView("employee");
             else if (mod === "dashboard") setAppView("dashboard");
@@ -6538,6 +6542,7 @@ function AppInner() {
               }} scenario={scenario} plan={plan} viewMode={viewMode} tourEditMode={tourStep === 3} onScenarioChange={setScenario} walletState={walletState} walletProgress={walletProgress} generatedWallets={generatedWallets} walletGenerating={walletGenerating} lastUsedWalletId={lastUsedWalletId} onGenerateWallet={generateWallet} onWalletUsed={setLastUsedWalletId} attendanceState={attendanceState} setAttendanceState={setAttendanceState} isDark={isDark} />
             )}
           </main>
+          </OrganisationSwitcherContext.Provider>
         </div>
       </div>
       {pendingOrg && (
