@@ -5015,15 +5015,16 @@ function DashboardHeader({ scenario, plan, viewMode, activeModule, tourStep, onT
         {/* Search bar — click to open panel */}
         {!isMobile && (
           <div className="relative flex-1 flex justify-center px-3">
-            {/* One even 1px border on all sides in every state; open/focus adds a soft outer ring, so nothing shifts. */}
+            {/* One even 1px border on all sides in every state, so nothing shifts. Light mode: open/focus adds a soft outer ring.
+                Dark mode: the border alone changes colour (the ring read as a second, mismatched edge on the dark header). */}
             <button onClick={() => toggle("search")}
               aria-expanded={activePanel === "search"}
               aria-haspopup="dialog"
-              className="relative flex h-[38px] w-full max-w-[420px] items-center justify-between rounded-full border px-[14px] outline-none transition-[background-color,border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
+              className={`relative flex h-[38px] w-full max-w-[420px] items-center justify-between rounded-full border px-[14px] outline-none transition-[background-color,border-color,box-shadow] focus-visible:border-ring ${isDark ? "focus-visible:!border-ring focus-visible:!bg-[var(--selected-bg)]" : "focus-visible:ring-[3px] focus-visible:ring-ring/40"}`}
               style={{
                 background: activePanel === "search" ? C.selectedBg : "var(--c-bg-soft)",
                 borderColor: activePanel === "search" ? "var(--ring)" : "var(--c-tertiary200)",
-                boxShadow: activePanel === "search" ? `0 0 0 3px ${C.selectedBg}` : undefined,
+                boxShadow: activePanel === "search" && !isDark ? `0 0 0 3px ${C.selectedBg}` : undefined,
               }}>
               <span className="text-[13px] font-normal" style={{ color: C.tertiary }}>Search workspace</span>
               <div className="flex items-center gap-1.5">
@@ -5655,7 +5656,7 @@ function AppInner() {
   const { session, isInitializing, login, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [startedAtRoot] = useState(() => window.location.pathname === "/");
+  const [startedAtRoot] = useState(() => location.pathname === "/");
   const isAuthRoute = location.pathname.startsWith("/auth/");
   const [activeOrgId, setActiveOrgId] = useState<string>("notchhr-000");
   const [authInitialStep, setAuthInitialStep] = useState<"login" | "org-select">("login");
@@ -5663,14 +5664,14 @@ function AppInner() {
   const [scenario, setScenario] = useState<ScenarioId>(1);
   const [viewMode, setViewMode] = useState<ViewMode>("desktop");
   const [isDark, setIsDark] = useState(false);
-  const [appView, setAppView] = useState<AppView>(() => viewFromPath(window.location.pathname));
+  const [appView, setAppView] = useState<AppView>(() => viewFromPath(location.pathname));
   const [selectedModule, setSelectedModule] = useState(() => {
-    const moduleId = window.location.pathname.split("/").filter(Boolean)[0];
+    const moduleId = location.pathname.split("/").filter(Boolean)[0];
     return moduleId && MODULE_DISPLAY[moduleId] ? moduleId : "dashboard";
   });
   const [attendancePage, setAttendancePage] = useState<AttendancePage>(() => attendancePageFromPath(location.pathname));
   const [profileEmployeeId, setProfileEmployeeId] = useState<number>(() => {
-    const match = window.location.pathname.match(/^\/all-employees\/(\d+)(?:\/manage|\/setup-salary|\/goals|\/assessment(?:\/assess)?|\/documents(?:\/new)?)?\/?$/);
+    const match = location.pathname.match(/^\/all-employees\/(\d+)(?:\/manage|\/setup-salary|\/goals|\/assessment(?:\/assess)?|\/documents(?:\/new)?)?\/?$/);
     return match ? Number(match[1]) : 1;
   });
   const [profileBackStack, setProfileBackStack] = useState<Array<{ view: AppView; employeeId?: number }>>([]);
@@ -5678,11 +5679,11 @@ function AppInner() {
   const [eventsConceptPage, setEventsConceptPage] = useState<EventsConceptPage>(() => eventsConceptPageFromPath(location.pathname));
   const [volunteeringPage, setVolunteeringPage] = useState<VolunteeringPage>(() => volunteeringPageFromPath(location.pathname));
   const [volunteeringConceptPage, setVolunteeringConceptPage] = useState<VolunteeringConceptPage>(() => volunteeringConceptPageFromPath(location.pathname));
-  const [selectedDepartmentId, setSelectedDepartmentId] = useState(() => window.location.pathname.startsWith("/departments/") && !window.location.pathname.startsWith("/departments/new") ? decodeURIComponent(window.location.pathname.split("/")[2]) : "");
-  const [selectedBranchId, setSelectedBranchId] = useState(() => window.location.pathname.startsWith("/branches/") ? decodeURIComponent(window.location.pathname.split("/")[2]) : "");
-  const [selectedBusinessUnitId, setSelectedBusinessUnitId] = useState(() => window.location.pathname.startsWith("/business-units/") ? decodeURIComponent(window.location.pathname.slice("/business-units/".length)) : "");
-  const [selectedDivisionId, setSelectedDivisionId] = useState(() => window.location.pathname.startsWith("/divisions/") ? decodeURIComponent(window.location.pathname.slice("/divisions/".length)) : "");
-  const [selectedTeamId, setSelectedTeamId] = useState(() => window.location.pathname.startsWith("/teams/") ? decodeURIComponent(window.location.pathname.slice("/teams/".length)) : "");
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState(() => location.pathname.startsWith("/departments/") && !location.pathname.startsWith("/departments/new") ? decodeURIComponent(location.pathname.split("/")[2]) : "");
+  const [selectedBranchId, setSelectedBranchId] = useState(() => location.pathname.startsWith("/branches/") ? decodeURIComponent(location.pathname.split("/")[2]) : "");
+  const [selectedBusinessUnitId, setSelectedBusinessUnitId] = useState(() => location.pathname.startsWith("/business-units/") ? decodeURIComponent(location.pathname.slice("/business-units/".length)) : "");
+  const [selectedDivisionId, setSelectedDivisionId] = useState(() => location.pathname.startsWith("/divisions/") ? decodeURIComponent(location.pathname.slice("/divisions/".length)) : "");
+  const [selectedTeamId, setSelectedTeamId] = useState(() => location.pathname.startsWith("/teams/") ? decodeURIComponent(location.pathname.slice("/teams/".length)) : "");
   const [addDepartmentReturnView, setAddDepartmentReturnView] = useState<"department" | "all-departments">("department");
   const [departments, setDepartments] = useState<DepartmentRecord[]>(() => {
     try {
@@ -5743,9 +5744,13 @@ function AppInner() {
       return DEFAULT_CADRES;
     }
   });
-  // Department and team moves are added to each employee's Employee History.
+  // Department, team, branch, division and business unit moves are added to each employee's Employee History
+  // when the records change (from any page), so each move is recorded once.
   useMembershipHistory("Department", departments, departmentEmployeeIds);
   useMembershipHistory("Team", teams, team => team.employeeIds);
+  useMembershipHistory("Branch", branches, branch => branch.employeeIds);
+  useMembershipHistory("Division", divisions, division => division.employeeIds);
+  useMembershipHistory("Business Unit", businessUnits, unit => unit.employeeIds);
   const [rewindOpen, setRewindOpen] = useState(false);
   const [pendingOrg, setPendingOrg] = useState<OrgAccount | null>(null);
   const [bulkEmployeeUploadMode, setBulkEmployeeUploadMode] = useState(false);

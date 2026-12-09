@@ -157,7 +157,9 @@
   --destructive: #f87171;
   --destructive-foreground: #ffffff;
   --border: rgba(255, 255, 255, 0.15);
-  --input: transparent;
+  /* Edge (and, at 30%, the fill) of text fields, selects, outline buttons, checkboxes and switches. Transparent made
+     them look like plain text in dark mode; this keeps them visibly selectable. */
+  --input: rgba(255, 255, 255, 0.2);
   --input-background: #424040;
   --switch-background: #5a5858;
   --font-weight-medium: 500;

@@ -797,8 +797,7 @@ export function AddDepartmentPage({
           style={{ background: C.white }}
         >
           <p className="text-[10px]" style={{ color: C.tertiary400 }}>
-            All information is stored in frontend session state for this
-            prototype.
+            Review the department details before saving.
           </p>
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={onCancel}>

@@ -285,7 +285,7 @@ export function DepartmentPage({
             ))}
           </div>
           <div className="mt-4 pt-3 border-t border-border text-[9px] leading-relaxed" style={{ color: C.tertiary400 }}>
-            Prototype distribution based on the local mock department dataset. The six largest assigned departments are shown.
+            Based on active employees in each department. The six largest departments with assigned employees are shown.
           </div>
         </section>
       </div>

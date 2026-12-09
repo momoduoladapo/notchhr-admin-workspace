@@ -53,13 +53,13 @@ import {
 import { statusWithChanges, useAllEmployeeRecords } from "./employeeStore";
 import { useScreenViewMode } from "./attendance-concept/ui/kit";
 import { DonutChart, MultiAreaChart, SimpleAreaChart } from "./lib/charts";
-import { C, S, type ViewMode } from "./tokens";
+import { C, KPI_CARD_RADIUS, S, type ViewMode } from "./tokens";
 
 // Tooltips on this page use the dark informational surface with white text (placement unchanged).
 const TIP_TEXT = DARK_TOOLTIP;
 // Light theme follows the Admin Dashboard: purple-led primary actions and lead chart series, pink as the supporting accent.
 // Dark theme keeps its existing magenta-led treatment unchanged.
-const THEME_SCOPE = `[--ov-lead:var(--c-purple)] [--ov-second:var(--c-magenta)] dark:[--ov-lead:var(--c-magenta)] dark:[--ov-second:var(--c-tertiary400)] dark:[--primary:var(--c-magenta)] dark:[--ring:var(--c-magenta)] ${LIGHT_HOVER_SCOPE}`;
+const THEME_SCOPE = `[--ov-lead:var(--c-purple)] [--ov-second:var(--c-magenta)] dark:[--ov-lead:var(--c-magenta)] dark:[--ov-second:var(--c-tertiary400)] dark:[--primary:var(--c-magenta)] dark:[--primary-foreground:var(--c-magenta900)] dark:[--ring:var(--c-magenta)] ${LIGHT_HOVER_SCOPE}`;
 const LEAD = "var(--ov-lead)";
 const SECOND = "var(--ov-second)";
 import type { EmployeeProfileReference } from "./employeeProfileNavigation";
@@ -156,6 +156,34 @@ function SectionHeader({ title, description, info, action }: { title: string; de
         {description && <span className="mt-0.5 block text-[12px]" style={{ color: C.tertiary400 }}>{description}</span>}
       </div>
       {action}
+    </div>
+  );
+}
+
+// Workforce Summary card layout: "1x8" is the original single row; "2x4" is two rows of four in the All Employees card style.
+type SummaryLayout = "1x8" | "2x4";
+const SUMMARY_LAYOUT_KEY = "notchhr-workforce-summary-layout";
+const readSummaryLayout = (): SummaryLayout => { try { return localStorage.getItem(SUMMARY_LAYOUT_KEY) === "2x4" ? "2x4" : "1x8"; } catch { return "1x8"; } };
+
+function SummaryLayoutToggle({ value, onChange }: { value: SummaryLayout; onChange: (value: SummaryLayout) => void }) {
+  return (
+    <div className="flex items-center rounded-full border border-border p-0.5" style={{ background: C.white }} role="group" aria-label="Workforce Summary card layout">
+      {([{ id: "1x8", label: "1 × 8", title: "One row of eight cards" }, { id: "2x4", label: "2 × 4", title: "Two rows of four cards" }] as const).map(option => {
+        const active = value === option.id;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            onClick={() => onChange(option.id)}
+            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "" : "hover:bg-muted"}`}
+            style={{ background: active ? C.selectedBg : undefined, color: active ? C.selectedText : C.tertiary400, boxShadow: active ? `inset 0 0 0 1px ${C.selectedBorder}` : undefined }}
+            aria-pressed={active}
+            title={option.title}
+          >
+            {option.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -304,6 +332,9 @@ export function EmployeeModulePage({
   // Follows the real screen width (phones and tablets) unless a preview size is chosen.
   const viewMode = useScreenViewMode(previewMode);
   const [filtersVisible, setFiltersVisible] = useState(true);
+  // Remembered in this browser; first visit shows the original 1 × 8 row.
+  const [summaryLayout, setSummaryLayout] = useState<SummaryLayout>(readSummaryLayout);
+  const changeSummaryLayout = (next: SummaryLayout) => { setSummaryLayout(next); try { localStorage.setItem(SUMMARY_LAYOUT_KEY, next); } catch { /* storage unavailable: lasts for this visit */ } };
   // "Hide filters panel": keeps the panel closed until the user shows it again. Filters still apply.
   const [panelHidden, setPanelHidden] = useState(() => { try { return sessionStorage.getItem(FILTER_PANEL_KEY) === "hidden"; } catch { return false; } });
   const togglePanelHidden = () => setPanelHidden(current => {
@@ -568,7 +599,31 @@ export function EmployeeModulePage({
           </div>
 
           <section>
-            <SectionHeader title="Workforce Summary" description="Population, employment relationship, and reporting-period movement." />
+            <SectionHeader title="Workforce Summary" description="Population, employment relationship, and reporting-period movement." action={<SummaryLayoutToggle value={summaryLayout} onChange={changeSummaryLayout} />} />
+            {summaryLayout === "2x4" ? (
+              // Same eight Employee Overview figures, in the All Employees KPI card style (AllEmployeesPage "Overall" cards):
+              // four per row on desktop, two per row on tablets and phones, as on All Employees.
+              <div className="grid gap-1.5" style={{ gridTemplateColumns: viewMode === "desktop" ? "repeat(4, minmax(0, 1fr))" : "repeat(2, minmax(0, 1fr))" }}>
+                {kpis.map(kpi => (
+                  <div key={kpi.label} className={`relative min-w-0 ${KPI_CARD_RADIUS.inner} border bg-white px-3 py-2.5 transition-colors hover:border-primary/30`} style={{ borderColor: "var(--c-border-solid)" }}>
+                    <button type="button" className={`absolute inset-0 cursor-pointer ${KPI_CARD_RADIUS.inner} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`} onClick={() => onNavigate?.("all-employees")} aria-label={`${kpi.label}: ${kpi.value.toLocaleString()}. View employees`} />
+                    <span className="pointer-events-none flex h-full flex-col justify-between gap-1">
+                      <span className="flex items-center gap-1 text-[11px] font-semibold leading-tight" style={{ color: C.tertiary400 }}>
+                        {kpi.label}<span className="pointer-events-auto relative z-10 inline-flex"><InfoTip className={TIP_TEXT} label={kpi.label}>{kpi.info}</InfoTip></span>
+                      </span>
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-baseline gap-1.5">
+                          <strong className="text-[20px] leading-none" style={{ color: C.tertiary400 }}>{kpi.value.toLocaleString()}</strong>
+                          {/* Phones: the comparison wraps instead of being cut off. */}
+                          <span className={`${viewMode === "mobile" ? "" : "truncate "}text-[10px] font-medium leading-tight`} style={{ color: C.tertiary400 }}>{kpi.compare}</span>
+                        </span>
+                        <span className="flex size-6 flex-shrink-0 items-center justify-center rounded-md bg-muted"><kpi.icon className="size-3.5" style={{ color: C.tertiary400 }} /></span>
+                      </span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
             <div
               className={`grid pb-1 ${viewMode === "desktop" ? "gap-1.5 overflow-x-hidden" : "gap-3 overflow-x-auto"}`}
               style={{ gridTemplateColumns: viewMode === "desktop" ? "repeat(8, minmax(0, 1fr))" : "repeat(8, minmax(180px, 1fr))" }}
@@ -590,6 +645,7 @@ export function EmployeeModulePage({
                 </div>
               ))}
             </div>
+            )}
           </section>
 
           <section>

@@ -51,7 +51,7 @@ function PreferenceSelector({
             key={option.id}
             type="button"
             onClick={() => onChange(option.id)}
-            className={`flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "" : "hover:bg-muted"}`}
+            className={`flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "" : "hover:bg-muted dark:hover:bg-[var(--c-purple100)]"}`}
             style={{
               background: active ? C.selectedBg : undefined,
               color: active ? C.selectedText : C.tertiary400,
@@ -112,8 +112,8 @@ function NavigationItems({
             }}
             className={
               horizontal
-                ? `flex items-center gap-1.5 px-3 py-3.5 text-[10px] font-semibold whitespace-nowrap border-b-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${active ? "" : "hover:bg-muted"}`
-                : `w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[11px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "font-semibold" : "font-medium hover:bg-muted"}`
+                ? `flex items-center gap-1.5 px-3 py-3.5 text-[10px] font-semibold whitespace-nowrap border-b-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${active ? "" : "hover:bg-muted dark:hover:bg-[var(--c-purple100)]"}`
+                : `w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[11px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "font-semibold" : "font-medium hover:bg-muted dark:hover:bg-[var(--c-purple100)]"}`
             }
             aria-current={active ? "page" : undefined}
             style={{

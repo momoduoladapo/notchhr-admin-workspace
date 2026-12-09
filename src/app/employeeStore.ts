@@ -9,8 +9,15 @@ import type { SalarySetup } from "./salarySetup";
 export type EmployeeStatus = Employee["status"];
 /** A job-role change made in Manage Employees. */
 export type RoleChange = { date: string; fromRole: string; toRole: string; department: string; branch: string };
-/** A department, team or salary change made in the Admin Workspace. Empty `from`/`to` = joined/left. */
-export type HistoryEntry = { date: string; kind: "Department" | "Team" | "Salary"; from: string; to: string };
+/** Structures an employee belongs to; a change of membership is recorded in Employee History. */
+export type StructureKind = "Department" | "Team" | "Branch" | "Division" | "Business Unit";
+/** Record fields whose saved changes are recorded in Employee History (job role has its own RoleChange). */
+export type RecordFieldKind = "Employment Status" | "Cadre" | "Employment Type" | "Name" | "Company Email" | "Staff ID" | "Employment Date";
+/**
+ * A change saved in the Admin Workspace, recorded when it is saved. Empty `from`/`to` = joined/left.
+ * `date` is the app's date when the change was saved (date only; no time is recorded).
+ */
+export type HistoryEntry = { date: string; kind: StructureKind | RecordFieldKind | "Salary"; from: string; to: string };
 /** The employee's salary set up in Setup Salary (monthly amounts). */
 export type SavedSalary = { basic: number; housing: number; transport: number; other: number; deductions: number; frequency: string; method: string; bank: string; accountNumber: string; setup?: SalarySetup };
 export type EmployeeChange = {
@@ -131,16 +138,35 @@ export function activeCount(ids: ReadonlyArray<number | string>): number {
   return [...new Set(ids.map(Number))].filter(isActiveEmployee).length;
 }
 
+const STATUS_LABEL: Record<EmployeeStatus, string> = { "Active Employee": "Active", "Inactive Employee": "Inactive" };
+
 export function setEmployeeStatus(ids: number[], status: EmployeeStatus) {
   const next = { ...changes };
   ids.forEach(id => {
     const original = BY_ID.get(id);
     if (!original) return;
     const change = { ...next[id] };
+    const before = change.status ?? original.status;
     if (status === original.status) delete change.status; else change.status = status;
+    // Only an actual change of status is recorded (activating an active employee records nothing).
+    if (before !== status) change.history = [...(change.history ?? []), { date: TODAY, kind: "Employment Status", from: STATUS_LABEL[before] ?? before, to: STATUS_LABEL[status] ?? status }];
     next[id] = change;
   });
   commit(next);
+}
+
+const typeLabel = (employeeType: string | undefined) => employeeType === "Outsourced Employee" ? "Outsourced" : employeeType === "Full-time Employee" ? "Fulltime" : "";
+/** Saved record fields compared with the current record: [kind, value before, value after]. Empty "after" = not changed by this save. */
+function fieldChanges(current: Employee, details: Record<string, string>): Array<[RecordFieldKind, string, string]> {
+  const name = [details.firstName || current.firstName, details.lastName || current.lastName].join(" ");
+  return [
+    ["Name", `${current.firstName} ${current.lastName}`, details.firstName || details.lastName ? name : ""],
+    ["Company Email", current.email, details.companyEmail ?? ""],
+    ["Staff ID", current.staffId, details.staffId ?? ""],
+    ["Employment Date", current.joinDate, details.employmentDate ?? ""],
+    ["Employment Type", current.category, typeLabel(details.employeeType)],
+    ["Cadre", current.cadre, details.cadre ?? ""],
+  ];
 }
 
 /** Saves a Manage Employees edit. A new job role is added to the employee's role history. */
@@ -154,7 +180,16 @@ export function updateEmployee(id: number, values: { jobRole?: string; details?:
     change.roleChanges = [...(change.roleChanges ?? []), { date: TODAY, fromRole: currentRole, toRole: nextRole, department: context.department, branch: context.branch }];
     change.jobRole = nextRole;
   }
-  if (values.details) change.details = { ...change.details, ...values.details };
+  if (values.details) {
+    // Record each field this save actually changes. Department, team, branch, division and business unit
+    // are recorded by useMembershipHistory when their records change, so they are not recorded twice here.
+    const current = withChanges(original, changes[id]);
+    const recorded = fieldChanges(current, values.details)
+      .filter(([, before, after]) => after.trim() && after.trim() !== (before ?? "").trim())
+      .map(([kind, before, after]): HistoryEntry => ({ date: TODAY, kind, from: before ?? "", to: after.trim() }));
+    if (recorded.length) change.history = [...(change.history ?? []), ...recorded];
+    change.details = { ...change.details, ...values.details };
+  }
   commit({ ...changes, [id]: change });
 }
 
@@ -179,7 +214,8 @@ export function saveEmployeeSalary(id: number, salary: SavedSalary, previous: Sa
  * are captured once. A move out of one record and into another is one entry. The employee's
  * current department or team is updated to match.
  */
-export function useMembershipHistory<T extends { id: string; name: string }>(kind: "Department" | "Team", records: T[], memberIds: (record: T) => Array<number | string>) {
+const STRUCTURE_FIELD: Record<StructureKind, string> = { Department: "departmentName", Team: "teamName", Branch: "branchName", Division: "divisionName", "Business Unit": "businessUnitName" };
+export function useMembershipHistory<T extends { id: string; name: string }>(kind: StructureKind, records: T[], memberIds: (record: T) => Array<number | string>) {
   const previous = useRef(records);
   useEffect(() => {
     const before = previous.current;
@@ -203,7 +239,7 @@ export function useMembershipHistory<T extends { id: string; name: string }>(kin
       const joined = [...(now.get(id) ?? new Map())].filter(([recordId]) => !was.get(id)?.has(recordId)).map(([, name]) => name);
       if (!left.length && !joined.length) return;
       // Keep the employee record's department or team in step with the records.
-      const field = kind === "Department" ? "departmentName" : "teamName";
+      const field = STRUCTURE_FIELD[kind];
       const current = [...(now.get(id)?.values() ?? [])];
       const details = { ...next[id]?.details, [field]: current.join(", ") };
       next[id] = { ...next[id], details, history: [...(next[id]?.history ?? []), { date: TODAY, kind, from: left.join(", "), to: joined.join(", ") }] };

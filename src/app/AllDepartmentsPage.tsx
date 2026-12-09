@@ -77,7 +77,7 @@ function DepartmentDetailsDialog({
                 <DepartmentAvatar department={department} />
                 <div>
                   <DialogTitle className="text-base" style={{ color: C.tertiary400 }}>{department.name}</DialogTitle>
-                  <DialogDescription className="text-xs mt-1">Frontend prototype department details</DialogDescription>
+                  <DialogDescription className="text-xs mt-1">Department details</DialogDescription>
                 </div>
               </div>
             </DialogHeader>

@@ -1,139 +1,68 @@
-// An employee's history at the company, built only from recorded events: the join date,
-// completed transfers, promotions, and the job-role, department, team and salary changes
-// saved in the Admin Workspace. Nothing is inferred or filled in.
-import type { EmployeeChange } from "./employeeStore";
+// An employee's history at the company, built only from recorded events. Nothing is inferred, generated or filled in.
+//
+// Sources:
+// - Changes saved in the Admin Workspace and recorded when they were saved (employeeStore): department, team,
+//   branch, division, business unit, job role, salary, employment status, cadre, employment type, name,
+//   company email, staff ID and employment date. Each holds the app's date when it was saved (date only).
+// - Records in the shared workforce data that the rest of the app already shows: the join date, completed
+//   transfers (the Transfers page) and promotions (the Employee module's Promotions figure), and the exit date.
+// No entry has a time, because no time is recorded for any of them.
+import type { EmployeeChange, HistoryEntry } from "./employeeStore";
 import { TRANSFERS, WORKFORCE_EVENTS, type Employee } from "./workforce";
 
-export type HistoryCategory = "Job Roles" | "Departments" | "Teams" | "Salary" | "Promotions" | "Transfers";
-export const HISTORY_CATEGORIES: readonly HistoryCategory[] = ["Job Roles", "Departments", "Teams", "Salary", "Promotions", "Transfers"];
-
-export type HistoryEvent = {
-  /** Effective date (ISO). */
+export type HistoryChange = {
+  /** Date of the change (ISO date, no time). */
   date: string;
-  title: string;
-  /** Plain-text detail lines. */
-  details: string[];
-  /** Salary amounts, shown masked until revealed. */
+  /** What changed, e.g. "Department", "Job Role", "Employment Status". */
+  change: string;
+  /** Previous value; empty when there was none (for example, added to a team). */
+  from: string;
+  /** New value; empty when the value was removed. */
+  to: string;
+  /** Salary changes: monthly gross amounts, shown masked until revealed. */
   salary?: { from: number; to: number };
-  categories: HistoryCategory[];
+  /** Extra context, e.g. the department and branch at the time of a job-role change, or a transfer reason. */
+  note?: string;
+  /** Where the entry comes from. */
+  source: "saved" | "record";
 };
 
-const joinedOrLeft = (from: string, to: string, noun: string) =>
-  from && to ? `Moved from ${from} to ${to}` : to ? `Added to ${to}` : `Removed from ${from}${noun ? ` ${noun}` : ""}`;
+const savedEntry = (item: HistoryEntry): HistoryChange => item.kind === "Salary"
+  ? { date: item.date, change: "Salary", from: item.from, to: item.to, salary: { from: Number(item.from), to: Number(item.to) }, note: "Monthly gross salary", source: "saved" }
+  : { date: item.date, change: item.kind, from: item.from, to: item.to, source: "saved" };
 
-/** Newest first. `masterEmployee` is the record before any session edits. */
-export function buildEmployeeHistory(masterEmployee: Employee, change: EmployeeChange | undefined): HistoryEvent[] {
+/**
+ * Newest first. Same-day entries keep the order they were recorded in (newest first).
+ * `masterEmployee` is the record before any session edits; `change` holds what was saved in the Admin Workspace.
+ */
+export function buildEmployeeHistory(masterEmployee: Employee, change: EmployeeChange | undefined): HistoryChange[] {
+  const entries: HistoryChange[] = [];
   const transfers = TRANSFERS.filter(item => item.employeeId === masterEmployee.id && item.status === "Completed").sort((a, b) => a.date.localeCompare(b.date));
   const first = transfers[0]?.from ?? { role: masterEmployee.jobRole, department: masterEmployee.department, branch: masterEmployee.branch };
-  const events: HistoryEvent[] = [{
-    date: masterEmployee.joinDate,
-    title: "Joined the company",
-    details: [`${first.role} · ${first.department} · ${first.branch}`],
-    categories: ["Job Roles", "Departments"],
-  }];
+  entries.push({ date: masterEmployee.joinDate, change: "Joined the company", from: "", to: `${first.role} · ${first.department} · ${first.branch}`, source: "record" });
 
   transfers.forEach(item => {
-    const departmentChanged = item.from.department !== item.to.department;
-    const branchChanged = item.from.branch !== item.to.branch;
-    const roleChanged = item.from.role !== item.to.role;
-    events.push({
-      date: item.date,
-      title: "Transfer completed",
-      details: [
-        ...(departmentChanged ? [`Department: ${item.from.department} to ${item.to.department}`] : []),
-        ...(branchChanged ? [`Branch: ${item.from.branch} to ${item.to.branch}`] : []),
-        ...(roleChanged ? [`Job role: ${item.from.role} to ${item.to.role}`] : []),
-        ...(item.reason ? [`Reason: ${item.reason}`] : []),
-      ],
-      categories: ["Transfers", ...(departmentChanged ? ["Departments" as const] : []), ...(roleChanged ? ["Job Roles" as const] : [])],
+    const parts: Array<[string, string, string]> = [
+      ["Department", item.from.department, item.to.department],
+      ["Branch", item.from.branch, item.to.branch],
+      ["Job Role", item.from.role, item.to.role],
+    ];
+    parts.filter(([, from, to]) => from !== to).forEach(([what, from, to]) => {
+      entries.push({ date: item.date, change: `${what} (transfer)`, from, to, ...(item.reason ? { note: `Reason: ${item.reason}` } : {}), source: "record" });
     });
   });
 
   WORKFORCE_EVENTS.filter(event => event.employeeId === masterEmployee.id && event.type === "Promotion").forEach(event => {
-    events.push({ date: event.date, title: "Promoted", details: [`Cadre: ${event.detail}`], categories: ["Promotions"] });
+    const [from, to] = event.detail.split(" to ");
+    entries.push({ date: event.date, change: "Cadre (promotion)", from: to ? from : "", to: to ?? event.detail, source: "record" });
   });
 
   (change?.roleChanges ?? []).forEach(item => {
-    events.push({ date: item.date, title: "Job role changed", details: [`${item.fromRole} to ${item.toRole}`, `${item.department} · ${item.branch}`], categories: ["Job Roles"] });
+    entries.push({ date: item.date, change: "Job Role", from: item.fromRole, to: item.toRole, note: `${item.department} · ${item.branch}`, source: "saved" });
   });
+  (change?.history ?? []).forEach(item => entries.push(savedEntry(item)));
 
-  (change?.history ?? []).forEach(item => {
-    if (item.kind === "Salary") {
-      events.push({ date: item.date, title: "Salary changed", details: ["Monthly gross salary"], salary: { from: Number(item.from), to: Number(item.to) }, categories: ["Salary"] });
-    } else {
-      const category = item.kind === "Department" ? "Departments" : "Teams";
-      events.push({ date: item.date, title: `${item.kind} changed`, details: [joinedOrLeft(item.from, item.to, item.kind.toLowerCase())], categories: [category] });
-    }
-  });
+  if (masterEmployee.exitDate) entries.push({ date: masterEmployee.exitDate, change: "Left the company", from: "", to: masterEmployee.exitReason ?? "", source: "record" });
 
-  if (masterEmployee.exitDate) events.push({ date: masterEmployee.exitDate, title: "Left the company", details: masterEmployee.exitReason ? [masterEmployee.exitReason] : [], categories: [] });
-
-  // Stable newest-first order: later dates first; same-day events keep the order they were recorded in, newest first.
-  return events.map((event, index) => ({ event, index })).sort((a, b) => b.event.date.localeCompare(a.event.date) || b.index - a.index).map(item => item.event);
-}
-
-// ─── Employee History list (profile) ──────────────────────────────────────────
-// One list of job-role and salary progression, oldest first. The first eight entries are SAMPLE entries for
-// demonstration: generated from the employee's own record (join date, current job role, current salary) so they
-// end at where the employee is today, but they are not recorded events. Job-role and salary changes actually
-// saved in the Admin Workspace are added after them. buildEmployeeHistory above is unchanged and still holds
-// every recorded event (transfers, departments, teams).
-
-export type ProgressionEntry = {
-  /** ISO date and time (local, no time zone). */
-  dateTime: string;
-  /** False when the record holds only a date: the entry then shows the date alone, with no time. */
-  hasTime: boolean;
-  jobRole: string;
-  /** Annual salary in naira, or null when the employee is not on company payroll (outsourced). */
-  annualSalary: number | null;
-  sample: boolean;
-};
-
-const LEADERSHIP = /\b(Head|Director|Chief|Manager|Lead|Officer of|President|Controller)\b/;
-/** Three job roles ending at the current one. */
-function roleLadder(role: string, department: string): [string, string, string] {
-  if (role.startsWith("Senior ")) { const base = role.slice(7); return [`Junior ${base}`, base, role]; }
-  if (role.startsWith("Junior ")) { const base = role.slice(7); return [`Graduate Trainee, ${department}`, `Trainee ${base}`, role]; }
-  if (role.startsWith("Trainee ") || role.startsWith("Graduate Trainee")) return [`Intern, ${department}`, `Graduate Intern, ${department}`, role];
-  if (LEADERSHIP.test(role)) return [`Senior ${department} Officer`, `Deputy ${role}`, role];
-  return [`Graduate Trainee, ${department}`, `Junior ${role}`, role];
-}
-
-const addDaysIso = (iso: string, days: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
-const daysApart = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-/** Moves weekend dates to the following Monday. */
-const weekday = (iso: string) => { const day = new Date(`${iso}T00:00:00Z`).getUTCDay(); return day === 6 ? addDaysIso(iso, 2) : day === 0 ? addDaysIso(iso, 1) : iso; };
-
-export function buildProgressionHistory(masterEmployee: Employee, change: EmployeeChange | undefined, today: string): ProgressionEntry[] {
-  const [first, middle, current] = roleLadder(masterEmployee.jobRole, masterEmployee.department);
-  // Entry i: [job role, salary growth from the previous entry]. Appointment, salary adjustment, promotion,
-  // salary adjustments, promotion to the current role, salary adjustments.
-  const plan: Array<[string, number]> = [[first, 1], [first, 1.1], [middle, 1.25], [middle, 1.08], [middle, 1.06], [current, 1.22], [current, 1.07], [current, 1.05]];
-  const finalSalary = masterEmployee.annualPay > 0 ? masterEmployee.annualPay : null;
-  const growth = plan.slice(1).reduce((product, [, factor]) => product * factor, 1);
-  const span = Math.max(daysApart(masterEmployee.joinDate, today) - 14, plan.length * 7);
-  let salary = finalSalary === null ? null : finalSalary / growth;
-  const entries: ProgressionEntry[] = plan.map(([jobRole, factor], index) => {
-    if (salary !== null && index > 0) salary *= factor;
-    const date = index === 0 ? masterEmployee.joinDate : weekday(addDaysIso(masterEmployee.joinDate, Math.round((span * index) / (plan.length - 1))));
-    const minutes = 9 * 60 + ((masterEmployee.id * 37 + index * 113) % (8 * 60)); // between 09:00 and 16:59
-    const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}:00`;
-    const amount = salary === null ? null : index === plan.length - 1 ? finalSalary : Math.round(salary / 1000) * 1000;
-    return { dateTime: `${date}T${time}`, jobRole, annualSalary: amount, sample: true, hasTime: true };
-  });
-
-  // Recorded changes saved in the Admin Workspace, in the order they were saved.
-  let role = masterEmployee.jobRole;
-  let annual = finalSalary;
-  const recorded: Array<{ date: string; order: number; apply: () => void }> = [
-    ...(change?.roleChanges ?? []).map((item, order) => ({ date: item.date, order, apply: () => { role = item.toRole; } })),
-    ...(change?.history ?? []).filter(item => item.kind === "Salary").map((item, order) => ({ date: item.date, order: 1000 + order, apply: () => { annual = Number(item.to) * 12; } })),
-  ].sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
-  recorded.forEach(item => {
-    item.apply();
-    // Recorded changes store a date only; no time is added to them.
-    entries.push({ dateTime: item.date.length > 10 ? item.date : `${item.date}T00:00:00`, hasTime: item.date.length > 10, jobRole: role, annualSalary: annual, sample: false });
-  });
-  return entries;
+  return entries.map((entry, index) => ({ entry, index })).sort((a, b) => b.entry.date.localeCompare(a.entry.date) || b.index - a.index).map(item => item.entry);
 }

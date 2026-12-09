@@ -658,7 +658,7 @@ function CompensationRecordFormPage({ kind, record, presetEmployeeId, onCancel, 
         </section>
 
         <div className={`rounded-2xl border border-border p-4 flex ${isMobile ? "flex-col-reverse" : "items-center justify-between"} gap-3`} style={{ background: C.white }}>
-          <p className="text-[10px]" style={{ color: C.tertiary400 }}>Saving records the {noun} only; it does not approve or pay it. Stored in this browser session for the prototype.</p>
+          <p className="text-[10px]" style={{ color: C.tertiary400 }}>Saving records the {noun} only; it does not approve or pay it.</p>
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>Cancel</Button>
             <Button type="submit" disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : <Check />} {record ? "Save Changes" : `Add ${config.noun}`}</Button>

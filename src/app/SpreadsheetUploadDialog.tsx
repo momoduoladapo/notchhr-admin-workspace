@@ -161,12 +161,12 @@ export function SpreadsheetUploadDialog({
       if (file.name.toLowerCase().includes("error")) {
         setUploadState("error")
         setError(
-          `Mock ${config.singular} upload failed. Rename the file and retry to demonstrate success.`,
+          `The ${config.singular} file could not be uploaded. Check that it uses the template, then try again.`,
         )
         return
       }
       setUploadState("success")
-      toast.success(`${config.title} completed.`)
+      toast.success(`The ${config.singular} file was uploaded.`)
     }, 900)
   }
 
@@ -268,7 +268,7 @@ export function SpreadsheetUploadDialog({
             <Alert>
               <CheckCircle2 />
               <AlertDescription className="text-xs">
-                Upload complete. The {config.singular} file is ready for mock
+                Upload complete. The {config.singular} file is ready for
                 processing.
               </AlertDescription>
             </Alert>

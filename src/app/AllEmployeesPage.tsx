@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { BackButton } from "./components/BackButton";
+import { useDismiss } from "./components/useDismiss";
 import {
   Search, ChevronDown, ChevronRight,
   ChevronLeft, MoreHorizontal, Eye, Download,
@@ -100,12 +101,18 @@ function Cell({ value, mono = false }: { value: string; mono?: boolean }) {
   return <span className={mono ? "font-mono tracking-widest" : ""} style={{ color: C.tertiary400 }}>{value}</span>;
 }
 
+// Sort arrows: same colours as before in light mode; dark mode uses the light purple text and a visible grey for the idle arrow.
+const SORT_ON = "text-[var(--c-purple)] dark:text-[var(--primary-text)]";
+const SORT_OFF = "text-[var(--c-tertiary200)] dark:text-[var(--c-tertiary300)]";
+
 // ─── Dropdown ─────────────────────────────────────────────────────────────────
 type DItem = { label: string; group?: string; icon?: React.FC<{ size?: number; style?: React.CSSProperties }>; danger?: boolean; download?: boolean };
 
 function Dropdown({ label, items, onSelect }:
   { label: string; items: DItem[]; onSelect: (item: DItem) => void }) {
   const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  useDismiss(open, () => setOpen(false), containerRef);
   const groups: { g: string; items: DItem[] }[] = [];
   items.forEach(item => {
     const g = item.group ?? "";
@@ -113,15 +120,14 @@ function Dropdown({ label, items, onSelect }:
     if (ex) ex.items.push(item); else groups.push({ g, items: [item] });
   });
   return (
-    <div className="relative">
-      <button onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-colors hover:opacity-90"
+    <div className="relative" ref={containerRef}>
+      <button onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open}
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-colors hover:opacity-90 dark:!text-[var(--primary-text)]"
         style={{ background: C.purple100, color: "var(--ov-lead, var(--c-purple))", border: `1px solid ${C.purple200}` }}>
         {label} <ChevronDown size={12} />
       </button>
       {open && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="light-surface absolute left-0 top-full mt-1.5 z-50 rounded-2xl border border-border shadow-xl py-1.5 min-w-[230px]"
             style={{ background: "var(--c-white)" }}>
             {groups.map(({ g, items: gi }, idx) => (
@@ -305,6 +311,10 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
   const [search, setSearch]         = useState(() => sessionStorage.getItem("notchhr-all-employees-search") ?? "");
   const [selected, setSelected]     = useState<number[]>([]);
   const [rowMenu, setRowMenu]       = useState<number|null>(null);
+  // One row menu open at a time. A press outside it (or Escape) closes it without swallowing the press.
+  const rowMenuRef = useRef<HTMLDivElement>(null);
+  useDismiss(rowMenu !== null, () => setRowMenu(null), rowMenuRef);
+  const toggleRowMenu = (id: number) => setRowMenu(current => current === id ? null : id);
   const [modal, setModal]           = useState<ModalKind>(null);
   const [modalMsg, setModalMsg]     = useState("");
   const [loading, setLoading]       = useState(false);
@@ -718,8 +728,8 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
 
             const SortIcon = ({ k }: { k: string }) => (
               <span className="ml-1 inline-flex flex-col" style={{ fontSize: 8, lineHeight: 1 }}>
-                <span style={{ color: sortKey === k && sortDir === "asc" ? C.purple : C.tertiary200 }}>▲</span>
-                <span style={{ color: sortKey === k && sortDir === "desc" ? C.purple : C.tertiary200 }}>▼</span>
+                <span className={sortKey === k && sortDir === "asc" ? SORT_ON : SORT_OFF}>▲</span>
+                <span className={sortKey === k && sortDir === "desc" ? SORT_ON : SORT_OFF}>▼</span>
               </span>
             );
 
@@ -854,29 +864,30 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
                               </td>
                               <td className="px-3 py-2.5"><StatusBadge status={emp.status} /></td>
                               <td className="px-3 py-2.5" onClick={event => event.stopPropagation()}>
-                                <div className="relative flex items-center justify-end">
+                                <div className="relative flex items-center justify-end" ref={rowMenu === emp.id ? rowMenuRef : undefined}>
                                   <button
-                                    onClick={() => setRowMenu(rowMenu === emp.id ? null : emp.id)}
+                                    onClick={() => toggleRowMenu(emp.id)}
                                     className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors hover:bg-muted"
                                     aria-label={`Actions for ${emp.firstName} ${emp.lastName}`}
+                                    aria-haspopup="menu"
+                                    aria-expanded={rowMenu === emp.id}
                                   >
                                     <MoreHorizontal size={14} style={{ color: C.tertiary400 }} />
                                   </button>
                                   {rowMenu === emp.id && (
                                     <>
-                                      <div className="fixed inset-0 z-40" onClick={() => setRowMenu(null)} />
-                                      <div className="light-surface absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
+                                      <div role="menu" className="light-surface absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
                                         <button
                                           className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted"
                                           style={{ color: C.tertiary400 }}
-                                          onClick={() => { setRowMenu(null); onViewProfile?.(emp.id); }}
+                                          role="menuitem" onClick={() => { setRowMenu(null); onViewProfile?.(emp.id); }}
                                         >
                                           <Eye size={12} style={{ color: C.tertiary400 }} /> View Profile
                                         </button>
                                         <button
                                           className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted"
                                           style={{ color: C.tertiary400 }}
-                                          onClick={() => { setRowMenu(null); onManageEmployee?.(emp.id); }}
+                                          role="menuitem" onClick={() => { setRowMenu(null); onManageEmployee?.(emp.id); }}
                                         >
                                           <Edit3 size={12} style={{ color: C.tertiary400 }} /> Edit Record
                                         </button>
@@ -1043,21 +1054,21 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
 
                             {/* Actions */}
                             <td className={`${pad}`} onClick={event => event.stopPropagation()}>
-                              <div className="relative flex items-center justify-end">
-                                <button onClick={() => setRowMenu(rowMenu === emp.id ? null : emp.id)}
+                              <div className="relative flex items-center justify-end" ref={rowMenu === emp.id ? rowMenuRef : undefined}>
+                                <button onClick={() => toggleRowMenu(emp.id)}
+                                  aria-label={`Actions for ${emp.firstName} ${emp.lastName}`} aria-haspopup="menu" aria-expanded={rowMenu === emp.id}
                                   className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors hover:bg-muted">
                                   <MoreHorizontal size={14} style={{ color: C.tertiary400 }} />
                                 </button>
                                 {rowMenu === emp.id && (
                                   <>
-                                    <div className="fixed inset-0 z-40" onClick={() => setRowMenu(null)} />
-                                    <div className="light-surface absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
+                                    <div role="menu" className="light-surface absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
                                       <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }}
-                                        onClick={() => { setRowMenu(null); onViewProfile?.(emp.id); }}>
+                                        role="menuitem" onClick={() => { setRowMenu(null); onViewProfile?.(emp.id); }}>
                                         <Eye size={12} style={{ color: C.tertiary400 }} /> View Profile
                                       </button>
                                       <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }}
-                                        onClick={() => { setRowMenu(null); onManageEmployee?.(emp.id); }}>
+                                        role="menuitem" onClick={() => { setRowMenu(null); onManageEmployee?.(emp.id); }}>
                                         <Edit3 size={12} style={{ color: C.tertiary400 }} /> Edit Record
                                       </button>
                                     </div>
@@ -1131,19 +1142,19 @@ export function AllEmployeesPage({ onBack, onViewProfile, onAddEmployee, onManag
                             )}
                             <EmployeeAvatar name={`${emp.firstName} ${emp.lastName}`} src={emp.avatar} className="size-10 border-2 border-border" />
                           </div>
-                          <div className="relative" onClick={event => event.stopPropagation()}>
-                            <button onClick={event => { event.stopPropagation(); setRowMenu(rowMenu === emp.id ? null : emp.id); }}
+                          <div className="relative" onClick={event => event.stopPropagation()} ref={rowMenu === emp.id ? rowMenuRef : undefined}>
+                            <button onClick={event => { event.stopPropagation(); toggleRowMenu(emp.id); }}
+                              aria-label={`Actions for ${emp.firstName} ${emp.lastName}`} aria-haspopup="menu" aria-expanded={rowMenu === emp.id}
                               className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors hover:bg-muted">
                               <MoreHorizontal size={14} style={{ color: C.tertiary400 }} />
                             </button>
                             {rowMenu === emp.id && (
                               <>
-                                <div className="fixed inset-0 z-40" onClick={() => setRowMenu(null)} />
-                                <div className="light-surface absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
-                                  <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }} onClick={() => { setRowMenu(null); onViewProfile?.(emp.id); }}>
+                                <div role="menu" className="light-surface absolute right-0 top-full mt-1 z-50 rounded-xl border border-border shadow-xl py-1 min-w-[150px]" style={{ background: "var(--c-white)" }}>
+                                  <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }} role="menuitem" onClick={() => { setRowMenu(null); onViewProfile?.(emp.id); }}>
                                     <Eye size={12} style={{ color: C.tertiary400 }} /> View Profile
                                   </button>
-                                  <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }} onClick={() => { setRowMenu(null); onManageEmployee?.(emp.id); }}>
+                                  <button className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-colors hover:bg-muted" style={{ color: C.tertiary400 }} role="menuitem" onClick={() => { setRowMenu(null); onManageEmployee?.(emp.id); }}>
                                     <Edit3 size={12} style={{ color: C.tertiary400 }} /> Edit Record
                                   </button>
                                 </div>

@@ -12,10 +12,11 @@ export const LIGHT_HOVER_SCOPE = "[--accent:var(--muted)] [--accent-foreground:v
 export const OVERLAY_HOVER_SCOPE = "[--accent:var(--muted)] [--accent-foreground:var(--c-purple)]";
 
 /**
+ * Dark theme primary buttons are light magenta, so their text is the dark magenta token (white on #f472b6 was 2.65:1).
  * The Employee Overview's module theme scope (same value as THEME_SCOPE in EmployeeModule.tsx), for modules that
  * follow the Employee Module foundation: purple-led Light theme, existing magenta-led Dark theme, restrained hover.
  */
-export const MODULE_THEME_SCOPE = `[--ov-lead:var(--c-purple)] [--ov-second:var(--c-magenta)] dark:[--ov-lead:var(--c-magenta)] dark:[--ov-second:var(--c-tertiary400)] dark:[--primary:var(--c-magenta)] dark:[--ring:var(--c-magenta)] ${LIGHT_HOVER_SCOPE}`;
+export const MODULE_THEME_SCOPE = `[--ov-lead:var(--c-purple)] [--ov-second:var(--c-magenta)] dark:[--ov-lead:var(--c-magenta)] dark:[--ov-second:var(--c-tertiary400)] dark:[--primary:var(--c-magenta)] dark:[--primary-foreground:var(--c-magenta900)] dark:[--ring:var(--c-magenta)] ${LIGHT_HOVER_SCOPE}`;
 
 /** Dark informational tooltip: brand foreground (#2D2640) surface, white text. */
 export const DARK_TOOLTIP = "border-transparent bg-[#2D2640] text-white text-[11px] leading-relaxed shadow-xl";

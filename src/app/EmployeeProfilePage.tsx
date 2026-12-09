@@ -47,9 +47,9 @@ import {
 } from "./components/ui/select";
 import { Textarea } from "./components/ui/textarea";
 import { EmployeeAvatar } from "./components/EmployeeAvatar";
-import { CADRE_NAMES, EMPLOYEES, employeeById, formatDate, leaveOn, onboardingStage, TODAY } from "./workforce";
+import { CADRE_NAMES, EMPLOYEES, employeeById, formatDate, leaveOn, onboardingStage } from "./workforce";
 import { saveEmployeeSalary, updateEmployee, useEmployeeChanges, withChanges } from "./employeeStore";
-import { buildProgressionHistory } from "./employeeHistory";
+import { buildEmployeeHistory, type HistoryChange } from "./employeeHistory";
 import { AddEmployeePage, type EmployeeFormValues } from "./AddEmployeePage";
 import type { BranchRecord } from "./branches";
 import { departmentEmployeeIds, type DepartmentRecord } from "./departments";
@@ -139,10 +139,10 @@ const EMPTY_LOAN_DRAFT = {
 
 // Salary inputs accept two decimal places, so prefilled amounts are rounded to the kobo.
 const kobo = (value: number) => String(Math.round(value * 100) / 100);
-/** "12 Mar 2024, 10:42 AM" */
-const formatHistoryDateTime = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
-/** "25 Nov 2026" — for records that hold a date only. */
-const formatHistoryDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+/** "25 Nov 2026" — history records hold a date only (read as a local date, so it never shifts a day). */
+const formatHistoryDate = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+/** A history value for display: dates read as dates; nothing recorded reads as "None". */
+const historyValue = (entry: HistoryChange, value: string) => !value ? "None" : entry.change === "Employment Date" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatHistoryDate(value) : value;
 const formatNaira = (value: number) =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", minimumFractionDigits: 2 }).format(value);
 
@@ -499,8 +499,9 @@ export function EmployeeProfilePage({ employeeId, managing = false, settingUpSal
   const employeeChanges = useEmployeeChanges();
   const masterRecord = employeeById(employeeId);
   const record = masterRecord ? withChanges(masterRecord, employeeChanges[employeeId]) : undefined;
-  // Employee History: one list, oldest first, four entries per page (Team Information pagination pattern).
-  const employeeHistory = masterRecord ? buildProgressionHistory(masterRecord, employeeChanges[employeeId], TODAY) : [];
+  // Employee History: recorded changes only, newest first, four entries per page (Team Information pagination pattern).
+  const employeeHistory = masterRecord ? buildEmployeeHistory(masterRecord, employeeChanges[employeeId]) : [];
+  const savedHistoryCount = employeeHistory.filter(entry => entry.source === "saved").length;
   const historyPageSize = 4;
   const [historyPage, setHistoryPage] = useState(1);
   const historyPages = Math.max(1, Math.ceil(employeeHistory.length / historyPageSize));
@@ -1156,10 +1157,10 @@ export function EmployeeProfilePage({ employeeId, managing = false, settingUpSal
             <div className="mt-2">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[10px]" style={{ color: C.tertiary400 }}>
-                  {/* Internal note: entries flagged `sample` are generated in employeeHistory.ts from the employee's own record, not recorded history. */}
-                  Job role and salary over time, oldest first.
+                  {/* Recorded entries only (employeeHistory.ts): saved changes, plus the join date, completed transfers, promotions and exit from the workforce records. */}
+                  Recorded changes, newest first.{savedHistoryCount === 0 ? " No changes have been saved for this employee yet." : ""}
                 </p>
-                {employeeHistory.some(entry => entry.annualSalary !== null) && (
+                {employeeHistory.some(entry => entry.salary) && (
                   <button type="button" onClick={() => setHistorySalaryVisible(value => !value)} className="inline-flex items-center gap-1 text-[10px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded" style={{ color: C.tertiary400 }} aria-pressed={historySalaryVisible}>
                     {historySalaryVisible ? <EyeOff className="size-3" /> : <Eye className="size-3" />} {historySalaryVisible ? "Hide salary amounts" : "Show salary amounts"}
                   </button>
@@ -1170,21 +1171,44 @@ export function EmployeeProfilePage({ employeeId, managing = false, settingUpSal
               ) : (
                 <ol className="grid gap-2" aria-label="Employee history">
                   {visibleHistory.map((entry, index) => (
-                    <li key={entry.dateTime + "-" + index} className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl border border-border p-3" style={{ background: C.white }}>
-                      <div className="col-span-2 min-w-0">
-                        <span className="block text-[9px] font-medium" style={{ color: C.tertiary400 }}>Job Role</span>
-                        <span className="block text-[11px] font-semibold" style={{ color: C.tertiary400 }}>{entry.jobRole}</span>
-                      </div>
+                    <li key={`${entry.date}-${entry.change}-${index}`} className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl border border-border p-3" style={{ background: C.white }}>
                       <div className="min-w-0">
-                        <span className="block text-[9px] font-medium" style={{ color: C.tertiary400 }}>Salary (per year)</span>
-                        <span className="block text-[11px] font-semibold tabular-nums" style={{ color: C.tertiary400 }}>
-                          {entry.annualSalary === null ? "Paid by vendor" : historySalaryVisible ? formatNaira(entry.annualSalary) : "₦ ••••••"}
-                        </span>
+                        <span className="block text-[9px] font-medium" style={{ color: C.tertiary400 }}>What Changed</span>
+                        <span className="block text-[11px] font-semibold" style={{ color: C.tertiary400 }}>{entry.change}</span>
                       </div>
                       <div className="min-w-0">
                         <span className="block text-[9px] font-medium" style={{ color: C.tertiary400 }}>Date</span>
-                        <span className="block text-[11px] font-semibold tabular-nums" style={{ color: C.tertiary400 }}>{entry.hasTime ? formatHistoryDateTime(entry.dateTime) : formatHistoryDate(entry.dateTime)}</span>
+                        <span className="block text-[11px] font-semibold tabular-nums" style={{ color: C.tertiary400 }}>{formatHistoryDate(entry.date)}</span>
                       </div>
+                      {entry.salary ? (
+                        <>
+                          <div className="min-w-0">
+                            <span className="block text-[9px] font-medium" style={{ color: C.tertiary400 }}>Previous</span>
+                            <span className="block text-[11px] font-semibold tabular-nums" style={{ color: C.tertiary400 }}>{historySalaryVisible ? formatNaira(entry.salary.from) : "₦ ••••••"}</span>
+                          </div>
+                          <div className="min-w-0">
+                            <span className="block text-[9px] font-medium" style={{ color: C.tertiary400 }}>New</span>
+                            <span className="block text-[11px] font-semibold tabular-nums" style={{ color: C.tertiary400 }}>{historySalaryVisible ? formatNaira(entry.salary.to) : "₦ ••••••"}</span>
+                          </div>
+                        </>
+                      ) : entry.source === "record" && !entry.from ? (
+                        <div className="col-span-2 min-w-0">
+                          <span className="block text-[9px] font-medium" style={{ color: C.tertiary400 }}>Details</span>
+                          <span className="block text-[11px] font-semibold" style={{ color: C.tertiary400 }}>{entry.to || "No details recorded"}</span>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="min-w-0">
+                            <span className="block text-[9px] font-medium" style={{ color: C.tertiary400 }}>Previous</span>
+                            <span className="block text-[11px] font-semibold" style={{ color: C.tertiary400 }}>{historyValue(entry, entry.from)}</span>
+                          </div>
+                          <div className="min-w-0">
+                            <span className="block text-[9px] font-medium" style={{ color: C.tertiary400 }}>New</span>
+                            <span className="block text-[11px] font-semibold" style={{ color: C.tertiary400 }}>{historyValue(entry, entry.to)}</span>
+                          </div>
+                        </>
+                      )}
+                      {entry.note && <span className="col-span-2 block text-[9px]" style={{ color: C.tertiary400 }}>{entry.note}</span>}
                     </li>
                   ))}
                 </ol>
@@ -1670,7 +1694,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, settingUpSal
             <AlertTriangle className="size-5 flex-shrink-0" style={{ color: S.warning }} />
             <div>
               <p className="text-xs font-semibold">{manager ? `Remove ${manager.name} as ${employeeName}'s manager?` : "No manager is currently assigned."}</p>
-              <p className="mt-2 text-[10px]" style={{ color: C.tertiary400 }}>This updates the reporting relationship in this frontend session only.</p>
+              <p className="mt-2 text-[10px]" style={{ color: C.tertiary400 }}>This removes the reporting relationship. You can assign a manager again at any time.</p>
             </div>
           </div>
           <div className="mt-5 flex justify-end gap-2">

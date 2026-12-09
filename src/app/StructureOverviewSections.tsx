@@ -161,8 +161,9 @@ export function StructureRecentCard({
     >
       <div className="absolute right-1.5 top-1.5" onClick={event => event.stopPropagation()}>{actions}</div>
       <div
-        className="mb-2 flex size-11 items-center justify-center rounded-full text-[12px] font-bold"
-        style={{ background: C.magenta100, color: C.magenta800, border: `1px solid ${C.magenta200}` }}
+        // Dark mode: near-white initials on the magenta circle (dark magenta was 1.3:1 on the dark card). Light mode unchanged.
+        className="mb-2 flex size-11 items-center justify-center rounded-full text-[12px] font-bold text-[var(--c-magenta800)] dark:text-[var(--c-tertiary)]"
+        style={{ background: C.magenta100, border: `1px solid ${C.magenta200}` }}
         aria-hidden="true"
       >
         {initials}
