@@ -208,21 +208,23 @@ export function EmployeeHorizontalNavigation({
             startX: event.clientX,
             startScrollLeft: scroller.scrollLeft,
           };
-          scroller.setPointerCapture(event.pointerId);
           setIsDragging(true);
         }}
         onPointerMove={event => {
           const drag = dragRef.current;
           if (!drag.active) return;
+          // The button was let go outside the menu before a drag began.
+          if (event.buttons === 0) { drag.active = false; setIsDragging(false); return; }
           const distance = event.clientX - drag.startX;
-          if (Math.abs(distance) > 3) drag.moved = true;
+          // Capture only once it is a drag: capturing on press would send a plain click to the scroller, not the item.
+          if (!drag.moved && Math.abs(distance) > 3) { drag.moved = true; event.currentTarget.setPointerCapture(drag.pointerId); }
           event.currentTarget.scrollLeft = drag.startScrollLeft - distance;
         }}
         onPointerUp={event => {
           const drag = dragRef.current;
           if (!drag.active) return;
           drag.active = false;
-          event.currentTarget.releasePointerCapture(drag.pointerId);
+          if (event.currentTarget.hasPointerCapture(drag.pointerId)) event.currentTarget.releasePointerCapture(drag.pointerId);
           setIsDragging(false);
         }}
         onPointerCancel={() => {

@@ -9,14 +9,15 @@ import { formatClock, formatDuration } from "./format";
 import { YESTERDAY } from "./schedule";
 
 /** Multi-select scope, as in the Employee Overview's global filters. An empty list means "all". */
-export type Population = { departments: string[]; branches: string[]; categories: string[] };
+export type Population = { departments: string[]; branches: string[]; categories: string[]; employeeIds?: number[] };
 export const ALL = "All";
 export type Period = { from: string; to: string };
 
 export const inPopulation = (employee: ConceptEmployee, population: Population) =>
   (!population.departments.length || population.departments.includes(employee.department))
   && (!population.branches.length || population.branches.includes(employee.branch))
-  && (!population.categories.length || population.categories.includes(employee.category));
+  && (!population.categories.length || population.categories.includes(employee.category))
+  && (!population.employeeIds?.length || population.employeeIds.includes(employee.id));
 
 /** Historical records inside the period (the period is capped at the day before the demonstration date). */
 export const inHistoricalPeriod = (record: DayRecord, period: Period) =>

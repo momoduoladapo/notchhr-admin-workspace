@@ -1,37 +1,50 @@
-// Events Concept pages. Cards, KPIs, tables and pagers come from the Attendance Concept kit
-// (the Employee Overview foundation); dialogs come from the existing Events module.
+// Events Concept pages, in the Employee Module design. The Overview follows the Employee Overview (Summary, Analytics,
+// activity sections) and is scoped by the global filters; lists follow All Employees (toolbar card, table card, list
+// filters above). Dialogs come from the existing Events module. People link to their employee profile.
 import { useMemo, useState } from "react";
 import {
-  AlertTriangle, Bell, Cake, CalendarDays, CalendarHeart, CheckCircle2, ChevronLeft, ChevronRight, Eye, FileText, Flag, Pencil, Search, Settings2, Trash2,
+  AlertTriangle, Bell, Cake, CalendarClock, CalendarDays, CalendarHeart, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Eye, FileText, Flag, Pencil, Settings2, Trash2,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Checkbox } from "../components/ui/checkbox";
-import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { useEmployees } from "../employeeStore";
 import { toast } from "../lib/toast";
 import { C, type ViewMode } from "../tokens";
 import { fullName } from "../workforce";
 import { RowActions } from "../attendance/AttendanceListPage";
-import { Card, EmptyNote, Kpi, KpiGrid, Pager, SectionHeader, Segmented, SortHeader, Td, Th, grid, usePaged, type SortState } from "../attendance-concept/ui/kit";
+import { Card, EmptyNote, Pager, SectionHeader, Segmented, SortHeader, Td, Th, grid, usePaged, type SortState } from "../attendance-concept/ui/kit";
 import {
-  HOLIDAY_CATEGORIES, MONTHS, anniversariesInMonth, birthdaysInMonth, eventsActions, formatDate, formatDateTime, formatTime, holidayStatus, overlapsMonth, parseReminderPeriods, sanitizeHtml,
+  HOLIDAY_CATEGORIES, MONTHS, anniversariesInMonth, birthdaysInMonth, eventsActions, formatDate, formatDateTime, formatTime, holidayStatus, parseReminderPeriods, sanitizeHtml,
   scopeCount, scopeLabel, templateUsage, todayIso, todayParts, useEvents, yearsOfService, type CompanyEvent, type EventTemplate, type HolidayCategory, type PublicHoliday,
 } from "../events/eventsData";
 import { EventsMonthSelect, EventsYearSelect, MonthCalendar } from "../events/eventsUi";
 import { AnniversaryDialog, CompanyEventDialog, ConfirmDelete, PublicHolidayDialog, TemplateDialog, ViewRecordDialog, type ViewTarget } from "../events/eventDialogs";
-import { KIND_META, agenda, attentionChecks, itemsOnDay, monthCalendarItems, nextDays, type AgendaItem, type Layers } from "./conceptData";
+import { Bars, ChartCard, ChartRow, Composition, OverviewSection, SummarySection, TrendChart, type SummaryKpi } from "../concept-shared/OverviewKit";
+import { monthKey, monthLabel, periodText, rangeBounds, rangeMonths, type OverviewFilterState } from "../concept-shared/OverviewFilters";
+import { PersonCell, PersonLink } from "../concept-shared/people";
+import { KIND_META, agenda, attentionChecks, itemsOnDay, monthCalendarItems, nextDays, scopeMembers, type AgendaItem, type Layers } from "./conceptData";
 import type { CreateKind, EventsConceptPage } from "./EventsConceptModule";
-import { useFacets, type FacetDef } from "../volunteering-concept/facets";
+import { useFacets, type FacetDef, type Selection } from "../volunteering-concept/facets";
+import { ListTable, ListToolbar, TableCard, ToolbarCount } from "../volunteering-concept/listKit";
 
-type PageProps = { viewMode: ViewMode; onNavigate: (page: EventsConceptPage) => void; onCreate: (kind: CreateKind) => void };
+type PageProps = {
+  viewMode: ViewMode; filters: OverviewFilterState; hint?: string;
+  onNavigate: (page: EventsConceptPage) => void;
+  /** Opens a page with its list filters preset; `hint` picks e.g. work anniversaries. */
+  onOpen: (page: EventsConceptPage, preset?: Selection, hint?: string) => void;
+  onCreate: (kind: CreateKind) => void;
+};
 const TEXT = C.tertiary400;
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const TYPE_LABEL = { event: "Company events", holiday: "Public holidays" } as const;
 
 function KindChip({ kind }: { kind: AgendaItem["kind"] }) {
   const meta = KIND_META[kind];
   return <span className="inline-flex whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium" style={{ background: meta.background, color: meta.colour }}>{meta.label}</span>;
 }
 
+/** Dated items grouped by day. Birthdays and anniversaries show the person, linked to their employee profile. */
 function AgendaList({ items, empty }: { items: AgendaItem[]; empty: string }) {
   if (!items.length) return <EmptyNote>{empty}</EmptyNote>;
   const byDate = new Map<string, AgendaItem[]>();
@@ -44,7 +57,9 @@ function AgendaList({ items, empty }: { items: AgendaItem[]; empty: string }) {
           <ul className="grid gap-1">
             {dayItems.map(item => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
-                <span className="min-w-0"><span className="block truncate text-[12px] font-semibold" style={{ color: TEXT }}>{item.title}</span><span className="block truncate text-[11px]" style={{ color: TEXT }}>{item.detail}</span></span>
+                {item.employee
+                  ? <PersonCell employee={item.employee} sub={`${item.employee.department} · ${item.detail === item.employee.department ? item.employee.branch : item.detail}`} />
+                  : <span className="min-w-0"><span className="block truncate text-[12px] font-semibold" style={{ color: TEXT }}>{item.title}</span><span className="block truncate text-[11px]" style={{ color: TEXT }}>{item.detail}</span></span>}
                 <KindChip kind={item.kind} />
               </li>
             ))}
@@ -55,73 +70,135 @@ function AgendaList({ items, empty }: { items: AgendaItem[]; empty: string }) {
   );
 }
 
-// ─── Overview ─────────────────────────────────────────────────────────────────
-export function Overview({ viewMode, onNavigate, onCreate }: PageProps) {
+// ─── Overview (Employee Overview structure) ───────────────────────────────────
+// Scope: birthdays and work anniversaries are people, so the organisational filters apply to the employee; events and
+// holidays have no single employee, so they count when at least one employee they are assigned to matches the
+// filters (with no organisational filter, all of them count). The reporting period applies by date: an event's or
+// holiday's start date, a notification's date, and the day of each birthday or anniversary. "Coming up" (next 30
+// days) and the set-up checks are current, so the period does not apply to them.
+export function Overview({ viewMode, filters, onNavigate, onOpen, onCreate }: PageProps) {
   const state = useEvents();
   const employees = useEmployees();
   const today = todayIso();
-  const parts = todayParts();
-  const [year, setYear] = useState(parts.year);
-  const [monthIndex, setMonthIndex] = useState(parts.monthIndex);
+  const { range, values } = filters;
+  const bounds = rangeBounds(range);
+  const period = periodText(range);
+  const dateRange = [`from:${bounds.from}`, `to:${bounds.to}`];
+  const org = { department: values.department ?? [], branch: values.branch ?? [] };
   const window30 = nextDays(today, 30);
-  const coming = useMemo(() => agenda(state, employees, window30.from, window30.to), [state, employees, window30.from, window30.to]);
+
+  const scoped = useMemo(() => {
+    const people = employees.filter(employee => filters.matches(employee));
+    const reaches = (scope: string) => filters.activeCount === 0 || scopeMembers(scope, employees).some(employee => filters.matches(employee));
+    const reachedEvents = state.events.filter(item => reaches(item.scope));
+    const reachedHolidays = state.holidays.filter(item => reaches(item.scope));
+    const celebrations = bounds.from <= bounds.to ? agenda({ ...state, events: [], holidays: [] }, people, bounds.from, bounds.to) : [];
+    const coming = agenda({ ...state, events: reachedEvents, holidays: reachedHolidays }, people, window30.from, window30.to);
+    return {
+      events: reachedEvents.filter(item => filters.inRange(item.startDate)),
+      holidays: reachedHolidays.filter(item => filters.inRange(item.startDate)),
+      notifications: [...reachedEvents, ...reachedHolidays].filter(item => filters.inRange(item.notifyAt?.slice(0, 10))),
+      birthdays: celebrations.filter(item => item.kind === "birthday"),
+      anniversaries: celebrations.filter(item => item.kind === "anniversary"),
+      dated: coming.filter(item => item.kind === "event" || item.kind === "holiday"),
+      upcomingPeople: coming.filter(item => item.kind === "birthday" || item.kind === "anniversary"),
+    };
+  }, [state, employees, filters, bounds.from, bounds.to, window30.from, window30.to]);
+  const { events, holidays, notifications, birthdays, anniversaries, dated, upcomingPeople } = scoped;
+  const records = [...events, ...holidays];
+  const celebrations = [...birthdays, ...anniversaries];
   const checks = attentionChecks(state, today);
-  const prefix = `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
-  const kpis = {
-    events: state.events.filter(item => overlapsMonth(item.startDate, item.endDate, year, monthIndex)).length,
-    holidays: state.holidays.filter(item => overlapsMonth(item.startDate, item.endDate, year, monthIndex)).length,
-    birthdays: birthdaysInMonth(employees, monthIndex).length,
-    anniversaries: anniversariesInMonth(employees, year, monthIndex).length,
-    notifications: [...state.events, ...state.holidays].filter(item => item.notifyAt.startsWith(prefix)).length,
-    templates: state.templates.length,
-  };
-  const people = coming.filter(item => item.kind === "birthday" || item.kind === "anniversary");
-  const dated = coming.filter(item => item.kind === "event" || item.kind === "holiday");
   const attention: Array<{ id: string; done: boolean; title: string; detail: string; action: string; onAction: () => void }> = [
     { id: "templates", done: !checks.noTemplates, title: "Event templates", detail: checks.noTemplates ? "No templates yet. Events, holidays and anniversary notifications each need a template." : `${state.templates.length} template${state.templates.length > 1 ? "s" : ""} available.`, action: checks.noTemplates ? "Create template" : "View templates", onAction: () => checks.noTemplates ? onCreate("template") : onNavigate("templates") },
     { id: "anniversary", done: !checks.anniversaryNotSetUp, title: "Anniversary notifications", detail: checks.anniversaryNotSetUp ? "Setup required: choose the Date of Birth and Employment Date templates." : "Birthday and work anniversary templates are set.", action: checks.anniversaryNotSetUp ? "Set up" : "Review", onAction: () => onNavigate("templates") },
     { id: "late", done: checks.notifyAfterStart.length === 0, title: "Notifications after the start", detail: checks.notifyAfterStart.length ? `${checks.notifyAfterStart.length} upcoming record${checks.notifyAfterStart.length > 1 ? "s are" : " is"} set to notify after it starts: ${checks.notifyAfterStart.slice(0, 3).map(item => item.name).join(", ")}.` : "No upcoming record notifies after it starts.", action: "Open list", onAction: () => onNavigate("register") },
     { id: "category", done: checks.uncategorised.length === 0, title: "Holiday categories", detail: checks.uncategorised.length ? `${checks.uncategorised.length} holiday${checks.uncategorised.length > 1 ? "s have" : " has"} no category, so the calendar's holiday filters cannot hide ${checks.uncategorised.length > 1 ? "them" : "it"}.` : "Every holiday has a category.", action: "Open list", onAction: () => onNavigate("register") },
   ];
+  const open = attention.filter(item => !item.done).length;
+  const startOf = (item: CompanyEvent | PublicHoliday) => `${item.startDate}T${"startTime" in item && item.startTime ? item.startTime : "00:00"}`;
+  const groupPeople = (field: "department" | "branch") => {
+    const totals = new Map<string, number>();
+    celebrations.forEach(item => { const key = item.employee?.[field] || "Not on record"; totals.set(key, (totals.get(key) ?? 0) + 1); });
+    return [...totals].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+  };
+  const byScope = [...records.reduce((map, item) => map.set(scopeLabel(item.scope), (map.get(scopeLabel(item.scope)) ?? 0) + 1), new Map<string, number>())].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+  const mix = [
+    { name: "Company events", value: events.length }, { name: "Public holidays", value: holidays.length },
+    { name: "Birthdays", value: birthdays.length }, { name: "Work anniversaries", value: anniversaries.length },
+  ];
+  const openMix = (name: string) => name === "Company events" || name === "Public holidays" ? onOpen("register", { type: [name], start: dateRange }) : onOpen("celebrations", org, name === "Birthdays" ? "birthday" : "anniversary");
+
+  const kpis: SummaryKpi[] = [
+    { label: "Company Events", value: events.length, compare: "starting in the period", icon: CalendarDays, info: `Company events starting in ${period}${filters.activeCount ? " that are assigned to at least one employee in your filters" : ""}.`, onClick: () => onOpen("register", { type: [TYPE_LABEL.event], start: dateRange }) },
+    { label: "Public Holidays", value: holidays.length, compare: "starting in the period", icon: Flag, info: `Public holidays starting in ${period}${filters.activeCount ? " that are assigned to at least one employee in your filters" : ""}.`, onClick: () => onOpen("register", { type: [TYPE_LABEL.holiday], start: dateRange }) },
+    { label: "Birthdays", value: birthdays.length, compare: "in the period", icon: Cake, info: "Birthdays of employees in your filters that fall in the period (to today).", onClick: () => onOpen("celebrations", org, "birthday") },
+    { label: "Work Anniversaries", value: anniversaries.length, compare: "in the period", icon: CalendarHeart, info: "Work anniversaries (another full year of service) of employees in your filters that fall in the period (to today).", onClick: () => onOpen("celebrations", org, "anniversary") },
+    { label: "Notifications in Period", value: notifications.length, compare: "events and holidays", icon: Bell, info: "Event and holiday notifications dated in the period, for records that reach your filters. Opens the full list, sortable by notification.", onClick: () => onOpen("register", {}) },
+    { label: "Coming Up", value: dated.length, compare: `next 30 days · ${plural(upcomingPeople.length, "celebration")}`, icon: CalendarClock, info: "Company events and public holidays in the next 30 days. Current, so the reporting period does not apply.", onClick: () => onNavigate("calendar") },
+    { label: "Templates", value: state.templates.length, compare: "whole organisation", icon: FileText, info: "All saved event templates. Templates are not linked to people, so the filters do not apply.", onClick: () => onNavigate("templates") },
+    { label: "Needs Attention", value: open, compare: "of 4 set-up checks", icon: ClipboardCheck, info: "Set-up and notification checks that are not yet done, for all records.", onClick: () => document.getElementById("events-needs-attention")?.scrollIntoView({ behavior: "smooth", block: "start" }) },
+  ];
 
   return (
     <>
-      <Card>
-        <SectionHeader title="This month" description={`${MONTHS[monthIndex]} ${year}`} action={<div className="flex flex-wrap gap-2"><EventsMonthSelect value={monthIndex} onChange={setMonthIndex} /><EventsYearSelect value={year} onChange={setYear} /></div>} />
-        <KpiGrid count={6}>
-          <Kpi surface="overview" label="Company Events" value={kpis.events} icon={CalendarDays} onClick={() => onNavigate("register")} info="Company events happening this month." />
-          <Kpi surface="overview" label="Public Holidays" value={kpis.holidays} icon={Flag} onClick={() => onNavigate("register")} info="Public holidays this month." />
-          <Kpi surface="overview" label="Birthdays" value={kpis.birthdays} icon={Cake} onClick={() => onNavigate("celebrations")} info="Staff with a birthday this month." />
-          <Kpi surface="overview" label="Work Anniversaries" value={kpis.anniversaries} icon={CalendarHeart} onClick={() => onNavigate("celebrations")} info="Staff who reach another full year at work this month." />
-          <Kpi surface="overview" label="Notifications Scheduled" value={kpis.notifications} icon={Bell} info="Messages about events and holidays this month." />
-          <Kpi surface="overview" label="Templates" value={kpis.templates} icon={FileText} onClick={() => onNavigate("templates")} info="All saved event templates." />
-        </KpiGrid>
-      </Card>
+      {records.length === 0 && celebrations.length === 0 && (
+        <Card><EmptyNote>No events, holidays, birthdays or work anniversaries in {period} for these filters. What is coming up is still shown below. Change the period or the filters, or use Reset all.</EmptyNote></Card>
+      )}
+      <SummarySection title="Events Summary" description="Events, holidays, celebrations and notifications for the selected scope and period." kpis={kpis} />
+      <OverviewSection title="Events Analytics" description="Events, holidays and celebrations across the selected organisational scope and reporting period.">
+        <ChartRow layout="trend">
+          <ChartCard title="Calendar by Month" description="Events, holidays, birthdays and work anniversaries." info="Everything on the calendar in each month of the period, for your filters. Events and holidays count in the month they start.">
+            <TrendChart points={rangeMonths(range).map(p => ({ label: monthLabel(p), value: records.filter(item => item.startDate.slice(0, 7) === monthKey(p)).length + celebrations.filter(item => item.date.slice(0, 7) === monthKey(p)).length }))} valueLabel="calendar items" />
+          </ChartCard>
+          <ChartCard title="Celebrations by Department" info="Birthdays and work anniversaries in the period by department. Click a department to open its celebrations.">
+            <Bars data={groupPeople("department")} unit={["celebration", "celebrations"]} onSelect={d => onOpen("celebrations", { department: [d] })} emptyText="No birthdays or work anniversaries match the selected filters." />
+          </ChartCard>
+          <ChartCard title="Celebrations by Branch / Location" info="Birthdays and work anniversaries in the period by office.">
+            <Bars data={groupPeople("branch")} unit={["celebration", "celebrations"]} onSelect={b => onOpen("celebrations", { branch: [b] })} emptyText="No birthdays or work anniversaries match the selected filters." />
+          </ChartCard>
+        </ChartRow>
+        <ChartRow layout="four">
+          <ChartCard title="Calendar Mix" info="Each kind of calendar item in the period. Click one to open its list.">
+            <Composition data={mix} unit={["item", "items"]} onSelect={openMix} />
+          </ChartCard>
+          <ChartCard title="Holiday Categories" info="Public holidays starting in the period, by category.">
+            <Bars data={[...HOLIDAY_CATEGORIES.map(category => ({ name: `${category}`, value: holidays.filter(item => item.category === category).length })), { name: "No category", value: holidays.filter(item => !item.category).length }].filter(d => d.value > 0)} unit={["holiday", "holidays"]} emptyText="No public holidays in this selection." />
+          </ChartCard>
+          <ChartCard title="Assigned To" info="Who the events and holidays in the period are assigned to.">
+            <Bars data={byScope} unit={["record", "records"]} emptyText="No events or holidays in this selection." />
+          </ChartCard>
+          <ChartCard title="Notification Timing" info="Events and holidays in the period whose notification is set before, or after, the start.">
+            <Composition data={[{ name: "Before the start", value: records.filter(item => item.notifyAt && item.notifyAt <= startOf(item)).length }, { name: "After the start", value: records.filter(item => item.notifyAt && item.notifyAt > startOf(item)).length }]} unit={["record", "records"]} />
+          </ChartCard>
+        </ChartRow>
+      </OverviewSection>
       <div className="grid gap-5" style={grid(viewMode, 2, 1)}>
         <Card>
-          <SectionHeader title="Coming up" description="Company events and public holidays in the next 30 days" action={<Button type="button" variant="outline" size="sm" onClick={() => onNavigate("calendar")}><CalendarDays /> Open calendar</Button>} />
+          <SectionHeader title="Coming up" description="Company events and public holidays in the next 30 days, for your filters" action={<Button type="button" variant="outline" size="sm" onClick={() => onNavigate("calendar")}><CalendarDays /> Open calendar</Button>} />
           <AgendaList items={dated.slice(0, 10)} empty="No company events or public holidays in the next 30 days. Create one with the buttons above." />
         </Card>
-        <Card>
-          <SectionHeader title="Needs attention" description="Set-up and notification checks" />
-          <ul className="grid gap-2">
-            {attention.map(item => (
-              <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border p-3">
-                <span className="flex min-w-0 flex-1 gap-2">
-                  {item.done ? <CheckCircle2 className="mt-0.5 size-4 flex-shrink-0" style={{ color: "var(--s-success)" }} aria-label="Done" /> : <AlertTriangle className="mt-0.5 size-4 flex-shrink-0" style={{ color: "var(--s-warning)" }} aria-label="Needs attention" />}
-                  <span className="min-w-0"><span className="block text-[12px] font-semibold" style={{ color: TEXT }}>{item.title}</span><span className="block text-[12px]" style={{ color: TEXT }}>{item.detail}</span></span>
-                </span>
-                <Button type="button" variant="soft" size="sm" className="h-7 text-[12px]" onClick={item.onAction}>{item.action}</Button>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <div id="events-needs-attention" className="min-w-0 scroll-mt-4">
+          <Card>
+            <SectionHeader title="Needs attention" description="Set-up and notification checks (all records)" />
+            <ul className="grid gap-2">
+              {attention.map(item => (
+                <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border p-3">
+                  <span className="flex min-w-0 flex-1 gap-2">
+                    {item.done ? <CheckCircle2 className="mt-0.5 size-4 flex-shrink-0" style={{ color: "var(--s-success)" }} aria-label="Done" /> : <AlertTriangle className="mt-0.5 size-4 flex-shrink-0" style={{ color: "var(--s-warning)" }} aria-label="Needs attention" />}
+                    <span className="min-w-0"><span className="block text-[12px] font-semibold" style={{ color: TEXT }}>{item.title}</span><span className="block text-[12px]" style={{ color: TEXT }}>{item.detail}</span></span>
+                  </span>
+                  <Button type="button" variant="soft" size="sm" className="h-7 text-[12px]" onClick={item.onAction}>{item.action}</Button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
       </div>
       <Card>
-        <SectionHeader title="Birthdays and work anniversaries" description={`Next 30 days · ${people.length} employee${people.length === 1 ? "" : "s"}`} action={<Button type="button" variant="outline" size="sm" onClick={() => onNavigate("celebrations")}>View all</Button>} />
+        <SectionHeader title="Birthdays and work anniversaries" description={`Next 30 days · ${plural(upcomingPeople.length, "employee")} in your filters`} action={<Button type="button" variant="outline" size="sm" onClick={() => onOpen("celebrations", org)}>View all</Button>} />
         <div className="grid gap-x-5" style={grid(viewMode, 2, 1)}>
-          <AgendaList items={people.slice(0, 6)} empty="No birthdays or work anniversaries in the next 30 days." />
-          {people.length > 6 && <AgendaList items={people.slice(6, 12)} empty="" />}
+          <AgendaList items={upcomingPeople.slice(0, 6)} empty="No birthdays or work anniversaries in the next 30 days for these filters." />
+          {upcomingPeople.length > 6 && <AgendaList items={upcomingPeople.slice(6, 12)} empty="" />}
         </div>
       </Card>
     </>
@@ -182,20 +259,20 @@ export function CalendarPage({ viewMode }: PageProps) {
 // ─── Events & Holidays register ───────────────────────────────────────────────
 type Row = { id: string; type: "event" | "holiday"; name: string; scope: string; start: string; end: string; time: string; location: string; status: string; notifyAt: string; record: CompanyEvent | PublicHoliday };
 type SortKey = "name" | "start" | "notifyAt";
-// Faceted filters for the register (Attendance Concept / Volunteering Concept approach). Defined once so the
-// facet counts are only recalculated when the records or the selection change.
+// List filters for the register (All Employees pattern, above the list). Defined once so the option counts are only
+// recalculated when the records or the selection change. Values are the labels shown in the filter panel.
 const REGISTER_FACETS: FacetDef[] = [
-  { key: "type", label: "Type", values: ["event", "holiday"], labelOf: value => (value === "event" ? "Company events" : "Public holidays") },
+  { key: "type", label: "Type", values: [TYPE_LABEL.event, TYPE_LABEL.holiday] },
   { key: "when", label: "When", values: ["Upcoming", "Past"] },
   { key: "status", label: "Status" },
-  { key: "scope", label: "Assigned to", labelOf: value => scopeLabel(value) },
+  { key: "scope", label: "Assigned to" },
   { key: "category", label: "Holiday category" },
   { key: "start", label: "Dates", kind: "date" },
 ];
 const pickRegister = (row: Row & { when: string; category: string[] }, key: string): string | string[] =>
-  key === "type" ? row.type : key === "when" ? row.when : key === "status" ? row.status : key === "scope" ? row.scope : key === "category" ? row.category : row.start;
+  key === "type" ? TYPE_LABEL[row.type] : key === "when" ? row.when : key === "status" ? row.status : key === "scope" ? scopeLabel(row.scope) : key === "category" ? row.category : row.start;
 
-export function Register({ viewMode }: PageProps) {
+export function Register(_: PageProps) {
   const state = useEvents();
   const employees = useEmployees();
   const today = todayIso();
@@ -221,63 +298,56 @@ export function Register({ viewMode }: PageProps) {
   const paged = usePaged(rows, 10, `${faceted.length}-${search}`);
   const total = state.events.length + state.holidays.length;
   return (
-    <Card padded={false}>
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <p className="text-[12px]" style={{ color: TEXT }}>{rows.length} of {total} record{total === 1 ? "" : "s"}</p>
-        <div className={`relative ${viewMode === "mobile" ? "w-full" : "w-72"}`}>
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2" style={{ color: TEXT }} />
-          <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name, location or scope" aria-label="Search events and holidays" className="h-8 pl-9 text-[12px]" />
-        </div>
-      </div>
-      <div className="overflow-x-auto border-t border-border">
-        <table className="w-full min-w-[980px] border-collapse">
-          <thead><tr className="border-b border-border">
+    <>
+      <ListToolbar search={search} onSearch={setSearch} placeholder="Search name, location or scope" label="Search events and holidays">
+        <ToolbarCount>{rows.length} of {total} record{total === 1 ? "" : "s"}</ToolbarCount>
+      </ListToolbar>
+      <TableCard>
+        <ListTable minWidth={980} empty={rows.length === 0 ? <EmptyNote>{total === 0 ? "No company events or public holidays yet. Use Create Company Event or Create Public Holiday above." : "Nothing matches these filters."}</EmptyNote> : undefined}
+          head={<>
             <SortHeader label="Name" sortKey="name" sort={sort} onSort={setSort} /><Th>Type</Th><Th>Assigned to</Th>
             <SortHeader label="Dates" sortKey="start" sort={sort} onSort={setSort} /><Th>Time</Th><Th>Location / category</Th><Th>Status</Th>
             <SortHeader label="Notification" sortKey="notifyAt" sort={sort} onSort={setSort} /><Th align="right">Actions</Th>
-          </tr></thead>
-          <tbody>
-            {paged.rows.map(row => (
-              <tr key={row.id} className="border-b border-border last:border-0">
-                <Td className="font-semibold">{row.name}</Td>
-                <Td><KindChip kind={row.type} /></Td>
-                <Td>{scopeLabel(row.scope)}<span className="block text-[11px]">{scopeCount(row.scope, employees)} employees</span></Td>
-                <Td className="whitespace-nowrap">{formatDate(row.start)}{row.end !== row.start && <> – {formatDate(row.end)}</>}</Td>
-                <Td className="whitespace-nowrap">{row.time}</Td>
-                <Td>{row.location}</Td>
-                <Td>{row.status}</Td>
-                <Td className="whitespace-nowrap">{formatDateTime(row.notifyAt)}</Td>
-                <Td align="right"><RowActions label={`Actions for ${row.name}`} items={[
-                  { label: "View", icon: Eye, onSelect: () => setViewing(row.type === "event" ? { kind: "event", record: row.record as CompanyEvent } : { kind: "holiday", record: row.record as PublicHoliday }) },
-                  { label: "Edit", icon: Pencil, onSelect: () => setEditing(row) },
-                  { label: "Delete", icon: Trash2, destructive: true, onSelect: () => setDeleting(row) },
-                ]} /></Td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {rows.length === 0 && <div className="px-4"><EmptyNote>{total === 0 ? "No company events or public holidays yet. Use Create Company Event or Create Public Holiday above." : "Nothing matches these filters."}</EmptyNote></div>}
-      </div>
-      <Pager paged={paged as never} label="records" />
+          </>}>
+          {paged.rows.map(row => (
+            <tr key={row.id} className="hover:bg-muted/40">
+              <Td className="font-semibold">{row.name}</Td>
+              <Td><KindChip kind={row.type} /></Td>
+              <Td>{scopeLabel(row.scope)}<span className="block text-[11px]">{scopeCount(row.scope, employees)} employees</span></Td>
+              <Td className="whitespace-nowrap">{formatDate(row.start)}{row.end !== row.start && <> – {formatDate(row.end)}</>}</Td>
+              <Td className="whitespace-nowrap">{row.time}</Td>
+              <Td>{row.location}</Td>
+              <Td>{row.status}</Td>
+              <Td className="whitespace-nowrap">{formatDateTime(row.notifyAt)}</Td>
+              <Td align="right"><RowActions label={`Actions for ${row.name}`} items={[
+                { label: "View", icon: Eye, onSelect: () => setViewing(row.type === "event" ? { kind: "event", record: row.record as CompanyEvent } : { kind: "holiday", record: row.record as PublicHoliday }) },
+                { label: "Edit", icon: Pencil, onSelect: () => setEditing(row) },
+                { label: "Delete", icon: Trash2, destructive: true, onSelect: () => setDeleting(row) },
+              ]} /></Td>
+            </tr>
+          ))}
+        </ListTable>
+        <Pager paged={paged as never} label="records" />
+      </TableCard>
       <ViewRecordDialog target={viewing} onClose={() => setViewing(null)} />
       <CompanyEventDialog open={editing?.type === "event"} editing={editing?.type === "event" ? editing.record as CompanyEvent : null} onClose={() => setEditing(null)} />
       <PublicHolidayDialog open={editing?.type === "holiday"} withCategory editing={editing?.type === "holiday" ? editing.record as PublicHoliday : null} onClose={() => setEditing(null)} />
       <ConfirmDelete open={Boolean(deleting)} title={`Delete ${deleting?.type === "event" ? "company event" : "public holiday"}?`} description={`${deleting?.name ?? ""} will be removed from the list and the calendar.`} onClose={() => setDeleting(null)}
         onConfirm={() => { if (deleting) { if (deleting.type === "event") eventsActions.deleteEvent(deleting.id); else eventsActions.deleteHoliday(deleting.id); toast.success(deleting.type === "event" ? "Company event deleted" : "Public holiday deleted"); } setDeleting(null); }} />
-    </Card>
+    </>
   );
 }
 
 // ─── Birthdays & Anniversaries ────────────────────────────────────────────────
 const CELEBRATION_FACETS: FacetDef[] = [{ key: "department", label: "Department" }, { key: "branch", label: "Branch" }];
 const pickCelebration = (row: { employee: { department: string; branch: string } }, key: string) => (key === "department" ? row.employee.department : row.employee.branch) || "—";
-export function Celebrations({ viewMode, onNavigate }: PageProps) {
+export function Celebrations({ hint, onNavigate }: PageProps) {
   const { anniversary } = useEvents();
   const employees = useEmployees();
   const parts = todayParts();
   const [year, setYear] = useState(parts.year);
   const [monthIndex, setMonthIndex] = useState(parts.monthIndex);
-  const [kind, setKind] = useState<"birthday" | "anniversary">("birthday");
+  const [kind, setKind] = useState<"birthday" | "anniversary">(hint === "anniversary" ? "anniversary" : "birthday");
   const list = useMemo(() => (kind === "birthday" ? birthdaysInMonth(employees, monthIndex) : anniversariesInMonth(employees, year, monthIndex))
     .map(employee => ({ employee, day: Number((kind === "birthday" ? employee.dateOfBirth : employee.joinDate).slice(8, 10)) }))
     .sort((a, b) => a.day - b.day || fullName(a.employee).localeCompare(fullName(b.employee))), [employees, kind, year, monthIndex]);
@@ -293,29 +363,26 @@ export function Celebrations({ viewMode, onNavigate }: PageProps) {
           <Button type="button" size="sm" variant="soft" onClick={() => onNavigate("templates")}><Settings2 /> Set up notifications</Button>
         </Card>
       )}
-      <Card padded={false}>
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <Segmented label="Show" value={kind} onChange={setKind} options={[{ value: "birthday", label: "Birthdays" }, { value: "anniversary", label: "Work anniversaries" }]} />
-          <div className="flex flex-wrap gap-2"><EventsMonthSelect value={monthIndex} onChange={setMonthIndex} /><EventsYearSelect value={year} onChange={setYear} /></div>
-        </div>
-        <div className="overflow-x-auto border-t border-border">
-          <table className="w-full min-w-[640px] border-collapse">
-            <thead><tr className="border-b border-border"><Th>Employee</Th><Th>Department</Th><Th>{kind === "birthday" ? "Birthday" : "Anniversary date"}</Th><Th>{kind === "birthday" ? "Email" : "Years of service"}</Th></tr></thead>
-            <tbody>
-              {paged.rows.map(({ employee, day }) => (
-                <tr key={employee.id} className="border-b border-border last:border-0">
-                  <Td className="font-semibold">{fullName(employee)}</Td>
-                  <Td>{employee.department}</Td>
-                  <Td className="whitespace-nowrap">{formatDate(`${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`)}</Td>
-                  <Td>{kind === "birthday" ? employee.email : `${yearsOfService(employee, year)} (joined ${formatDate(employee.joinDate)})`}</Td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {shown.length === 0 && <div className="px-4"><EmptyNote>{list.length === 0 ? <>No {kind === "birthday" ? "birthdays" : "work anniversaries"} in {MONTHS[monthIndex]} {year}.</> : "Nothing matches these filters."}</EmptyNote></div>}
-        </div>
+      <ListToolbar>
+        <Segmented label="Show" value={kind} onChange={setKind} options={[{ value: "birthday", label: "Birthdays" }, { value: "anniversary", label: "Work anniversaries" }]} />
+        <div className="flex flex-wrap gap-2"><EventsMonthSelect value={monthIndex} onChange={setMonthIndex} /><EventsYearSelect value={year} onChange={setYear} /></div>
+        <span className="flex-1" />
+        <ToolbarCount>{plural(shown.length, "employee")}</ToolbarCount>
+      </ListToolbar>
+      <TableCard>
+        <ListTable minWidth={720} empty={shown.length === 0 ? <EmptyNote>{list.length === 0 ? <>No {kind === "birthday" ? "birthdays" : "work anniversaries"} in {MONTHS[monthIndex]} {year}.</> : "Nothing matches these filters."}</EmptyNote> : undefined}
+          head={<><Th>Employee</Th><Th>Department</Th><Th>{kind === "birthday" ? "Birthday" : "Anniversary date"}</Th><Th>{kind === "birthday" ? "Email" : "Years of service"}</Th></>}>
+          {paged.rows.map(({ employee, day }) => (
+            <tr key={employee.id} className="hover:bg-muted/40">
+              <Td><PersonCell employee={employee} /></Td>
+              <Td>{employee.department}</Td>
+              <Td className="whitespace-nowrap">{formatDate(`${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`)}</Td>
+              <Td>{kind === "birthday" ? employee.email : `${yearsOfService(employee, year)} (joined ${formatDate(employee.joinDate)})`}</Td>
+            </tr>
+          ))}
+        </ListTable>
         <Pager paged={paged as never} label="employees" />
-      </Card>
+      </TableCard>
       <p className="text-[12px]" style={{ color: TEXT }}>Wedding anniversaries are not shown: wedding dates are not held in the Employee records.</p>
     </>
   );
@@ -332,7 +399,7 @@ export function Templates({ viewMode, onCreate }: PageProps) {
   const a = state.anniversary;
   const name = (id?: string) => (id && state.templates.find(item => item.id === id)?.name) || "Not chosen";
   const periods = a ? parseReminderPeriods(a.promotionPeriods).periods : [];
-  const recipients = (a?.designatedRecipients ?? []).map(id => employees.find(employee => employee.id === id)).filter(Boolean).map(employee => fullName(employee!));
+  const recipients = (a?.designatedRecipients ?? []).map(id => employees.find(employee => employee.id === id)).filter(Boolean);
   return (
     <>
       <Card>
@@ -345,10 +412,14 @@ export function Templates({ viewMode, onCreate }: PageProps) {
             ["Promotion template", name(a?.promotionTemplateId)],
             ["Promotion reminders", periods.length ? `${periods.join(", ")} days before` : "Off"],
             ["Reminders for admins", a?.adminReminders ? "On" : "Off"],
-            ["Designated recipients", recipients.length ? recipients.join(", ") : "None (line managers always receive reminders)"],
           ].map(([label, value]) => (
             <div key={label} className="rounded-lg border border-border p-3"><dt className="text-[11px]" style={{ color: TEXT }}>{label}</dt><dd className="mt-0.5 text-[12px] font-semibold" style={{ color: value === "Not chosen" ? "var(--s-error)" : TEXT }}>{value}</dd></div>
           ))}
+          <div className="rounded-lg border border-border p-3"><dt className="text-[11px]" style={{ color: TEXT }}>Designated recipients</dt>
+            <dd className="mt-0.5 text-[12px] font-semibold" style={{ color: TEXT }}>
+              {recipients.length ? recipients.map((employee, index) => <span key={employee!.id}>{index > 0 && ", "}<PersonLink employee={employee} /></span>) : "None (line managers always receive reminders)"}
+            </dd>
+          </div>
         </dl>
       </Card>
       <Card>

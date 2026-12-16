@@ -5,7 +5,7 @@ import {
   AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Ban, CalendarOff, Check, ChevronLeft, ChevronRight, Clock, Coffee, Gauge, Moon, Palmtree, ShieldCheck, Sun, UserX,
 } from "lucide-react";
 import { EmployeeAvatar } from "../../components/EmployeeAvatar";
-import { InfoTip } from "../../components/InfoTip";
+import { CardTip } from "../../components/CardTip";
 import { DARK_TOOLTIP } from "../../components/interactionTheme";
 import { Button } from "../../components/ui/button";
 import { C, KPI_CARD_RADIUS, S, type KpiSurface, type ViewMode } from "../../tokens";
@@ -70,7 +70,7 @@ export function SectionHeader({ title, description, action, info }: { title: str
   return (
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <span className="flex items-center gap-1 text-[14px] font-semibold" style={{ color: TEXT }}>{title}{info && <InfoTip className={TIP} label={title}>{info}</InfoTip>}</span>
+        <span className="flex items-center gap-1 text-[14px] font-semibold" style={{ color: TEXT }}>{title}{info && <CardTip label={title}>{info}</CardTip>}</span>
         {description && <span className="mt-0.5 block text-[12px]" style={{ color: TEXT }}>{description}</span>}
       </div>
       {action}
@@ -78,18 +78,45 @@ export function SectionHeader({ title, description, action, info }: { title: str
   );
 }
 
+/**
+ * Which Employee Overview card a KpiGrid draws: "1x8" is the Workforce Summary's single-row card (groups of more
+ * than four), "2x4" is its 2 × 4 card (groups of four: four per row on desktop, two per row on tablets and phones).
+ */
+const KpiStyleContext = createContext<"1x8" | "2x4">("1x8");
+
 /** The Employee Overview KPI card, unchanged in dimensions, typography and treatment. */
 export function Kpi({ label, value, sub, onClick, icon: Icon = Gauge, info, surface = "inner" }: { label: string; value: string | number; sub?: React.ReactNode; onClick?: () => void; tone?: string; surface?: KpiSurface; icon?: React.ElementType; info?: React.ReactNode }) {
   const viewMode = useContext(ViewModeContext);
+  const style = useContext(KpiStyleContext);
   const words = label.split(" ");
   const display = typeof value === "number" ? value.toLocaleString() : value;
+  if (style === "2x4") {
+    // The Employee Overview's 2 × 4 Workforce Summary card (EmployeeModule.tsx), same markup and sizes.
+    return (
+      <div data-kpi-style="2x4" className={`relative min-w-0 ${KPI_CARD_RADIUS.inner} border bg-white px-3 py-2.5 transition-colors hover:border-primary/30`} style={{ borderColor: "var(--c-border-solid)" }}>
+        {onClick && <button type="button" className={`absolute inset-0 cursor-pointer ${KPI_CARD_RADIUS.inner} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`} onClick={onClick} aria-label={`${label}: ${display}. Open the records behind this figure`} />}
+        <span className="pointer-events-none flex h-full flex-col justify-between gap-1">
+          <span className="flex items-center gap-1 text-[11px] font-semibold leading-tight" style={{ color: TEXT }}>
+            {label}{info && <span className="pointer-events-auto relative z-10 inline-flex"><CardTip label={label}>{info}</CardTip></span>}
+          </span>
+          <span className="flex items-center justify-between gap-2">
+            <span className="flex min-w-0 items-baseline gap-1.5">
+              <strong className="text-[20px] leading-none" style={{ color: TEXT }}>{display}</strong>
+              {sub !== undefined && <span className={`${viewMode === "mobile" ? "" : "truncate "}text-[10px] font-medium leading-tight`} style={{ color: TEXT }}>{sub}</span>}
+            </span>
+            <span className="flex size-6 flex-shrink-0 items-center justify-center rounded-md bg-muted"><Icon className="size-3.5" style={{ color: TEXT }} /></span>
+          </span>
+        </span>
+      </div>
+    );
+  }
   return (
-    <div className={`relative h-full min-h-28 min-w-0 ${KPI_CARD_RADIUS[surface]} border border-border bg-white transition-colors hover:border-primary/30 ${viewMode === "desktop" ? "p-2" : "p-3"}`}>
+    <div data-kpi-style="1x8" className={`relative h-full min-h-28 min-w-0 ${KPI_CARD_RADIUS[surface]} border border-border bg-white transition-colors hover:border-primary/30 ${viewMode === "desktop" ? "p-2" : "p-3"}`}>
       {onClick && <button type="button" className={`absolute inset-0 cursor-pointer ${KPI_CARD_RADIUS[surface]} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`} onClick={onClick} aria-label={`${label}: ${display}. Open the records behind this figure`} />}
       <span className="pointer-events-none flex h-full w-full min-w-0 flex-col justify-between gap-1">
         <span className="block min-h-7 text-[11px] font-semibold leading-tight" style={{ color: TEXT }}>
           {words.slice(0, -1).join(" ")}{" "}
-          <span className="whitespace-nowrap">{words[words.length - 1]}{info && <> <span className="pointer-events-auto inline-flex align-[-2px]"><InfoTip className={TIP} label={label}>{info}</InfoTip></span></>}</span>
+          <span className="whitespace-nowrap">{words[words.length - 1]}{info && <> <span className="pointer-events-auto inline-flex align-[-2px]"><CardTip label={label}>{info}</CardTip></span></>}</span>
         </span>
         <span className="flex items-center justify-between gap-2">
           <strong className="text-[24px] leading-none" style={{ color: TEXT }}>{display}</strong>
@@ -101,15 +128,28 @@ export function Kpi({ label, value, sub, onClick, icon: Icon = Gauge, info, surf
   );
 }
 
-/** The Employee Overview KPI row: one row on desktop (or `columns` per row), a horizontally scrolling row below it. */
+/**
+ * The Employee Overview KPI rows. Groups of four use the 2 × 4 Workforce Summary layout (four per row on desktop,
+ * two per row on tablets and phones). Larger groups use the 1 × 8 row: one row on desktop (or `columns` per row),
+ * a horizontally scrolling row below it.
+ */
 export function KpiGrid({ children, count, columns: desktopColumns }: { children: React.ReactNode; count: number; columns?: number }) {
   const viewMode = useContext(ViewModeContext);
+  if (count <= 4) {
+    return (
+      <KpiStyleContext.Provider value="2x4">
+        <div className="grid gap-1.5" style={{ gridTemplateColumns: viewMode === "desktop" ? `repeat(${count}, minmax(0, 1fr))` : `repeat(${Math.min(2, count)}, minmax(0, 1fr))` }}>{children}</div>
+      </KpiStyleContext.Provider>
+    );
+  }
   const columns = desktopColumns ?? (count <= 8 ? count : Math.ceil(count / 2));
   return (
-    <div className={`grid pb-1 ${viewMode === "desktop" ? "gap-1.5 overflow-x-hidden" : "gap-3 overflow-x-auto"}`}
-      style={{ gridTemplateColumns: viewMode === "desktop" ? `repeat(${columns}, minmax(0, 1fr))` : `repeat(${count}, minmax(180px, 1fr))` }}>
-      {children}
-    </div>
+    <KpiStyleContext.Provider value="1x8">
+      <div className={`grid pb-1 ${viewMode === "desktop" ? "gap-1.5 overflow-x-hidden" : "gap-3 overflow-x-auto"}`}
+        style={{ gridTemplateColumns: viewMode === "desktop" ? `repeat(${columns}, minmax(0, 1fr))` : `repeat(${count}, minmax(180px, 1fr))` }}>
+        {children}
+      </div>
+    </KpiStyleContext.Provider>
   );
 }
 

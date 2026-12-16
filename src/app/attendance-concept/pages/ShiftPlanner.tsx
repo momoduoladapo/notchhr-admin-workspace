@@ -23,9 +23,12 @@ import { BODY, Card, EmployeeCell, INK, Kpi, LEAD, KpiGrid, Pager, SectionHeader
 const WEEKS = PLAN_WEEKS;
 type Choice = ShiftTemplateId | "off";
 
-export function ShiftPlanner({ viewMode }: { viewMode: ViewMode }) {
+/** Weekly assignment calendar. Shift Management can control the week (for Export Current Roster). */
+export function ShiftPlanner({ viewMode, week: controlledWeek, onWeekChange }: { viewMode: ViewMode; week?: string; onWeekChange?: (week: string) => void }) {
   const { engine, population, addCorrections } = useConcept();
-  const [week, setWeek] = useState(WEEKS[1]);
+  const [ownWeek, setOwnWeek] = useState(WEEKS[1]);
+  const week = controlledWeek ?? ownWeek;
+  const setWeek = onWeekChange ?? setOwnWeek;
   const [search, setSearch] = useState("");
   const [teamDialog, setTeamDialog] = useState(false);
   const [inspect, setInspect] = useState<ConceptEmployee | null>(null);

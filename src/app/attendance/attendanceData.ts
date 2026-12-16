@@ -28,7 +28,10 @@ export type AttendanceRecord = {
   deviceId: string | null;
 };
 
-export type Device = { id: string; name: string; serialNumber: string; location: string; createdAt: string };
+export const DEVICE_TYPES = ["Android Device", "Telpo Android Device"] as const;
+export type DeviceType = (typeof DEVICE_TYPES)[number];
+/** deviceType is optional so devices saved before the field existed still load; they show "Not set". */
+export type Device = { id: string; name: string; deviceType?: DeviceType; serialNumber: string; location: string; createdAt: string };
 
 export type ShiftType = "Regular" | "Call-in";
 export type ShiftFor = "Employees" | "Shift Block";
@@ -41,6 +44,8 @@ export type ShiftTemplate = {
   start: string; // HH:MM
   end: string; // HH:MM
   createdAt: string; // YYYY-MM-DD
+  /** The full Create Shift Template wizard entries (work days, times, policies), kept so Edit reopens them. */
+  wizard?: import("../attendance-concept/state/shiftSetup").ScheduleTemplate;
 };
 
 export type ShiftAssignment = { id: string; date: string; employeeId: string; templateId: string };

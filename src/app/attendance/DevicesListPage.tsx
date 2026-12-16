@@ -7,21 +7,24 @@ import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { TableCell, TableRow } from "../components/ui/table";
 import { toast } from "../lib/toast";
 import type { ViewMode } from "../tokens";
-import { formatDay, localIsoToday, newId, useAttendance, type Device } from "./attendanceData";
+import { DEVICE_TYPES, formatDay, localIsoToday, newId, useAttendance, type Device, type DeviceType } from "./attendanceData";
 import { DataTable, PageFrame, SearchBox, SectionTitle, Surface, TEXT, TablePagination, cellText, usePagination } from "./attendanceUi";
 import { RowActions } from "./AttendanceListPage";
 
 function DeviceFormDialog({ open, device, onOpenChange }: { open: boolean; device: Device | null; onOpenChange: (open: boolean) => void }) {
   const { state, update } = useAttendance();
   const [form, setForm] = useState({ name: "", serialNumber: "", location: "" });
+  const [deviceType, setDeviceType] = useState<DeviceType | "">("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!open) return;
     setForm({ name: device?.name ?? "", serialNumber: device?.serialNumber ?? "", location: device?.location ?? "" });
+    setDeviceType(device?.deviceType ?? "");
     setError("");
   }, [open, device]);
 
@@ -32,10 +35,11 @@ function DeviceFormDialog({ open, device, onOpenChange }: { open: boolean; devic
     const serialNumber = clean(form.serialNumber);
     const location = clean(form.location);
     if (!name) return setError("Device Name is required.");
+    if (!deviceType) return setError("Device Type is required.");
     if (!serialNumber) return setError("Serial Number is required.");
     if (!location) return setError("Location is required.");
     if (state.devices.some(item => item.id !== device?.id && item.serialNumber.toLowerCase() === serialNumber.toLowerCase())) return setError("A device with this serial number is already registered.");
-    const saved: Device = { id: device?.id ?? newId("device"), name, serialNumber, location, createdAt: device?.createdAt ?? localIsoToday() };
+    const saved: Device = { id: device?.id ?? newId("device"), name, deviceType, serialNumber, location, createdAt: device?.createdAt ?? localIsoToday() };
     update("devices", current => device ? current.map(item => item.id === saved.id ? saved : item) : [saved, ...current]);
     toast.success(device ? "Device updated." : "Device added.");
     onOpenChange(false);
@@ -57,6 +61,13 @@ function DeviceFormDialog({ open, device, onOpenChange }: { open: boolean; devic
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4" noValidate>
           {field("name", "Device Name", "Enter device name")}
+          <div className="grid gap-1.5">
+            <Label htmlFor="device-type" className="text-xs">Device Type <span className="text-destructive">*</span></Label>
+            <Select value={deviceType || undefined} onValueChange={value => { setDeviceType(value as DeviceType); setError(""); }}>
+              <SelectTrigger id="device-type" className="w-full"><SelectValue placeholder="Select device type" /></SelectTrigger>
+              <SelectContent className="z-[9500] font-['Poppins']">{DEVICE_TYPES.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
           {field("serialNumber", "Serial Number", "Enter serial number")}
           {field("location", "Location", "Enter device location")}
           {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
@@ -84,7 +95,7 @@ export function DevicesListPage({ viewMode, onModuleHome, navigationControl, hor
   const [deleting, setDeleting] = useState<Device | null>(null);
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return query ? state.devices.filter(device => [device.name, device.serialNumber, device.location].some(value => value.toLowerCase().includes(query))) : state.devices;
+    return query ? state.devices.filter(device => [device.name, device.deviceType ?? "", device.serialNumber, device.location].some(value => value.toLowerCase().includes(query))) : state.devices;
   }, [state.devices, search]);
   const pagination = usePagination(rows);
 
@@ -100,9 +111,9 @@ export function DevicesListPage({ viewMode, onModuleHome, navigationControl, hor
       horizontalNavigation={horizontalNavigation}
     >
       <Surface>
-        <SectionTitle title="All Devices" description="Every clock-in device registered for your organisation." action={<SearchBox value={search} onChange={value => { setSearch(value); pagination.setPage(1); }} placeholder="Search devices" viewMode={viewMode} />} />
+        <SectionTitle title="All Devices" info="These are the machines people use to say “I am here” when they get to work. Each line is one machine and where it is kept." description="Every clock-in device registered for your organisation." action={<SearchBox value={search} onChange={value => { setSearch(value); pagination.setPage(1); }} placeholder="Search devices" viewMode={viewMode} />} />
         <DataTable
-          headers={["#", "Date", "Device Name", "Serial Number", "Location", "Action"]}
+          headers={["#", "Date", "Device Name", "Device Type", "Serial Number", "Location", "Action"]}
           minWidth={720}
           rowCount={rows.length}
           emptyMessage={state.devices.length ? "No devices match your search" : "No devices found"}
@@ -113,6 +124,7 @@ export function DevicesListPage({ viewMode, onModuleHome, navigationControl, hor
               <TableCell className="px-4 text-[10px]">{pagination.offset + index + 1}</TableCell>
               <TableCell {...cellText()}>{formatDay(device.createdAt)}</TableCell>
               <TableCell {...cellText(true)}>{device.name}</TableCell>
+              <TableCell {...cellText()}>{device.deviceType ?? "Not set"}</TableCell>
               <TableCell {...cellText()}>{device.serialNumber}</TableCell>
               <TableCell {...cellText()}>{device.location}</TableCell>
               <TableCell className="px-4 text-right">
@@ -137,7 +149,7 @@ export function DevicesListPage({ viewMode, onModuleHome, navigationControl, hor
           </DialogHeader>
           {viewing && (
             <div className="grid gap-2 rounded-xl border border-border p-4 text-xs" style={{ color: TEXT }}>
-              {[["Device Name", viewing.name], ["Serial Number", viewing.serialNumber], ["Location", viewing.location], ["Date Added", formatDay(viewing.createdAt)]].map(([label, value]) => (
+              {[["Device Name", viewing.name], ["Device Type", viewing.deviceType ?? "Not set"], ["Serial Number", viewing.serialNumber], ["Location", viewing.location], ["Date Added", formatDay(viewing.createdAt)]].map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-4"><span>{label}</span><span className="text-right font-semibold">{value}</span></div>
               ))}
             </div>

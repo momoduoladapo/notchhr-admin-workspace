@@ -20,7 +20,7 @@ import { ProductSwitcher } from "./components/ProductSwitcher";
 import { OrganisationSwitcherContext } from "./components/OrganisationSwitcher";
 import { useScreenViewMode } from "./attendance-concept/ui/kit";
 import { ExperienceSwitchLink, ModuleHeaderControls } from "./components/ExperienceSwitch";
-import { attendanceConceptPath, attendanceExistingPath, eventsConceptPath, eventsExistingPath, volunteeringConceptPath, volunteeringExistingPath } from "./moduleExperiences";
+import { attendanceConceptPath, attendanceExistingPath, confirmationConceptPath, confirmationExistingPath, enpsConceptPath, enpsExistingPath, eventsConceptPath, ldConceptPath, ldExistingPath, lmsConceptPath, lmsExistingPath, payrollConceptPathFor, payrollExistingPathFor, eventsExistingPath, volunteeringConceptPath, volunteeringExistingPath } from "./moduleExperiences";
 import svgPaths from "@/imports/Header/svg-dsmq9ulj5k";
 
 import { C, S, type PlanId, type ScenarioId, type ViewMode, MODULES, has, PLAN_META, SCENARIO_META } from "./tokens";
@@ -113,6 +113,19 @@ import { EventsModule } from "./events/EventsModule";
 import { EventsConceptModule, eventsConceptPageFromPath, type EventsConceptPage } from "./events-concept/EventsConceptModule";
 import { VolunteeringModule, volunteeringPageFromPath, type VolunteeringPage } from "./volunteering/VolunteeringModule";
 import { VolunteeringConceptModule, volunteeringConceptPageFromPath, type VolunteeringConceptPage } from "./volunteering-concept/VolunteeringConceptModule";
+import { ConfirmationModule, confirmationPageFromPath, type ConfirmationPage } from "./confirmation/ConfirmationModule";
+import { ConfirmationConceptModule, confirmationConceptPageFromPath, type ConfirmationConceptPage } from "./confirmation-concept/ConfirmationConceptModule";
+import { EnpsModule, enpsPageFromPath, type EnpsPage } from "./enps/EnpsModule";
+import { EnpsConceptModule, enpsConceptPageFromPath, type EnpsConceptPage } from "./enps-concept/EnpsConceptModule";
+import { LdModule, ldPageFromPath, type LdPage } from "./learning-development/LdModule";
+import { LdConceptModule, ldConceptPageFromPath, type LdConceptPage } from "./learning-development-concept/LdConceptModule";
+import { PayrollModule } from "./payroll/PayrollModule";
+import { PayrollConceptModule } from "./payroll-concept/PayrollConceptModule";
+import { DisciplinaryModule } from "./disciplinary/DisciplinaryModule";
+import { GrievanceConceptModule, grievanceConceptPageFromPath, grievanceConceptPath } from "./grievance-concept/GrievanceConceptModule";
+import { DG_LEGACY_BASE, dgPath, dgRouteFromPath } from "./disciplinary/dgRoutes";
+import { LmsModule, lmsPageFromPath, type LmsPage } from "./lms/LmsModule";
+import { LmsConceptModule, lmsConceptPageFromPath, type LmsConceptPage } from "./lms-concept/LmsConceptModule";
 import type { ConceptPage } from "./attendance-concept/state/conceptStore";
 
 
@@ -5552,7 +5565,7 @@ function NotchHRRewind({ isDark, externalOpen, onExternalClose }: { isDark: bool
   );
 }
 
-type AppView = "dashboard" | "module" | "subscription" | "employee" | "all-employees" | "employee-profile" | "employee-manage" | "employee-salary" | "employee-subpage" | "add-employee" | "department" | "department-details" | "department-manage" | "all-departments" | "add-department" | "branch" | "branch-details" | "branch-manage" | "business-unit" | "business-unit-details" | "division" | "division-details" | "teams" | "team-details" | "bonuses" | "deductions" | "tax-reliefs" | "benefits" | "cadre" | "transfer" | "attendance" | "ia" | "ia1" | "ia-actual" | "docs" | "sitemap2" | "attendance-concept" | "events" | "events-concept" | "volunteering" | "volunteering-concept";
+type AppView = "dashboard" | "module" | "subscription" | "employee" | "all-employees" | "employee-profile" | "employee-manage" | "employee-salary" | "employee-subpage" | "add-employee" | "department" | "department-details" | "department-manage" | "all-departments" | "add-department" | "branch" | "branch-details" | "branch-manage" | "business-unit" | "business-unit-details" | "division" | "division-details" | "teams" | "team-details" | "bonuses" | "deductions" | "tax-reliefs" | "benefits" | "cadre" | "transfer" | "attendance" | "ia" | "ia1" | "ia-actual" | "docs" | "sitemap2" | "attendance-concept" | "events" | "events-concept" | "volunteering" | "volunteering-concept" | "confirmation" | "confirmation-concept" | "enps" | "enps-concept" | "learning-development" | "learning-development-concept" | "lms" | "lms-concept" | "payroll" | "payroll-concept" | "disciplinary" | "grievance-concept";
 
 // Manage Employees pages sit under the record they manage.
 const manageRecordId = (path: string, base: string) => {
@@ -5604,6 +5617,20 @@ function viewFromPath(path: string): AppView {
   if (path === "/volunteering/concept" || path.startsWith("/volunteering/concept/")) return "volunteering-concept";
   if (path === "/volunteering" || path.startsWith("/volunteering/")) return "volunteering";
   if (path === "/events" || path.startsWith("/events/")) return "events";
+  if (path === "/learning-development/concept" || path.startsWith("/learning-development/concept/")) return "learning-development-concept";
+  if (path === "/learning-development" || path.startsWith("/learning-development/")) return "learning-development";
+  if (path === "/lms/concept" || path.startsWith("/lms/concept/")) return "lms-concept";
+  if (path === "/lms" || path.startsWith("/lms/")) return "lms";
+  if (path === "/enps/concept" || path.startsWith("/enps/concept/")) return "enps-concept";
+  if (path === "/enps" || path.startsWith("/enps/")) return "enps";
+  if (path === "/payroll/concept" || path.startsWith("/payroll/concept/")) return "payroll-concept";
+  if (path === "/payroll" || path.startsWith("/payroll/")) return "payroll";
+  // Grievance Concept at /grievance/concept (old /disciplinary/concept addresses open it too and are rewritten).
+  if (/^\/(grievance|disciplinary)\/concept(\/|$)/.test(path)) return "grievance-concept";
+  // Grievance (internal view id "disciplinary"); the old /disciplinary addresses open it too and are rewritten to /grievance.
+  if (path === "/grievance" || path.startsWith("/grievance/") || path === "/disciplinary" || path.startsWith("/disciplinary/")) return "disciplinary";
+  if (path === "/confirmation/concept" || path.startsWith("/confirmation/concept/")) return "confirmation-concept";
+  if (path === "/confirmation" || path.startsWith("/confirmation/")) return "confirmation";
   const moduleId = path.split("/").filter(Boolean)[0];
   if (moduleId && MODULE_DISPLAY[moduleId] && moduleId !== "dashboard" && moduleId !== "employee") return "module";
   return "employee";
@@ -5651,6 +5678,18 @@ const VIEW_PATHS: Record<AppView, string> = {
   "events-concept": "/events/concept",
   volunteering: "/volunteering",
   "volunteering-concept": "/volunteering/concept",
+  confirmation: "/confirmation",
+  "confirmation-concept": "/confirmation/concept",
+  enps: "/enps",
+  "enps-concept": "/enps/concept",
+  "learning-development": "/learning-development",
+  payroll: "/payroll",
+  "payroll-concept": "/payroll/concept",
+  disciplinary: "/grievance",
+  "grievance-concept": "/grievance/concept",
+  "learning-development-concept": "/learning-development/concept",
+  lms: "/lms",
+  "lms-concept": "/lms/concept",
 };
 
 function AppInner() {
@@ -5680,6 +5719,14 @@ function AppInner() {
   const [eventsConceptPage, setEventsConceptPage] = useState<EventsConceptPage>(() => eventsConceptPageFromPath(location.pathname));
   const [volunteeringPage, setVolunteeringPage] = useState<VolunteeringPage>(() => volunteeringPageFromPath(location.pathname));
   const [volunteeringConceptPage, setVolunteeringConceptPage] = useState<VolunteeringConceptPage>(() => volunteeringConceptPageFromPath(location.pathname));
+  const [confirmationPage, setConfirmationPage] = useState<ConfirmationPage>(() => confirmationPageFromPath(location.pathname));
+  const [confirmationConceptPage, setConfirmationConceptPage] = useState<ConfirmationConceptPage>(() => confirmationConceptPageFromPath(location.pathname));
+  const [enpsPage, setEnpsPage] = useState<EnpsPage>(() => enpsPageFromPath(location.pathname));
+  const [enpsConceptPage, setEnpsConceptPage] = useState<EnpsConceptPage>(() => enpsConceptPageFromPath(location.pathname));
+  const [ldPage, setLdPage] = useState<LdPage>(() => ldPageFromPath(location.pathname));
+  const [ldConceptPage, setLdConceptPage] = useState<LdConceptPage>(() => ldConceptPageFromPath(location.pathname));
+  const [lmsPage, setLmsPage] = useState<LmsPage>(() => lmsPageFromPath(location.pathname));
+  const [lmsConceptPage, setLmsConceptPage] = useState<LmsConceptPage>(() => lmsConceptPageFromPath(location.pathname));
   const [selectedDepartmentId, setSelectedDepartmentId] = useState(() => location.pathname.startsWith("/departments/") && !location.pathname.startsWith("/departments/new") ? decodeURIComponent(location.pathname.split("/")[2]) : "");
   const [selectedBranchId, setSelectedBranchId] = useState(() => location.pathname.startsWith("/branches/") ? decodeURIComponent(location.pathname.split("/")[2]) : "");
   const [selectedBusinessUnitId, setSelectedBusinessUnitId] = useState(() => location.pathname.startsWith("/business-units/") ? decodeURIComponent(location.pathname.slice("/business-units/".length)) : "");
@@ -5937,13 +5984,39 @@ function AppInner() {
         : appView === "team-details"
           ? `${base}/${encodeURIComponent(selectedTeamId)}`
         : appView === "attendance-concept"
-          ? `${base}/${conceptPage}`
+          // An issue's review page keeps its own address (/attendance-concept/attendance-issues/review/<issue key>).
+          ? (conceptPage === "issue-review" && location.pathname.startsWith(`${base}/attendance-issues/review/`) ? location.pathname : `${base}/${conceptPage}`)
         : appView === "events-concept"
           ? `${base}/${eventsConceptPage}`
         : appView === "volunteering-concept"
           ? `${base}/${volunteeringConceptPage}`
         : appView === "volunteering"
           ? (volunteeringPage === "dashboard" ? base : `${base}/${volunteeringPage}`)
+        : appView === "confirmation-concept"
+          ? `${base}/${confirmationConceptPage}`
+        : appView === "confirmation"
+          ? (confirmationPage === "dashboard" ? base : `${base}/${confirmationPage}`)
+        : appView === "learning-development-concept"
+          ? `${base}/${ldConceptPage}`
+        : appView === "learning-development"
+          ? (ldPage === "overview" ? base : `${base}/${ldPage}`)
+        : appView === "lms-concept"
+          ? `${base}/${lmsConceptPage}`
+        : appView === "lms"
+          ? (lmsPage === "dashboard" ? base : `${base}/${lmsPage}`)
+        : appView === "enps-concept"
+          ? `${base}/${enpsConceptPage}`
+        : appView === "enps"
+          ? (enpsPage === "dashboard" ? base : `${base}/${enpsPage}`)
+        // Payroll keeps its own sub-pages (lists, wizards, view pages).
+        : (appView === "payroll" || appView === "payroll-concept") && location.pathname.startsWith(`${base}/`)
+          ? location.pathname
+        // Grievance Concept keeps its own sub-pages; old /disciplinary/concept/... addresses map to /grievance/concept/...
+        : appView === "grievance-concept"
+          ? location.pathname.replace(/^\/disciplinary\/concept/, "/grievance/concept")
+        // Grievance keeps its own sub-pages (old /disciplinary/... links map to the same page); unknown segments resolve to its dashboard.
+        : appView === "disciplinary" && (location.pathname.startsWith(`${base}/`) || location.pathname.startsWith(`${DG_LEGACY_BASE}/`))
+          ? dgPath(dgRouteFromPath(location.pathname))
         // Bonuses, Deductions, Tax Relief, Benefits and Cadre keep their own sub-pages (an employee's records, add, edit; a cadre's employees).
         : (appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre") && location.pathname.startsWith(`${base}/`)
           ? location.pathname
@@ -6001,6 +6074,38 @@ function AppInner() {
     if (derived === "volunteering") {
       const page = volunteeringPageFromPath(location.pathname);
       if (page !== volunteeringPage) setVolunteeringPage(page);
+    }
+    if (derived === "learning-development-concept") {
+      const page = ldConceptPageFromPath(location.pathname);
+      if (page !== ldConceptPage) setLdConceptPage(page);
+    }
+    if (derived === "learning-development") {
+      const page = ldPageFromPath(location.pathname);
+      if (page !== ldPage) setLdPage(page);
+    }
+    if (derived === "lms-concept") {
+      const page = lmsConceptPageFromPath(location.pathname);
+      if (page !== lmsConceptPage) setLmsConceptPage(page);
+    }
+    if (derived === "lms") {
+      const page = lmsPageFromPath(location.pathname);
+      if (page !== lmsPage) setLmsPage(page);
+    }
+    if (derived === "enps-concept") {
+      const page = enpsConceptPageFromPath(location.pathname);
+      if (page !== enpsConceptPage) setEnpsConceptPage(page);
+    }
+    if (derived === "enps") {
+      const page = enpsPageFromPath(location.pathname);
+      if (page !== enpsPage) setEnpsPage(page);
+    }
+    if (derived === "confirmation-concept") {
+      const page = confirmationConceptPageFromPath(location.pathname);
+      if (page !== confirmationConceptPage) setConfirmationConceptPage(page);
+    }
+    if (derived === "confirmation") {
+      const page = confirmationPageFromPath(location.pathname);
+      if (page !== confirmationPage) setConfirmationPage(page);
     }
     if (derived === "events-concept") {
       const page = eventsConceptPageFromPath(location.pathname);
@@ -6118,11 +6223,17 @@ function AppInner() {
         <div style={frameStyle} className={isDark ? "dark" : ""}>
           {/* Sidebar organisation switcher: the admin's organisations and the existing switch action (confirmation, then switch). */}
           <OrganisationSwitcherContext.Provider value={organisationSwitcher}>
-          <DashboardHeader scenario={scenario} plan={plan} viewMode={viewMode} activeModule={appView === "employee" || appView === "all-employees" || appView === "employee-profile" || appView === "employee-manage" || appView === "employee-salary" || appView === "employee-subpage" || appView === "add-employee" || appView === "department" || appView === "department-details" || appView === "department-manage" || appView === "all-departments" || appView === "add-department" || appView === "branch" || appView === "branch-details" || appView === "branch-manage" || appView === "business-unit" || appView === "business-unit-details" || appView === "division" || appView === "division-details" || appView === "teams" || appView === "team-details" || appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre" || appView === "transfer" ? "employee" : appView === "module" ? selectedModule : appView === "dashboard" ? "dashboard" : appView === "events" || appView === "events-concept" ? "events" : appView === "volunteering" || appView === "volunteering-concept" ? "volunteering" : appView} tourStep={tourStep} onTourStep={setTourStep} onTourComplete={completeTour} tourCompleted={tourCompleted} activeOrgId={activeOrgId} onLogout={() => { setAuthInitialStep("login"); logout(); setActiveOrgId("notchhr-000"); navigate("/auth/login"); }} onSwitchOrg={setPendingOrg} onStartTour={() => { setAppView("dashboard"); setTourStep(0); }} onPlanChange={setPlan} walletState={walletState} attendanceState={attendanceState} isDark={isDark} onToggleDark={() => setIsDark(d => !d)} onManageSub={() => setAppView("subscription")} onNavigate={mod => {
+          <DashboardHeader scenario={scenario} plan={plan} viewMode={viewMode} activeModule={appView === "employee" || appView === "all-employees" || appView === "employee-profile" || appView === "employee-manage" || appView === "employee-salary" || appView === "employee-subpage" || appView === "add-employee" || appView === "department" || appView === "department-details" || appView === "department-manage" || appView === "all-departments" || appView === "add-department" || appView === "branch" || appView === "branch-details" || appView === "branch-manage" || appView === "business-unit" || appView === "business-unit-details" || appView === "division" || appView === "division-details" || appView === "teams" || appView === "team-details" || appView === "bonuses" || appView === "deductions" || appView === "tax-reliefs" || appView === "benefits" || appView === "cadre" || appView === "transfer" ? "employee" : appView === "module" ? selectedModule : appView === "dashboard" ? "dashboard" : appView === "events" || appView === "events-concept" ? "events" : appView === "volunteering" || appView === "volunteering-concept" ? "volunteering" : appView === "confirmation-concept" ? "confirmation" : appView === "enps-concept" ? "enps" : appView === "learning-development" || appView === "learning-development-concept" ? "learning" : appView === "lms" || appView === "lms-concept" ? "elearning" : appView === "payroll-concept" ? "payroll" : appView === "disciplinary" || appView === "grievance-concept" ? "grievance" : appView} tourStep={tourStep} onTourStep={setTourStep} onTourComplete={completeTour} tourCompleted={tourCompleted} activeOrgId={activeOrgId} onLogout={() => { setAuthInitialStep("login"); logout(); setActiveOrgId("notchhr-000"); navigate("/auth/login"); }} onSwitchOrg={setPendingOrg} onStartTour={() => { setAppView("dashboard"); setTourStep(0); }} onPlanChange={setPlan} walletState={walletState} attendanceState={attendanceState} isDark={isDark} onToggleDark={() => setIsDark(d => !d)} onManageSub={() => setAppView("subscription")} onNavigate={mod => {
             if (mod === "employee") setAppView("employee");
             else if (mod === "dashboard") setAppView("dashboard");
             else if (mod === "events") setAppView("events");
             else if (mod === "volunteering") { setVolunteeringPage("dashboard"); setAppView("volunteering"); }
+            else if (mod === "learning") { setLdPage("overview"); setAppView("learning-development"); }
+            else if (mod === "payroll") setAppView("payroll");
+            else if (mod === "grievance") setAppView("disciplinary");
+            else if (mod === "elearning") { setLmsPage("dashboard"); setAppView("lms"); }
+            else if (mod === "enps") { setEnpsPage("dashboard"); setAppView("enps"); }
+            else if (mod === "confirmation") { setConfirmationPage("dashboard"); setAppView("confirmation"); }
             else if (mod === "attendance") {
               setAttendancePage("dashboard");
               setAppView("attendance");
@@ -6133,7 +6244,51 @@ function AppInner() {
             }
           }} onOpenRewind={() => setRewindOpen(true)} onOpenIA={() => setAppView("ia")} onOpenIA1={() => setAppView("ia1")} onOpenIAActual={() => setAppView("ia-actual")} onOpenDocs={() => setAppView("docs")} onOpenSitemap2={() => setAppView("sitemap2")} />
           <main style={{ flex: 1, overflowY: "auto", overflowX: "hidden", background: C.bg }}>
-            {appView === "volunteering-concept" ? (
+            {appView === "grievance-concept" ? (
+              <GrievanceConceptModule page={grievanceConceptPageFromPath(location.pathname)} onPageChange={sub => navigate(grievanceConceptPath(sub))} viewMode={viewMode} navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="concept" to="/grievance" moduleName="Grievance" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "disciplinary" ? (
+              <DisciplinaryModule viewMode={viewMode} navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="existing" to="/grievance/concept" moduleName="Grievance" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "payroll-concept" ? (
+              <PayrollConceptModule viewMode={viewMode} navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="concept" to={payrollExistingPathFor(location.pathname)} moduleName="Payroll" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "payroll" ? (
+              <PayrollModule viewMode={viewMode} navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="existing" to={payrollConceptPathFor(location.pathname)} moduleName="Payroll" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "learning-development-concept" ? (
+              <LdConceptModule page={ldConceptPage} onPageChange={page => navigate(`/learning-development/concept/${page}`)} viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="concept" to={ldExistingPath(ldConceptPage)} moduleName="Learning & Development" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "learning-development" ? (
+              <LdModule page={ldPage} onPageChange={page => navigate(page === "overview" ? "/learning-development" : `/learning-development/${page}`)} viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="existing" to={ldConceptPath(ldPage)} moduleName="Learning & Development" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "lms-concept" ? (
+              <LmsConceptModule page={lmsConceptPage} onPageChange={page => navigate(`/lms/concept/${page}`)} viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="concept" to={lmsExistingPath(lmsConceptPage)} moduleName="LMS" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "lms" ? (
+              <LmsModule page={lmsPage} onPageChange={page => navigate(page === "dashboard" ? "/lms" : `/lms/${page}`)} viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="existing" to={lmsConceptPath(lmsPage)} moduleName="LMS" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "enps-concept" ? (
+              <EnpsConceptModule page={enpsConceptPage} onPageChange={page => navigate(`/enps/concept/${page}`)} viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="concept" to={enpsExistingPath(enpsConceptPage)} moduleName="ENPS" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "enps" ? (
+              <EnpsModule page={enpsPage} onPageChange={page => navigate(page === "dashboard" ? "/enps" : `/enps/${page}`)} viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="existing" to={enpsConceptPath(enpsPage)} moduleName="ENPS" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "confirmation-concept" ? (
+              <ConfirmationConceptModule page={confirmationConceptPage} onPageChange={page => navigate(`/confirmation/concept/${page}`)} viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="concept" to={confirmationExistingPath(confirmationConceptPage)} moduleName="Confirmation" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "confirmation" ? (
+              <ConfirmationModule page={confirmationPage} onPageChange={page => navigate(page === "dashboard" ? "/confirmation" : `/confirmation/${page}`)} viewMode={viewMode}
+                navigationPreference={employeeNavigation}
+                navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="existing" to={confirmationConceptPath(confirmationPage)} moduleName="Confirmation" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
+            ) : appView === "volunteering-concept" ? (
               <VolunteeringConceptModule page={volunteeringConceptPage} onPageChange={page => navigate(`/volunteering/concept/${page}`)} viewMode={viewMode}
                 navigationPreference={employeeNavigation}
                 navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="concept" to={volunteeringExistingPath(volunteeringConceptPage)} moduleName="Volunteering" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
@@ -6151,7 +6306,7 @@ function AppInner() {
                 navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="existing" to={eventsConceptPath()} moduleName="Events" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
             ) : appView === "attendance-concept" ? (
               <ConceptModule page={conceptPage} onPageChange={page => navigate(`/attendance-concept/${page}`)} viewMode={viewMode}
-                navigationPreference={employeeNavigation}
+                navigationPreference={employeeNavigation} organisationBranches={branches.map(branch => branch.name)}
                 navigationControl={<ModuleHeaderControls experience={<ExperienceSwitchLink current="concept" to={attendanceExistingPath(conceptPage)} moduleName="Attendance" compact={viewMode === "mobile"} />}><EmployeeNavigationStyleControl value={employeeNavigation} onChange={updateEmployeeNavigation} compact={viewMode === "mobile"} /></ModuleHeaderControls>} />
             ) : appView === "sitemap2" ? (
               <Sitemap2Page onBack={() => setAppView("dashboard")} />

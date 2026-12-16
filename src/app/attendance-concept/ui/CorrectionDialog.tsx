@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
@@ -12,6 +12,8 @@ import { TEXT } from "./kit";
 
 type Kind = Exclude<CorrectionKind, "Shift planner change">;
 export type CorrectionChoice = Kind;
+/** Unfinished entries in this form. The issue review keeps them with its auto-saved draft. */
+export type CorrectionDraft = { kind: Kind; time: string; nextDay: boolean; time2: string; nextDay2: boolean; reason: string };
 
 /** What each correction is called on screen. The stored kind is unchanged so history and undo keep working. */
 export const CORRECTION_LABEL: Record<Kind, string> = {
@@ -40,12 +42,17 @@ function minutesFrom(clock: string, nextDay: boolean) {
 }
 const clockText = (minutes: number | null) => (minutes === null ? "" : formatClock(minutes % 1440).slice(0, 5));
 
-export function CorrectionDialog({ open, record, initialKind, exceptionKey, onClose }: {
+export function CorrectionDialog({ open, record, initialKind, exceptionKey, onClose, draft, onDraftChange, onApplied }: {
   open: boolean;
   record: DayRecord | null;
   initialKind?: Kind | null;
   exceptionKey?: string | null;
   onClose: () => void;
+  /** Optional: entries to restore when the form opens, and where to keep them as they change. */
+  draft?: CorrectionDraft | null;
+  onDraftChange?: (draft: CorrectionDraft) => void;
+  /** Called when the correction is saved (not when the form is closed without saving). */
+  onApplied?: () => void;
 }) {
   const { engine, addCorrections } = useConcept();
   const kinds = useMemo(() => (record ? correctionKinds(record, exceptionKey) : []), [record, exceptionKey]);
@@ -56,6 +63,8 @@ export function CorrectionDialog({ open, record, initialKind, exceptionKey, onCl
   const [nextDay2, setNextDay2] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
+  const restoring = useRef(false);
+  const touched = useRef(false);
 
   const openSession = record?.sessions.find(session => session.outAt === null) ?? null;
   const firstSession = record?.sessions[0] ?? null;
@@ -63,14 +72,22 @@ export function CorrectionDialog({ open, record, initialKind, exceptionKey, onCl
 
   useEffect(() => {
     if (!open || !record) return;
+    touched.current = false;
+    if (draft && kinds.includes(draft.kind)) {
+      // Restore the unfinished entries; the action's default times must not overwrite them.
+      restoring.current = draft.kind !== kind;
+      setKind(draft.kind); setTime(draft.time); setNextDay(draft.nextDay); setTime2(draft.time2); setNextDay2(draft.nextDay2); setReason(draft.reason); setError("");
+      return;
+    }
     const start = initialKind && kinds.includes(initialKind) ? initialKind : kinds[0] ?? "";
     setKind(start);
     setReason("");
     setError("");
-  }, [open, record, initialKind, kinds]);
+  }, [open, record, initialKind, kinds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!record) return;
+    if (restoring.current) { restoring.current = false; return; }
     const end = record.scheduledEnd ?? (openSession ? openSession.inAt + 8 * 60 : 17 * 60);
     if (kind === "Add missing clock-out") { setTime(clockText(end)); setNextDay(end >= 1440); }
     if (kind === "Adjust clock-in" && firstSession) { setTime(clockText(firstSession.inAt)); setNextDay(firstSession.inAt >= 1440); }
@@ -81,6 +98,11 @@ export function CorrectionDialog({ open, record, initialKind, exceptionKey, onCl
     }
     setError("");
   }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Only what the person entered is kept, not the defaults shown on opening.
+  useEffect(() => {
+    if (open && kind && touched.current) onDraftChange?.({ kind, time, nextDay, time2, nextDay2, reason });
+  }, [kind, time, nextDay, time2, nextDay2, reason]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!record) return null;
   const employee = engine.employeeById.get(record.employeeId)!;
@@ -111,6 +133,7 @@ export function CorrectionDialog({ open, record, initialKind, exceptionKey, onCl
     }
     const message = kind === "Acknowledge exception" ? `Marked as reviewed for ${employee.name}` : `${CORRECTION_LABEL[kind]}: ${employee.name}, ${formatDate(record.date)}`;
     addCorrections([item], message);
+    onApplied?.();
     onClose();
   };
 
@@ -120,7 +143,7 @@ export function CorrectionDialog({ open, record, initialKind, exceptionKey, onCl
       <div className="flex gap-2">
         <Input id={id} type="time" value={value} onChange={event => { set(event.target.value); setError(""); }} className="text-[13px]" />
         {overnightPossible && (
-          <Select value={next ? "next" : "same"} onValueChange={v => setNext(v === "next")}>
+          <Select value={next ? "next" : "same"} onValueChange={v => { touched.current = true; setNext(v === "next"); }}>
             <SelectTrigger className="w-36 text-[12px]" aria-label={`${label} day`}><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="same" className="text-[12px]">Shift date</SelectItem><SelectItem value="next" className="text-[12px]">Next day</SelectItem></SelectContent>
           </Select>
@@ -137,10 +160,10 @@ export function CorrectionDialog({ open, record, initialKind, exceptionKey, onCl
           <DialogDescription className="text-[12px]">{employee.name} · {formatDate(record.date, true)} · {record.status}</DialogDescription>
         </DialogHeader>
         {kinds.length === 0 ? <p className="text-[12px]" style={{ color: TEXT }}>There is nothing to correct on this day.</p> : (
-          <form onSubmit={submit} className="grid gap-4" noValidate>
+          <form onSubmit={submit} onChangeCapture={() => { touched.current = true; }} className="grid gap-4" noValidate>
             <div className="grid gap-1.5">
               <Label htmlFor="correction-kind" className="text-[12px]">Action</Label>
-              <Select value={kind} onValueChange={value => setKind(value as Kind)}>
+              <Select value={kind} onValueChange={value => { touched.current = true; setKind(value as Kind); }}>
                 <SelectTrigger id="correction-kind" className="w-full text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>{kinds.map(item => <SelectItem key={item} value={item} className="text-[13px]">{CORRECTION_LABEL[item]}</SelectItem>)}</SelectContent>
               </Select>

@@ -1,379 +1,251 @@
-// Attendance Overview: the former Command Centre and Attendance Insights in one page.
-// Every statistic has one home; the calculations are unchanged from both pages.
-import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, CalendarOff, ChevronRight, Clock, LogIn, TimerOff, TimerReset, TrendingUp, UserCheck, Users, UserX } from "lucide-react";
-import { Button } from "../../components/ui/button";
-import { HoverTip, InfoTip } from "../../components/InfoTip";
-import { S, type ViewMode } from "../../tokens";
-import type { DayRecord, DayStatus } from "../data/types";
-import { formatClock, formatDate, formatDuration, formatHours, formatPercent, formatShortDate } from "../calc/format";
-import { ALL, EXCEPTION_MEANING, groupIssues, groupRecords, inPopulation, needsAction, summarise, summariseToday, type Summary } from "../calc/metrics";
-import { DEMO_DATE, NOW_MINUTES, PERIOD_START, YESTERDAY, addDays, daysBetween } from "../calc/schedule";
-import { useConcept, type Drill } from "../state/conceptStore";
-import { Columns, Heatmap, LineChart, StackedBar } from "../ui/charts";
-import { Card, EmployeeCell, Kpi, KpiGrid, Segmented, SectionHeader, SortHeader, STATUS_META, TEXT, TIP, Td, grid, type SortState } from "../ui/kit";
+// Attendance Overview: the dashboard for the Attendance pages. In order: Today's Attendance (four summary cards), Monthly
+// Attendance, the Attendance Issues, Shift Management and Devices summaries (ModuleSummaryCards, each linking to its
+// page), then Attendance Analytics: Man Hours by Branch, Attendance Trend and Attendance by Weekday (OverviewReport),
+// Man Hours by Month and the year's attendance. Every section has an empty state.
+// The global attendance filters (department, branch, employment type, employee, month and year) choose the people
+// and the dates for every section except Devices, which belong to the whole organisation.
+//
+// Internal note: people come from the shared employee records; shifts and clock-ins are generated for a fixed
+// snapshot (25 Nov 2026, 14:30) in data/generate.ts. Every figure is calculated from those records.
+import { useMemo } from "react";
+import { Link } from "react-router";
+import { ArrowRight, Palmtree, UserCheck, Users, UserX } from "lucide-react";
+import { CardTip } from "../../components/CardTip";
+import { DonutChart } from "../../lib/charts";
+import { C, S, type ViewMode } from "../../tokens";
+import type { DayRecord } from "../data/types";
+import { MONTHS_LONG, formatDate, formatClock, formatPercent, formatShortDate } from "../calc/format";
+import { inPopulation, summariseToday } from "../calc/metrics";
+import { DEMO_DATE, NOW_MINUTES, PERIOD_START, YESTERDAY, addDays } from "../calc/schedule";
+import { useConcept } from "../state/conceptStore";
+import { OverviewReport } from "./OverviewReport";
+import { Columns, HBars } from "../ui/charts";
+import { ModuleSummaryCards } from "../ui/ModuleSummaryCards";
+import { Card, Kpi, KpiGrid, LEAD, SectionHeader, TEXT, grid } from "../ui/kit";
+import { headcountOn } from "../../workforce";
+import { statusWithChanges, useAllEmployeeRecords } from "../../employeeStore";
 
-/** Daily summaries over the period's dates. */
-export function dailyRates(records: DayRecord[]) {
-  const byDate = groupRecords(records, record => record.date);
-  return [...byDate.keys()].sort().map(date => {
-    const s = summarise(byDate.get(date)!);
-    return { date, value: s.attendanceRate, summary: s };
-  });
+/** Late by more than 30 minutes, the app's existing "Very Late" convention (workforce.ts attendance summary). */
+export const VERY_LATE_MINUTES = 30;
+const pad = (n: number) => String(n).padStart(2, "0");
+const round1 = (n: number) => Math.round(n * 10) / 10;
+const lastDayOf = (year: number, month: number) => addDays(`${month === 11 ? year + 1 : year}-${pad(month === 11 ? 1 : month + 2)}-01`, -1);
+
+const DONUT = [
+  { key: "present", name: "Present", color: S.success },
+  { key: "late", name: "Late", color: S.warning },
+  { key: "veryLate", name: "Very Late", color: "#d97706" },
+  { key: "absent", name: "Absent", color: S.error },
+] as const;
+
+type Analytics = { present: number; late: number; veryLate: number; absent: number; expected: number; attendance: number | null; manHours: number; hoursPerDay: number; latenessHours: number };
+
+/** The test dashboard's figures for a set of finished days. */
+function analyticsOf(records: DayRecord[]): Analytics {
+  let present = 0, late = 0, veryLate = 0, absent = 0, expected = 0, worked = 0, lateMinutes = 0, personDays = 0;
+  for (const r of records) {
+    if (r.category === "not-employed") continue;
+    if (r.expected) expected += 1;
+    if (r.status === "On time") present += 1;
+    else if (r.status === "Late") { lateMinutes += r.lateMinutes; if (r.lateMinutes > VERY_LATE_MINUTES) veryLate += 1; else late += 1; }
+    else if (r.status === "Absent") absent += 1;
+    if (r.workedMinutes > 0) { worked += r.workedMinutes; personDays += 1; }
+  }
+  const lateCount = late + veryLate;
+  return {
+    present, late, veryLate, absent, expected,
+    attendance: expected ? round1(((present + lateCount) / expected) * 100) : null,
+    manHours: Math.round(worked / 60),
+    // Per person per day worked (Total Man Hours ÷ days people worked), so it reads as a working day's length.
+    hoursPerDay: personDays ? round1(worked / 60 / personDays) : 0,
+    latenessHours: lateCount ? round1(lateMinutes / lateCount / 60) : 0,
+  };
 }
 
-/** The previous period of the same length, when the attendance records cover it. */
-export function previousPeriod(from: string, to: string) {
-  const length = daysBetween(from, to) + 1;
-  const prevTo = addDays(from, -1);
-  const prevFrom = addDays(from, -length);
-  return prevFrom >= PERIOD_START ? { from: prevFrom, to: prevTo } : null;
-}
-
-/** The selected population's summary for the previous period of the same length. */
-export function usePreviousSummary() {
-  const { engine, period, population } = useConcept();
-  return useMemo(() => {
-    const range = previousPeriod(period.from, period.to);
-    if (!range) return null;
-    const records = engine.days.filter(r => r.historical && r.date >= range.from && r.date <= range.to && r.category !== "not-employed" && inPopulation(engine.employeeById.get(r.employeeId)!, population));
-    return { range, summary: summarise(records) as Summary };
-  }, [engine, period, population]);
-}
-
-export function delta(current: number | null, previous: number | null, unit: string, higherIsBetter: boolean) {
-  if (current === null || previous === null) return null;
-  const diff = Math.round((current - previous) * 10) / 10;
-  if (diff === 0) return <span>No change on the previous period.</span>;
-  const good = higherIsBetter ? diff > 0 : diff < 0;
-  return <span>{diff > 0 ? "Up" : "Down"} {Math.abs(diff).toFixed(1)}{unit} on the previous period ({good ? "better" : "worse"}).</span>;
-}
-
-type CompareKey = "name" | "expected" | "attendance" | "punctuality" | "absence" | "lateness" | "overtime" | "undertime";
-type CompareBy = "department" | "branch" | "category";
-
-function ComparisonTable({ groups, onSelect, label, nameLabel }: { groups: Array<{ name: string; s: Summary }>; onSelect: (name: string) => void; label: string; nameLabel: string }) {
-  const [sort, setSort] = useState<SortState<CompareKey>>({ key: "attendance", direction: "asc" });
-  const value = (g: { name: string; s: Summary }): number | string => ({ name: g.name, expected: g.s.expected, attendance: g.s.attendanceRate ?? -1, punctuality: g.s.punctualityRate ?? -1, absence: g.s.absenceRate ?? -1, lateness: g.s.averageLateMinutes ?? -1, overtime: g.s.overtimeMinutes, undertime: g.s.undertimeMinutes })[sort.key];
-  const rows = [...groups].sort((a, b) => { const va = value(a), vb = value(b); return (typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb))) * (sort.direction === "asc" ? 1 : -1); });
+/** A section heading of the dashboard, a step larger than the card titles below it. */
+function Heading({ children, note }: { children: string; note?: string }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[820px]" aria-label={label}>
-        <thead className="border-b border-border bg-muted/30"><tr>
-          <SortHeader label={nameLabel} sortKey="name" sort={sort} onSort={setSort} />
-          <SortHeader label="Working days" sortKey="expected" sort={sort} onSort={setSort} align="right" />
-          <SortHeader label="Attendance" sortKey="attendance" sort={sort} onSort={setSort} align="right" />
-          <SortHeader label="Punctuality" sortKey="punctuality" sort={sort} onSort={setSort} align="right" />
-          <SortHeader label="Absence" sortKey="absence" sort={sort} onSort={setSort} align="right" />
-          <SortHeader label="Average lateness" sortKey="lateness" sort={sort} onSort={setSort} align="right" />
-          <SortHeader label="Overtime" sortKey="overtime" sort={sort} onSort={setSort} align="right" />
-          <SortHeader label="Undertime" sortKey="undertime" sort={sort} onSort={setSort} align="right" />
-        </tr></thead>
-        <tbody>
-          {rows.map(g => (
-            <tr key={g.name} className="cursor-pointer border-b border-border hover:bg-muted/30" onClick={() => onSelect(g.name)}>
-              <Td><span className="font-semibold">{g.name}</span></Td>
-              <Td align="right">{g.s.expected.toLocaleString()}</Td>
-              <Td align="right">{formatPercent(g.s.attendanceRate)}</Td>
-              <Td align="right">{formatPercent(g.s.punctualityRate)}</Td>
-              <Td align="right">{formatPercent(g.s.absenceRate)}</Td>
-              <Td align="right">{g.s.averageLateMinutes === null ? "—" : `${g.s.averageLateMinutes} min`}</Td>
-              <Td align="right">{formatDuration(g.s.overtimeMinutes)}</Td>
-              <Td align="right">{formatDuration(g.s.undertimeMinutes)}</Td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** Overview card header: title on the left, the card's action on the right of the same row, description underneath. Wraps on narrow screens. */
-function CardHeader({ title, description, action, info }: { title: string; description?: string; action?: React.ReactNode; info?: React.ReactNode }) {
-  return (
+    // Employee Overview SectionHeader typography (14px semibold title, 12px description).
     <div className="mb-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <span className="flex min-w-0 items-center gap-1 text-[14px] font-semibold" style={{ color: TEXT }}>{title}{info && <InfoTip className={TIP} label={title}>{info}</InfoTip>}</span>
-        {action && <span className="flex flex-shrink-0 items-center">{action}</span>}
-      </div>
-      {description && <span className="mt-0.5 block text-[12px]" style={{ color: TEXT }}>{description}</span>}
+      <h2 className="text-[14px] font-semibold" style={{ color: TEXT }}>{children}</h2>
+      {note && <span className="mt-0.5 block text-[12px]" style={{ color: TEXT }}>{note}</span>}
     </div>
   );
 }
 
-/** Each "Needs attention" card shows at most this many people; the card's action opens the full list. */
-const ATTENTION_LIMIT = 3;
+function Stat({ value, label, info }: { value: string; label: string; info: string }) {
+  return (
+    <div className="border-b border-border py-2 last:border-b-0 @[46rem]:border-b-0 @[46rem]:py-0">
+      <strong className="block text-[16px] leading-tight" style={{ color: TEXT }}>{value}</strong>
+      <span className="text-[12px]" style={{ color: TEXT }}>{label} <CardTip label={label}>{info}</CardTip></span>
+    </div>
+  );
+}
+
+/** "Attendance for …" card: donut (Present / Late / Very Late / Absent) with the attendance rate, and the three hour figures. */
+function AttendanceCard({ title, span, description, analytics, emptyText, action }: { title: string; span: string; description: string; analytics: Analytics; emptyText: string; action?: React.ReactNode }) {
+  const hasData = analytics.expected > 0;
+  const data = DONUT.map(part => ({ name: part.name, color: part.color, value: analytics[part.key] }));
+  return (
+    <Card>
+      <SectionHeader title={title} description={description} action={action} info={`The big number shows how often people came to work in ${span}. 100% means nobody missed a day. The colours count work days: on time, late, very late (over 30 minutes) or missed.`} />
+      {/* A card as wide as the page: the donut, with the day counts in a row above the hour figures. Otherwise inline as
+          in the reference: donut and legend on the left, the hour figures in a column on the right. The
+          layout follows the card's own width (a container query), so it stays inline in narrow two-column layouts
+          and only stacks when the card itself is too narrow for both (phones). */}
+      <div className="@container">
+      <div className="grid grid-cols-1 items-center justify-items-center gap-4 @[23rem]:grid-cols-[170px_minmax(0,1fr)] @[23rem]:justify-items-stretch @[30rem]:gap-6 @[46rem]:gap-x-10 @[46rem]:gap-y-0">
+        <div className="flex w-[170px] flex-col items-center gap-3 @[46rem]:contents">
+          <div className="relative @[46rem]:row-span-2">
+            <DonutChart textColor={C.tertiary400} tooltipTone="dark" size={170} innerRadius={50} outerRadius={76} gap={hasData ? 2 : 0} valueLabel={hasData ? "days" : undefined}
+              data={hasData ? data : [{ name: "No records", color: "var(--c-border-solid)", value: 1 }]} />
+            <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <strong className="text-[18px] leading-none" style={{ color: TEXT }}>{formatPercent(analytics.attendance)}</strong>
+              <span className="mt-1 text-[10px]" style={{ color: TEXT }}>attendance</span>
+            </span>
+          </div>
+          <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1 @[46rem]:grid @[46rem]:grid-cols-4 @[46rem]:gap-x-6 @[46rem]:self-end @[46rem]:border-b @[46rem]:border-border @[46rem]:pb-4" aria-label={`${title} breakdown`}>
+            {data.map(part => (
+              <li key={part.name} className="flex items-center gap-1.5 text-[11px] font-semibold @[46rem]:flex-wrap @[46rem]:gap-y-0 @[46rem]:text-[12px] @[46rem]:font-normal" style={{ color: TEXT }}>
+                <span className="size-2 rounded-full" style={{ background: part.color }} aria-hidden="true" />{part.name} <span className="font-normal tabular-nums @[46rem]:order-first @[46rem]:basis-full @[46rem]:text-[18px] @[46rem]:font-bold @[46rem]:leading-tight">{part.value.toLocaleString()}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="w-full min-w-0 max-w-[260px] @[23rem]:max-w-none @[46rem]:grid @[46rem]:grid-cols-4 @[46rem]:gap-x-6 @[46rem]:self-start @[46rem]:pt-4">
+          <Stat value={analytics.manHours.toLocaleString()} label="Total Man Hours" info="All the hours everyone worked, added together. If 2 people work 8 hours each, that makes 16 hours." />
+          <Stat value={analytics.hoursPerDay.toLocaleString()} label="Average Hours Per Day" info="How long one person usually works in a day. We add up all the hours, then share them equally between all the days people worked." />
+          <Stat value={analytics.latenessHours.toLocaleString()} label="Average Hours For Lateness" info="How late people usually were when they came late. It is shown in hours, so 0.5 means half an hour." />
+        </div>
+      </div>
+      </div>
+      {!hasData && <p className="mt-3 text-center text-[12px]" style={{ color: TEXT }}>{emptyText}</p>}
+    </Card>
+  );
+}
+
+function ChartEmpty({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-[180px] flex-col items-center justify-center gap-1 text-center">
+      <p className="text-[13px] font-semibold" style={{ color: TEXT }}>{title}</p>
+      <p className="max-w-sm text-[12px]" style={{ color: TEXT }}>{children}</p>
+    </div>
+  );
+}
 
 export function Overview({ viewMode }: { viewMode: ViewMode }) {
-  const { engine, periodRecords, todayRecords, period, population, go, setEmployeeId } = useConcept();
-  const [breakdownOpen, setBreakdownOpen] = useState(false);
-  const [compareBy, setCompareBy] = useState<CompareBy>("department");
-  const summary = useMemo(() => summarise(periodRecords), [periodRecords]);
+  const { engine, todayRecords, population, filters } = useConcept();
+  // Month and Year are global attendance filters (the filter bar above the page).
+  const { year, month } = filters;
+  const monthName = MONTHS_LONG[month];
+  const monthFrom = `${year}-${pad(month + 1)}-01`;
+  const monthTo = lastDayOf(year, month);
+
+  // Finished days only (up to the day before the snapshot), for the people in the global filters.
+  const finished = useMemo(() => engine.days.filter(r => r.historical && r.category !== "not-employed" && inPopulation(engine.employeeById.get(r.employeeId)!, population)), [engine, population]);
+  const monthRecords = useMemo(() => finished.filter(r => r.date >= monthFrom && r.date <= monthTo), [finished, monthFrom, monthTo]);
+  const yearRecords = useMemo(() => finished.filter(r => r.date.startsWith(String(year))), [finished, year]);
+  const monthly = useMemo(() => analyticsOf(monthRecords), [monthRecords]);
+  const yearly = useMemo(() => analyticsOf(yearRecords), [yearRecords]);
+
+  // ── Summary cards: today ──
   const today = useMemo(() => summariseToday(todayRecords), [todayRecords]);
-  const previous = usePreviousSummary();
-  const daily = useMemo(() => dailyRates(periodRecords), [periodRecords]);
-  const periodText = `${formatShortDate(period.from)} – ${formatShortDate(period.to)}`;
+  // Workforce figures come from the Employee Module records, counted the same way as the Employee Overview:
+  // everyone still employed is in the total, including inactive employees (who are not resigned or exited, but
+  // are not expected to clock in). The global filters narrow it to the chosen people.
+  const employeeRecords = useAllEmployeeRecords();
+  const workforce = useMemo(() => {
+    const present = headcountOn(DEMO_DATE, employeeRecords).filter(employee => inPopulation({ id: employee.id, department: employee.department, branch: employee.branch, category: employee.category } as Parameters<typeof inPopulation>[0], population));
+    const active = present.filter(employee => statusWithChanges(employee, DEMO_DATE) === "Active").length;
+    return { total: present.length, active, inactive: present.length - active };
+  }, [employeeRecords, population]);
+  // Everyone active today by where they are, so the summary cards' figures can be followed (nothing is left out).
+  const todayParts = useMemo(() => {
+    const count = (...statuses: string[]) => todayRecords.filter(r => statuses.includes(r.status)).length;
+    const noShiftOnLeave = todayRecords.filter(r => r.status === "Unscheduled" && r.leaveType).length;
+    return ([["available", count("On time", "Late")], ["on leave", count("On leave")], ["absent", count("Not clocked in", "Absent")], ["shift not started yet", count("Not yet due")], ["rest day", count("Rest day")], ["public holiday", count("Public holiday")], ["excused", count("Excused")], [`no shift assigned${noShiftOnLeave ? ` (${noShiftOnLeave} on leave)` : ""}`, count("Unscheduled")]] as Array<[string, number]>).filter(([, value]) => value > 0);
+  }, [todayRecords]);
+  const todayText = `${formatDate(DEMO_DATE, true)} at ${formatClock(NOW_MINUTES)}`;
 
-  // Opening the records behind a figure: a page-level filter on the Register, never a change to the global filters.
-  const toRegister = (drill: Drill | null, date: string | null = null) => go("register", { registerDate: date, drill });
-  const statusDrill = (status: DayStatus | typeof ALL, label: string): Drill | null => (status === ALL ? (label ? { label } : null) : { label, statuses: [status] });
+  // ── Charts ──
+  const branchItems = useMemo(() => {
+    const totals = new Map<string, number>();
+    monthRecords.forEach(r => { if (r.workedMinutes > 0) { const branch = engine.employeeById.get(r.employeeId)!.branch; totals.set(branch, (totals.get(branch) ?? 0) + r.workedMinutes); } });
+    return [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([branch, minutes]) => ({ key: branch, label: branch, value: minutes, display: `${Math.round(minutes / 60).toLocaleString()} h` }));
+  }, [monthRecords, engine]);
+  // Records start part-way through the year: months before them (or still to come) are left out rather than shown as zero.
+  const yearFrom = `${year}-01-01` < PERIOD_START ? PERIOD_START : `${year}-01-01`;
+  const yearTo = `${year}-12-31` > YESTERDAY ? YESTERDAY : `${year}-12-31`;
+  const yearSpan = yearFrom <= yearTo ? `${formatShortDate(yearFrom)} – ${formatShortDate(yearTo)} ${year}` : String(year);
+  const yearNote = yearFrom > `${year}-01-01` && yearFrom <= yearTo ? ` Records start on ${formatDate(PERIOD_START)}.` : "";
+  const monthItems = useMemo(() => MONTHS_LONG.map((name, index) => {
+    const minutes = yearRecords.filter(r => Number(r.date.slice(5, 7)) - 1 === index).reduce((sum, r) => sum + r.workedMinutes, 0);
+    const hours = Math.round(minutes / 60);
+    return { key: name, label: name.slice(0, 3), value: hours, display: hours >= 1000 ? `${round1(hours / 1000)}k` : String(hours), month: `${year}-${pad(index + 1)}` };
+  }).filter(item => item.month >= yearFrom.slice(0, 7) && item.month <= yearTo.slice(0, 7)), [yearRecords, year, yearFrom, yearTo]);
 
-  // ── Today ──
-  const secondary: Array<{ label: string; value: number; sub: string; status: DayStatus }> = [
-    { label: "On time", value: today.onTime, sub: `${today.clockedIn ? ((today.onTime / today.clockedIn) * 100).toFixed(1) : "0.0"}% of those clocked in`, status: "On time" },
-    { label: "On leave", value: today.onLeave, sub: "Approved leave, not expected", status: "On leave" },
-    { label: "Public holiday", value: today.holiday, sub: today.holiday ? "Not expected today" : "Today is not a public holiday", status: "Public holiday" },
-    { label: "Rest day", value: today.rest, sub: "Rest day in their shift pattern", status: "Rest day" },
-    { label: "Unscheduled", value: today.unscheduled, sub: `${today.unscheduledWorking} working without a shift`, status: "Unscheduled" },
-    { label: "Not yet due", value: today.notYetDue, sub: "Shift starts later today", status: "Not yet due" },
-  ];
+  const perfFrom = monthFrom < PERIOD_START ? PERIOD_START : monthFrom;
+  const perfTo = monthTo > YESTERDAY ? YESTERDAY : monthTo;
+  const hasDays = perfFrom <= perfTo;
+  // ── Attendance Trend and Attendance by Weekday ──
+  const reportRecords = useMemo(() => (hasDays ? monthRecords.filter(r => r.date >= perfFrom && r.date <= perfTo) : []), [monthRecords, hasDays, perfFrom, perfTo]);
 
-  // ── Needs attention ──
-  const notClockedIn = useMemo(() => todayRecords.filter(r => r.status === "Not clocked in").sort((a, b) => (a.scheduledStart ?? 0) - (b.scheduledStart ?? 0)), [todayRecords]);
-  const issues = useMemo(() => groupIssues(engine.exceptions.filter(item => item.date >= period.from && item.date <= period.to && inPopulation(engine.employeeById.get(item.employeeId)!, population)))
-    .filter(issue => issue.needsAction).sort((a, b) => b.date.localeCompare(a.date)), [engine, period, population]);
-  const activity = useMemo(() => todayRecords.flatMap(r => r.sessions.flatMap(session => [
-    { time: session.inAt, record: r, text: "Clocked in" },
-    ...(session.outAt !== null ? [{ time: session.outAt, record: r, text: "Clocked out" }] : []),
-  ])).filter(item => item.time <= NOW_MINUTES).sort((a, b) => b.time - a.time).slice(0, ATTENTION_LIMIT), [todayRecords]);
-
-  // ── Period ──
-  const distribution: Array<{ key: DayStatus; value: number }> = [
-    { key: "On time", value: summary.onTime }, { key: "Late", value: summary.late }, { key: "Absent", value: summary.absent },
-    { key: "Excused", value: summary.excused }, { key: "On leave", value: summary.onLeave }, { key: "Public holiday", value: summary.holiday },
-    { key: "Rest day", value: summary.rest }, { key: "Unscheduled", value: summary.unscheduled },
-  ];
-  const compareText = previous ? `Compared with ${formatShortDate(previous.range.from)} – ${formatShortDate(previous.range.to)}, the previous period of the same length.` : "There are no earlier records to compare this period with.";
-
-  // ── Departments ──
-  const heatDates = useMemo(() => daily.filter(day => day.summary.expected > 0).slice(-15).map(day => day.date), [daily]);
-  const heatRows = useMemo(() => [...groupRecords(periodRecords, r => engine.employeeById.get(r.employeeId)!.department).entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([department, records]) => {
-    const byDate = groupRecords(records, r => r.date);
-    return { label: department, cells: heatDates.map(date => { const s = summarise(byDate.get(date) ?? []); return { date, rate: s.attendanceRate, expected: s.expected }; }) };
-  }), [periodRecords, engine, heatDates]);
-  const recurring = useMemo(() => [...groupRecords(periodRecords, r => String(r.employeeId)).entries()].map(([id, records]) => {
-    const s = summarise(records);
-    return { employee: engine.employeeById.get(Number(id))!, s, score: s.late + s.absent * 2 + s.missingClockOuts * 2 + s.earlyDepartures };
-  }).filter(item => item.s.late >= 3 || item.s.absent >= 2 || item.s.missingClockOuts >= 2 || item.s.earlyDepartures >= 3).sort((a, b) => b.score - a.score).slice(0, 12), [periodRecords, engine]);
-  const groupsBy = useMemo(() => {
-    const keyOf = (r: DayRecord) => { const e = engine.employeeById.get(r.employeeId)!; return compareBy === "department" ? e.department : compareBy === "branch" ? e.branch : e.category; };
-    return [...groupRecords(periodRecords, keyOf).entries()].map(([name, records]) => ({ name, s: summarise(records) })).filter(g => g.s.records > 0);
-  }, [periodRecords, engine, compareBy]);
-
-  // ── Management insights ──
-  const weekdays = useMemo(() => {
-    const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    const groups = groupRecords(periodRecords, r => String((new Date(`${r.date}T00:00:00Z`).getUTCDay() + 6) % 7));
-    return names.map((name, i) => ({ name, s: summarise(groups.get(String(i)) ?? []) }));
-  }, [periodRecords]);
-  const lateness = useMemo(() => {
-    const buckets = [{ key: "Up to 15 min", max: 15 }, { key: "16–30 min", max: 30 }, { key: "31–45 min", max: 45 }, { key: "46–60 min", max: 60 }, { key: "Over 60 min", max: Infinity }];
-    const counts = buckets.map(() => 0);
-    periodRecords.forEach(r => { if (r.status === "Late") counts[buckets.findIndex(b => r.lateMinutes <= b.max)] += 1; });
-    return buckets.map((b, i) => ({ key: b.key, label: b.key, value: counts[i], display: String(counts[i]) }));
-  }, [periodRecords]);
-
-  const link = (text: string, onClick: () => void) => <Button type="button" size="sm" variant="soft" className="h-8 text-[12px]" onClick={onClick}>{text} <ArrowRight /></Button>;
-  const listButton = "flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-  const empty = (text: string) => <p className="py-2 text-[13px]" style={{ color: TEXT }}>{text}</p>;
+  const monthEmpty = monthFrom > YESTERDAY
+    ? `${monthName} ${year} has not started yet. Figures appear once the first day of the month is complete.`
+    : monthTo < PERIOD_START ? `No attendance was recorded in ${monthName} ${year}. Records start on ${formatDate(PERIOD_START)}.` : `No working days were expected in ${monthName} ${year}.`;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
-      {/* 1. Today */}
-      <section aria-label="Today">
-        <SectionHeader title={`Today, ${formatDate(DEMO_DATE, true)} at ${formatClock(NOW_MINUTES)}`}
-          info={<>{today.expected} people should work today: {today.clockedIn} are in, {today.notClockedIn} are not in yet, {today.notYetDue} start later. People on leave or a day off are not counted. Click a number to see who.</>} />
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <section aria-label="Today's Attendance">
+        <Heading note={todayText}>{"Today's Attendance"}</Heading>
         <KpiGrid count={4}>
-          <Kpi surface="overview" label="Expected today" value={today.expected} sub="Scheduled to work today" icon={Users} info="Everyone who should work today. People on leave or a day off are not counted." onClick={() => toRegister(statusDrill(ALL, "Expected today"), DEMO_DATE)} />
-          <Kpi surface="overview" label="Clocked in" value={today.clockedIn} sub={`${today.workingNow} currently clocked in`} icon={LogIn} info="People who have clocked in today, on time or late." onClick={() => toRegister({ label: "Clocked in today", statuses: ["On time", "Late"] }, DEMO_DATE)} />
-          <Kpi surface="overview" label="Late arrivals" value={today.late} sub="Came in after the extra minutes allowed" icon={Clock} info="People who clocked in after their start time and the few extra minutes allowed." onClick={() => toRegister(statusDrill("Late", "Late arrivals today"), DEMO_DATE)} />
-          <Kpi surface="overview" label="Not yet clocked in" value={today.notClockedIn} sub={`Shift has started · ${today.notYetDue} more not yet due`} icon={AlertTriangle} info="People whose shift has started who have not clocked in yet." onClick={() => toRegister(statusDrill("Not clocked in", "Not yet clocked in today"), DEMO_DATE)} />
+          <Kpi surface="overview" label="Total Employees" value={workforce.total} icon={Users} sub={`${workforce.active.toLocaleString()} active · ${workforce.inactive.toLocaleString()} inactive`} info="How many people work here. Everyone is counted, even people marked inactive. Inactive people do not need to come in." />
+          <Kpi surface="overview" label="Employees On Leave" value={today.onLeave} icon={Palmtree} sub="Approved leave today" info="People with agreed time off who would have worked today. Someone with no shift is not counted here, even if they are on leave." />
+          <Kpi surface="overview" label="Available Employees" value={today.clockedIn} icon={UserCheck} sub={`${today.workingNow.toLocaleString()} still clocked in`} info="People who came to work today. They count even if they came late or have gone home." />
+          <Kpi surface="overview" label="Absent Employees" value={today.notClockedIn} icon={UserX} sub="Shift started, not clocked in" info="People who should be at work by now but have not clocked in. People on leave are not counted." />
         </KpiGrid>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" aria-expanded={breakdownOpen} aria-controls="today-breakdown" onClick={() => setBreakdownOpen(open => !open)}
-            className="inline-flex h-9 items-center gap-1 rounded-md px-2 text-[13px] font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" style={{ color: TEXT }}>
-            <ChevronRight className={`size-4 transition-transform ${breakdownOpen ? "rotate-90" : ""}`} aria-hidden="true" />
-            {breakdownOpen ? "Hide the rest of today" : "Show the rest of today"}
-          </button>
-          {breakdownOpen && (
-            <ul id="today-breakdown" className="contents" aria-label="Today's breakdown">
-              {secondary.map(item => (
-                <li key={item.label}>
-                  <HoverTip className={TIP} side="top" content={<><strong className="block">{item.label}</strong>{item.sub}. Select to see who.</>}>
-                    <button type="button" onClick={() => toRegister(statusDrill(item.status, `${item.label} today`), DEMO_DATE)} aria-label={`${item.label}: ${item.value}. ${item.sub}. Open the records behind this figure`}
-                      className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-white px-3 text-[13px] transition-colors hover:border-primary/30 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" style={{ color: TEXT }}>
-                      {item.label}<strong className="tabular-nums">{item.value.toLocaleString()}</strong>
-                    </button>
-                  </HoverTip>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        {todayParts.length > 0 && (
+          <p className="mt-2 text-[12px]" style={{ color: TEXT }} data-today-parts>
+            <strong className="font-semibold">{todayRecords.length.toLocaleString()} active employees:</strong> {todayParts.map(([label, value]) => `${value.toLocaleString()} ${label}`).join(" · ")}
+          </p>
+        )}
       </section>
 
-      {/* 2. Needs attention */}
-      <section aria-label="Needs attention">
-        <SectionHeader title="Needs attention" description="The people and records to look at first." />
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4" style={grid(viewMode, 3, 2)}>
-          <Card>
-            <CardHeader title={`Not clocked in yet (${notClockedIn.length})`} description="Their shift has started today, but they have not clocked in."
-              action={notClockedIn.length > 0 ? link("See all", () => toRegister(statusDrill("Not clocked in", "Not yet clocked in today"), DEMO_DATE)) : undefined} />
-            {notClockedIn.length === 0 ? empty("Everyone due so far has clocked in.") : (
-              <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
-                {notClockedIn.slice(0, ATTENTION_LIMIT).map(r => {
-                  const employee = engine.employeeById.get(r.employeeId)!;
-                  return (
-                    <li key={r.key}>
-                      <button type="button" className={listButton} onClick={() => go("register", { registerDate: DEMO_DATE, registerRecordKey: r.key, registerSearch: employee.staffId })} aria-label={`${employee.name}, shift started at ${formatClock(r.scheduledStart)}. Open this record`}>
-                        <EmployeeCell employee={employee} sub={employee.department} />
-                        <span className="whitespace-nowrap text-[12px]" style={{ color: TEXT }}>Due {formatClock(r.scheduledStart)}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-          <Card>
-            <CardHeader title={`Issues to resolve (${issues.length.toLocaleString()})`} description={`Absences and missing clock-outs, ${periodText}.`}
-              action={link("Open inbox", () => go("exceptions"))} />
-            {issues.length === 0 ? empty("Nothing to resolve in this period.") : (
-              <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
-                {issues.slice(0, ATTENTION_LIMIT).map(issue => {
-                  const employee = engine.employeeById.get(issue.employeeId)!;
-                  const main = issue.items.find(item => !item.acknowledged && needsAction(item.type)) ?? issue.items[0];
-                  return (
-                    <li key={issue.key}>
-                      <HoverTip className={TIP} side="top" content={EXCEPTION_MEANING[main.type]}>
-                        <button type="button" className={listButton} onClick={() => go("exceptions", { exceptionKey: main.key })}>
-                          <EmployeeCell employee={employee} sub={`${main.type} · ${formatDate(issue.date, true)}`} />
-                        </button>
-                      </HoverTip>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-          <Card className={viewMode === "tablet" ? "col-span-2" : ""}>
-            <CardHeader title="Latest clock activity" description={`Today, up to ${formatClock(NOW_MINUTES)}.`} action={link("See today", () => toRegister(null, DEMO_DATE))} />
-            {activity.length === 0 ? empty("No one has clocked in or out yet today.") : (
-              <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
-                {activity.map((item, i) => {
-                  const employee = engine.employeeById.get(item.record.employeeId)!;
-                  return (
-                    <li key={`${item.record.key}-${i}`}>
-                      <button type="button" onClick={() => go("register", { registerDate: item.record.date, registerRecordKey: item.record.key, registerSearch: employee.staffId })}
-                        aria-label={`${employee.name} ${item.text.toLowerCase()} at ${formatClock(item.time)}. Open this record`} className={listButton}>
-                        <EmployeeCell employee={employee} sub={item.text} />
-                        <span className="text-[13px] font-semibold tabular-nums" style={{ color: TEXT }}>{formatClock(item.time)}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-        </div>
+      <section aria-label={`Attendance for ${monthName} ${year}`}>
+        <AttendanceCard title={`Attendance for ${monthName.toUpperCase()} ${year}`} span={`${monthName} ${year}`} description={hasDays ? `Finished days, ${formatShortDate(perfFrom)} – ${formatShortDate(perfTo)}.` : `${monthName} ${year}.`} analytics={monthly} emptyText={monthEmpty}
+          action={<Link to="/attendance-concept/attendance-list" className="inline-flex items-center gap-1 rounded text-[12px] font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" style={{ color: LEAD }}>View Attendance Records <ArrowRight className="size-3.5" aria-hidden="true" /></Link>} />
       </section>
 
-      {/* 3. Period performance */}
-      <section aria-label="Period performance">
-        <SectionHeader title={`Performance, ${periodText}`} info={<>Finished days only, up to {formatShortDate(YESTERDAY)}. Today is shown above. {compareText}</>} />
-        <KpiGrid count={8}>
-          <Kpi surface="overview" label="Attendance rate" value={formatPercent(summary.attendanceRate)} icon={UserCheck} sub={`${summary.attended.toLocaleString()} of ${summary.expected.toLocaleString()} working days`}
-            info={<>How often people came to work when they should, on time or late. Leave does not count. {delta(summary.attendanceRate, previous?.summary.attendanceRate ?? null, " points", true)}</>} />
-          <Kpi surface="overview" label="Punctuality rate" value={formatPercent(summary.punctualityRate)} icon={Clock} sub={`${summary.late.toLocaleString()} late arrivals`}
-            info={<>How often people who came were on time. {delta(summary.punctualityRate, previous?.summary.punctualityRate ?? null, " points", true)} Click to see who was late.</>}
-            onClick={() => toRegister({ label: `Late arrivals, ${periodText}`, statuses: ["Late"] })} />
-          <Kpi surface="overview" label="Absence rate" value={formatPercent(summary.absenceRate)} icon={UserX} sub={`${summary.absent.toLocaleString()} absences`}
-            info={<>How often people missed work without approved leave. {delta(summary.absenceRate, previous?.summary.absenceRate ?? null, " points", false)} Click to see who was away.</>}
-            onClick={() => toRegister({ label: `Absences, ${periodText}`, statuses: ["Absent"] })} />
-          <Kpi surface="overview" label="Average working hours" value={summary.averageWorkedMinutes === null ? "—" : formatDuration(summary.averageWorkedMinutes)} icon={TrendingUp} sub={`${summary.completedDays.toLocaleString()} completed days`}
-            info="The average hours people worked in a day. Days with no clock-out are left out. Click to open the register."
-            onClick={() => toRegister(null)} />
-          <Kpi surface="overview" label="Total overtime" value={`${formatHours(summary.overtimeMinutes)} h`} icon={TimerReset} sub={`${summary.overtimeDays.toLocaleString()} days`}
-            info={`${formatDuration(summary.overtimeMinutes)} in total. Extra time worked after the shift, if more than ${engine.thresholds.overtimeMinutes} minutes. Work on days off counts in full. Click to see the days.`}
-            onClick={() => go("exceptions", { exceptionType: "Overtime" })} />
-          <Kpi surface="overview" label="Total undertime" value={`${formatHours(summary.undertimeMinutes)} h`} icon={TimerOff} sub={`${summary.undertimeDays.toLocaleString()} days`}
-            info={`${formatDuration(summary.undertimeMinutes)} in total. Time missing from the shift, if more than ${engine.thresholds.undertimeMinutes} minutes. Click to see the days.`}
-            onClick={() => go("exceptions", { exceptionType: "Undertime" })} />
-          <Kpi surface="overview" label="Average lateness" value={summary.averageLateMinutes === null ? "—" : `${summary.averageLateMinutes} min`} icon={Clock} sub={`${summary.late.toLocaleString()} late arrivals`}
-            info="How late people usually were when they came late. Click to see who was late."
-            onClick={() => toRegister({ label: `Late arrivals, ${periodText}`, statuses: ["Late"] })} />
-          <Kpi surface="overview" label="Unscheduled work" value={`${formatHours(summary.unscheduledWorkMinutes)} h`} icon={CalendarOff} sub={`${summary.unscheduledWorkDays} days`}
-            info="Hours worked by people who had no shift. Click to see the days."
-            onClick={() => go("exceptions", { exceptionType: "Unscheduled work" })} />
-        </KpiGrid>
-        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4" style={grid(viewMode, 2, 1)}>
-          <Card>
-            <SectionHeader title="Daily attendance rate" description="Select a day to see its records." />
-            <LineChart label="Daily attendance rate" height={200} points={daily.map(day => ({ date: day.date, value: day.summary.expected ? day.value : null, note: `${day.summary.expected} working days` }))} formatValue={value => `${value.toFixed(0)}%`} max={100} onSelect={date => toRegister(null, date)} />
-          </Card>
-          <Card>
-            <SectionHeader title="How days were spent" description="Every person-day in the period by status. Select a status to see its records."
-              info={`${summary.records.toLocaleString()} days of work in this time. ${summary.expected.toLocaleString()} working days = on time + late + away.`} />
-            <StackedBar label="How days were spent" onSelect={key => toRegister({ label: `${key}, ${periodText}`, statuses: [key as DayStatus] })}
-              parts={distribution.map(part => ({ key: part.key, label: part.key, value: part.value, color: STATUS_META[part.key].fg, code: "" }))} />
-          </Card>
-        </div>
+      <section aria-label="Attendance management">
+        <Heading>Attendance Management</Heading>
+        <ModuleSummaryCards month={monthFrom.slice(0, 7)} monthText={`${monthName} ${year}`} />
       </section>
 
-      {/* 4. Patterns (management insights) */}
-      <section aria-label="Patterns">
-        <SectionHeader title="Patterns" description="When lateness and absence tend to happen." />
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4" style={grid(viewMode, 2, 1)}>
+      <section aria-label="Attendance analytics">
+        <Heading>Attendance Analytics</Heading>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           <Card>
-            <SectionHeader title="How late people arrive" description="Late arrivals by minutes after the shift start. Select to see them." />
-            <Columns label="Lateness distribution" items={lateness} color={S.warning} onSelect={() => toRegister({ label: `Late arrivals, ${periodText}`, statuses: ["Late"] })} />
+            <SectionHeader title="Man Hours by Branch" info="How many hours people worked at each office. A longer bar means more hours. An office with more people will often have a longer bar." description={`${monthName} ${year}. Hours worked at each office.`} />
+            {branchItems.length ? <HBars columns={2} label={`Man hours by branch, ${monthName} ${year}`} items={branchItems} /> : <ChartEmpty title="No branch data for this month">{monthEmpty}</ChartEmpty>}
           </Card>
-          <Card>
-            <SectionHeader title="Attendance by weekday" description="Attendance rate for each day of the week. Weekend days are rota shifts." />
-            <Columns label="Attendance rate by weekday" items={weekdays.filter(w => w.s.expected > 0).map(w => ({ key: w.name, label: w.name, value: w.s.attendanceRate ?? 0, display: formatPercent(w.s.attendanceRate) }))} />
-          </Card>
-        </div>
-      </section>
 
-      {/* 5. Department patterns */}
-      <section aria-label="Department patterns">
-        <SectionHeader title="Departments and people" description="Where attendance is weaker, and who has a repeated pattern." />
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4" style={{ gridTemplateColumns: viewMode === "desktop" ? "auto minmax(0, 1fr)" : "minmax(0, 1fr)" }}>
-          <Card>
-            <SectionHeader title="Department attendance by day" description={`Attendance rate per department for the last ${heatDates.length} working days in the period. Select a cell to open those records.`} />
-            <Heatmap label="Department attendance heatmap" rows={heatRows} dates={heatDates} onSelect={(department, date) => toRegister({ label: `${department}, ${formatShortDate(date)}`, departments: [department] }, date)} />
-          </Card>
-          <Card className="flex flex-col">
-            <SectionHeader title="Employees with recurring exceptions" info="People who were late 3 times or more, away 2 times or more, forgot to clock out 2 times or more, or left early 3 times or more."
-              description="Select a person to open their timeline." />
-            {recurring.length === 0 ? empty("No repeated patterns in this period.") : (
-              <ul className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-0.5 overflow-y-auto" style={{ maxHeight: 420 }}>
-                {recurring.map(item => {
-                  const parts = [[item.s.late, "late"], [item.s.absent, "absent"], [item.s.missingClockOuts, "missing clock-out"], [item.s.earlyDepartures, "left early"]].filter(([n]) => (n as number) > 0).map(([n, text]) => `${n} ${text}`);
-                  return (
-                    <li key={item.employee.id}>
-                      <button type="button" className={listButton} onClick={() => { setEmployeeId(item.employee.id); go("employee", { employeeView: "timeline" }); }}>
-                        <EmployeeCell employee={item.employee} sub={parts.join(" · ")} wrap />
-                        <span className="whitespace-nowrap text-right text-[12px]" style={{ color: TEXT }}><strong className="block text-[13px]">{formatPercent(item.s.attendanceRate)}</strong>attendance</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-        </div>
-        <Card padded={false} className="mt-4">
-          <div className="p-4 pb-0">
-            <CardHeader title="Compare groups" description="Sortable. Select a row to see its records in the register."
-              action={<Segmented label="Compare by" value={compareBy} onChange={setCompareBy} options={[{ value: "department", label: "Department" }, { value: "branch", label: "Branch" }, { value: "category", label: "Employment type" }]} />} />
+          <OverviewReport from={perfFrom} to={perfTo} records={reportRecords} monthLabel={`${monthName} ${year}`} />
+
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4" style={grid(viewMode, 2, 1)}>
+            <Card>
+              <SectionHeader title="Man Hours by Month" info="How many hours everyone worked each month. A bigger bar means more hours. The letter k means thousand, so 2k is 2,000 hours." description={`${yearSpan}.${yearNote}`} />
+              {monthItems.some(item => item.value > 0) ? (
+                // Phones: twelve columns are too narrow for their figures, so the months are listed as bars instead.
+                viewMode === "mobile"
+                  ? <HBars label={`Man hours by month, ${year}`} items={monthItems.filter(item => item.value > 0).map(item => ({ ...item, label: item.key, display: `${item.value.toLocaleString()} h` }))} />
+                  : <Columns label={`Man hours by month, ${year}`} items={monthItems} height={200} />
+              ) : <ChartEmpty title="No available data">No hours were recorded in {year}. Records start on {formatDate(PERIOD_START)}.</ChartEmpty>}
+            </Card>
+            <AttendanceCard title={`Attendance for ${year}`} span={yearSpan} description={yearly.expected ? `Finished days, ${yearSpan}.${yearNote}` : String(year)} analytics={yearly}
+              emptyText={`No attendance was recorded in ${year}. Records start on ${formatDate(PERIOD_START)}.`} />
           </div>
-          <ComparisonTable key={compareBy} label={`${compareBy} comparison`} nameLabel={compareBy === "department" ? "Department" : compareBy === "branch" ? "Branch" : "Employment type"} groups={groupsBy}
-            onSelect={name => toRegister({ label: name, ...(compareBy === "department" ? { departments: [name] } : compareBy === "branch" ? { branches: [name] } : { categories: [name] }) })} />
-        </Card>
+        </div>
       </section>
-
     </div>
   );
 }
-

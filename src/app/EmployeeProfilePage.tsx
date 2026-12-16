@@ -69,7 +69,9 @@ import { SetupSalaryPage, type SalarySetupResult } from "./SetupSalaryDialog";
 import { EmployeeProfileSubpage, type ProfileSubpage } from "./EmployeeProfileSubpages";
 import type { SalarySetup } from "./salarySetup";
 import { formatKobo, nairaToKobo } from "./money";
+import { AcrossNotchHR } from "./concept-shared/AcrossNotchHR";
 import { C, S, type ViewMode } from "./tokens";
+import { useScreenViewMode } from "./attendance-concept/ui/kit";
 
 type SocialField = "linkedin" | "facebook" | "instagram" | "tiktok" | "x";
 type Biodata = {
@@ -257,6 +259,7 @@ function DataTable({
   const [widthMode, setWidthMode] = useState<"compact" | "full">(fullWidth ? "full" : "compact");
   const minimumWidth = columns.length >= 7 ? "min-w-[1120px]" : columns.length >= 5 ? "min-w-[900px]" : "min-w-[720px]";
   const expanded = allowWidthToggle && widthMode === "full";
+  const compactMinimum = columns.length >= 7 ? "@max-[719px]:min-w-[720px]" : columns.length >= 5 ? "@max-[559px]:min-w-[560px]" : "";
 
   return (
     <div>
@@ -266,8 +269,11 @@ function DataTable({
           <Button type="button" variant={widthMode === "full" ? "soft" : "ghost"} size="sm" className="h-7 rounded-none text-[9px]" onClick={() => setWidthMode("full")}>Full Width</Button>
         </div>
       </div>}
-      <div className={`${fitContainer && !expanded ? "overflow-visible" : "overflow-x-auto"} rounded-xl border border-border`}>
-        <table className={`${fitContainer && !expanded ? "w-full table-fixed" : expanded ? `w-full ${minimumWidth} table-auto` : "w-full table-fixed"} border-collapse`}>
+      {/* Compact fits the table to its card. In a narrow card (a phone or tablet) that squeezed 5+ columns until the
+          headings overlapped, so below the width the columns need, Compact keeps that width and scrolls sideways.
+          Wider cards (every desktop table) are unchanged. */}
+      <div className={`${fitContainer && !expanded ? "overflow-visible" : "@container overflow-x-auto"} rounded-xl border border-border`}>
+        <table className={`${fitContainer && !expanded ? "w-full table-fixed" : expanded ? `w-full ${minimumWidth} table-auto` : `w-full table-fixed ${compactMinimum}`} border-collapse`}>
           <thead><tr style={{ background: C.tertiary50 }}>{columns.map(column => <th key={column} className={`px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wide ${expanded ? "whitespace-nowrap" : ""}`} style={{ color: C.tertiary400 }}>{column}</th>)}</tr></thead>
           <tbody>{rows.map((row, index) => <tr key={index} className="border-t border-border">{row.map((cell, cellIndex) => <td key={cellIndex} className={`px-3 py-2.5 text-[11px] ${expanded ? "whitespace-nowrap" : "overflow-hidden text-ellipsis"}`} style={{ color: C.tertiary }}>{cell}</td>)}</tr>)}</tbody>
         </table>
@@ -488,7 +494,10 @@ function AnnualLeaveChart({ balances }: { balances: ReadonlyArray<{ type: string
 }
 
 
-export function EmployeeProfilePage({ employeeId, managing = false, settingUpSalary = false, onSetupSalary, onAllEmployees, subpage, onOpenSubpage, onEmployeeHome, onProfilePage, manageFocus, onManage, onCloseManage, onBack, onViewEmployee, branches = [], divisions = [], businessUnits = [], departments = [], teams = [], cadres, onAssignStructures, viewMode = "desktop", navigationControl, horizontalNavigation }: { employeeId: number; managing?: boolean; /** Setup Salary is a full page within the profile flow. */ settingUpSalary?: boolean; onSetupSalary?: () => void; onAllEmployees?: () => void; /** Goals, Assessment and Documents pages in the profile flow. */ subpage?: ProfileSubpage; onOpenSubpage?: (page: ProfileSubpage) => void; onEmployeeHome?: () => void; onProfilePage?: () => void; /** Manage License opens the edit form at the licence field. */ manageFocus?: "license"; onManage: (focus?: "license") => void; onCloseManage: () => void; onBack: () => void; onViewEmployee?: (employee: EmployeeProfileReference) => void; branches?: BranchRecord[]; divisions?: DivisionRecord[]; businessUnits?: BusinessUnitRecord[]; departments?: DepartmentRecord[]; teams?: TeamRecord[]; cadres?: CadreRecord[]; onAssignStructures?: (employeeId: number, ids: { branch?: string; division?: string; businessUnit?: string; department?: string; team?: { from: string; to: string } }) => void; viewMode?: ViewMode; navigationControl?: React.ReactNode; horizontalNavigation?: React.ReactNode }) {
+export function EmployeeProfilePage({ employeeId, managing = false, settingUpSalary = false, onSetupSalary, onAllEmployees, subpage, onOpenSubpage, onEmployeeHome, onProfilePage, manageFocus, onManage, onCloseManage, onBack, onViewEmployee, branches = [], divisions = [], businessUnits = [], departments = [], teams = [], cadres, onAssignStructures, viewMode: previewMode = "desktop", navigationControl, horizontalNavigation }: { employeeId: number; managing?: boolean; /** Setup Salary is a full page within the profile flow. */ settingUpSalary?: boolean; onSetupSalary?: () => void; onAllEmployees?: () => void; /** Goals, Assessment and Documents pages in the profile flow. */ subpage?: ProfileSubpage; onOpenSubpage?: (page: ProfileSubpage) => void; onEmployeeHome?: () => void; onProfilePage?: () => void; /** Manage License opens the edit form at the licence field. */ manageFocus?: "license"; onManage: (focus?: "license") => void; onCloseManage: () => void; onBack: () => void; onViewEmployee?: (employee: EmployeeProfileReference) => void; branches?: BranchRecord[]; divisions?: DivisionRecord[]; businessUnits?: BusinessUnitRecord[]; departments?: DepartmentRecord[]; teams?: TeamRecord[]; cadres?: CadreRecord[]; onAssignStructures?: (employeeId: number, ids: { branch?: string; division?: string; businessUnit?: string; department?: string; team?: { from: string; to: string } }) => void; viewMode?: ViewMode; navigationControl?: React.ReactNode; horizontalNavigation?: React.ReactNode }) {
+  // Like the Employee Module page: the preview toggle can force tablet/phone, and in desktop preview the layout follows
+  // the real window width, so a real phone or tablet gets the stacked layout (and a working Actions menu).
+  const viewMode = useScreenViewMode(previewMode);
   // The profile always opens in the HR view (the HR View pill was removed).
   const [profileMode] = useState<"hr" | "manager">("hr");
   const [leaveTablePage, setLeaveTablePage] = useState(1);
@@ -1558,6 +1567,7 @@ export function EmployeeProfilePage({ employeeId, managing = false, settingUpSal
               <DataTable columns={["#", "Type", "Reference Number", "Issued Date", "Category", "Penalty / Resolution", "Description", "Actions"]} rows={disciplineRows.map((item, index) => [(disciplinePage - 1) * 2 + index + 1, item.type, item.reference, item.issued, item.category, item.penalty, item.description, <ActionDropdown key={item.reference} label={`Actions for ${item.reference}`} items={[{ label: "View", icon: Eye, onSelect: () => setDisciplineDetail(item) }]} />])} />
               <div className="mt-3 flex items-center justify-end gap-2"><Button variant="soft" size="sm" disabled={disciplinePage <= 1} onClick={() => setDisciplinePage(page => page - 1)}>Previous</Button><span className="text-[9px]">{disciplinePage} of {disciplinePages}</span><Button variant="soft" size="sm" disabled={disciplinePage >= disciplinePages} onClick={() => setDisciplinePage(page => page + 1)}>Next</Button></div>
             </Card>
+            {record && <AcrossNotchHR employee={record} />}
         </div>
 
       </main>

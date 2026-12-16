@@ -9,15 +9,29 @@ import type { ConceptDataset, Correction, DayRecord, DayStatus, Thresholds } fro
 import { DEFAULT_THRESHOLDS } from "../calc/dayStatus";
 import { buildEngine, type Engine } from "../calc/engine";
 import { inHistoricalPeriod, inPopulation, type Period, type Population } from "../calc/metrics";
-import { DEMO_DATE, PERIOD_START, YESTERDAY, addDays } from "../calc/schedule";
+import { DEMO_DATE, PERIOD_START, addDays } from "../calc/schedule";
 import { MONTHS_LONG, formatShortDate } from "../calc/format";
 
-export type ConceptPage = "overview" | "exceptions" | "register" | "calendar" | "employee" | "planner";
+// The navigation shows Attendance Overview, Attendance List, Attendance Issues, Shift Management, Devices List and
+// Attendance Settings.
+// "create-shift-template" is the Create Shift Template page inside Shift Management. The earlier concept pages
+// (exceptions, register, calendar, employee, planner) are no longer in the navigation; their addresses open the
+// nearest page (see conceptPageFromPath in ConceptModule).
+export type ConceptPage = "overview" | "attendance-list" | "attendance-issues" | "issue-review" | "shift-management" | "create-shift-template" | "devices-list" | "settings" | "exceptions" | "register" | "calendar" | "employee" | "planner";
 
 /** The global filters that apply to each page. Pages with none show no filter section. */
-export type FilterKey = "departments" | "branches" | "categories" | "statuses" | "period";
+export type FilterKey = "departments" | "branches" | "categories" | "employeeIds" | "statuses" | "period" | "month" | "year";
 export const PAGE_FILTERS: Record<ConceptPage, FilterKey[]> = {
-  overview: ["departments", "branches", "categories", "period"],
+  // The global attendance filters are on the Attendance Overview only: the people it covers, and the Month and
+  // Year it reports on. Every other page has its own table filters.
+  overview: ["departments", "branches", "categories", "employeeIds", "month", "year"],
+  "attendance-list": [],
+  "attendance-issues": [],
+  "issue-review": [],
+  "shift-management": [],
+  "create-shift-template": [],
+  "devices-list": [],
+  settings: [],
   exceptions: ["departments", "branches", "categories", "period"],
   register: ["departments", "branches", "categories", "statuses", "period"],
   calendar: ["departments", "branches", "categories"],
@@ -25,7 +39,7 @@ export const PAGE_FILTERS: Record<ConceptPage, FilterKey[]> = {
   planner: ["departments", "branches", "categories"],
 };
 
-export type PeriodPreset = "this-month" | "last-7-days" | "last-30-days" | "last-month" | "month-before" | "full" | "custom";
+export type PeriodPreset = "today" | "this-month" | "last-7-days" | "last-30-days" | "last-month" | "month-before" | "full" | "custom";
 
 /** First and last day of the month `offset` months before the snapshot month. */
 function monthRange(offset: number) {
@@ -38,18 +52,27 @@ function monthRange(offset: number) {
 }
 const THIS_MONTH_START = monthRange(0).from;
 export const PERIOD_PRESETS: Array<{ id: PeriodPreset; label: string; from: string; to: string }> = [
-  { id: "this-month", label: `This month (${formatShortDate(THIS_MONTH_START)} – ${formatShortDate(YESTERDAY)})`, from: THIS_MONTH_START, to: YESTERDAY },
-  { id: "last-7-days", label: "Last 7 days", from: addDays(YESTERDAY, -6), to: YESTERDAY },
-  { id: "last-30-days", label: "Last 30 days", from: addDays(YESTERDAY, -29), to: YESTERDAY },
+  { id: "today", label: `Today (${formatShortDate(DEMO_DATE)})`, from: DEMO_DATE, to: DEMO_DATE },
+  { id: "this-month", label: `This month (${formatShortDate(THIS_MONTH_START)} – ${formatShortDate(DEMO_DATE)})`, from: THIS_MONTH_START, to: DEMO_DATE },
+  { id: "last-7-days", label: "Last 7 days", from: addDays(DEMO_DATE, -6), to: DEMO_DATE },
+  { id: "last-30-days", label: "Last 30 days", from: addDays(DEMO_DATE, -29), to: DEMO_DATE },
   ...([["last-month", monthRange(1)], ["month-before", monthRange(2)]] as const).filter(([, range]) => range.from >= PERIOD_START).map(([id, range]) => ({ id, label: range.label, from: range.from, to: range.to })),
-  { id: "full", label: `Whole period (${formatShortDate(PERIOD_START)} – ${formatShortDate(YESTERDAY)})`, from: PERIOD_START, to: YESTERDAY },
+  { id: "full", label: `Whole period (${formatShortDate(PERIOD_START)} – ${formatShortDate(DEMO_DATE)})`, from: PERIOD_START, to: DEMO_DATE },
 ];
 
-export type Filters = Population & { preset: PeriodPreset; from: string; to: string; statuses: DayStatus[] };
-export const DEFAULT_FILTERS: Filters = { preset: "this-month", from: THIS_MONTH_START, to: YESTERDAY, departments: [], branches: [], categories: [], statuses: [] };
+/** The snapshot's month (0-based) and year: the Overview's default Month and Year filters. */
+export const SNAPSHOT_MONTH = Number(DEMO_DATE.slice(5, 7)) - 1;
+export const SNAPSHOT_YEAR = Number(DEMO_DATE.slice(0, 4));
+/** Years the Month and Year filters offer: the year before the snapshot and the snapshot year. */
+export const FILTER_YEARS = [SNAPSHOT_YEAR - 1, SNAPSHOT_YEAR];
+
+/** month is 0-based (0 = January). */
+export type Filters = Population & { employeeIds: number[]; preset: PeriodPreset; from: string; to: string; statuses: DayStatus[]; month: number; year: number };
+export const DEFAULT_FILTERS: Filters = { preset: "this-month", from: THIS_MONTH_START, to: DEMO_DATE, departments: [], branches: [], categories: [], employeeIds: [], statuses: [], month: SNAPSHOT_MONTH, year: SNAPSHOT_YEAR };
 
 type Persisted = { corrections: Correction[]; thresholds: Thresholds; filters: Filters; employeeId: number | null };
-const STORAGE_KEY = "notchhr-attendance-concept-v2";
+// v3: the reporting period may include today, and employees can be filtered.
+const STORAGE_KEY = "notchhr-attendance-concept-v3";
 
 function load(): Persisted {
   try {
@@ -57,7 +80,11 @@ function load(): Persisted {
     return {
       corrections: Array.isArray(saved?.corrections) ? saved!.corrections : [],
       thresholds: { ...DEFAULT_THRESHOLDS, ...saved?.thresholds },
-      filters: (() => { const filters = { ...DEFAULT_FILTERS, ...saved?.filters }; return filters.preset === "custom" || PERIOD_PRESETS.some(p => p.id === filters.preset) ? filters : { ...filters, preset: "custom" as const }; })(),
+      filters: (() => {
+        const filters = { ...DEFAULT_FILTERS, ...saved?.filters };
+        if (!Number.isInteger(filters.month) || filters.month < 0 || filters.month > 11) filters.month = DEFAULT_FILTERS.month;
+        if (!FILTER_YEARS.includes(filters.year)) filters.year = DEFAULT_FILTERS.year;
+        return filters.preset === "custom" || PERIOD_PRESETS.some(p => p.id === filters.preset) ? filters : { ...filters, preset: "custom" as const }; })(),
       employeeId: typeof saved?.employeeId === "number" ? saved.employeeId : null,
     };
   } catch {
@@ -165,13 +192,13 @@ function ConceptStateProvider({ dataset, onNavigate, children }: { dataset: Conc
     if (patch.preset && preset) { next.from = preset.from; next.to = preset.to; }
     if (patch.from || patch.to) next.preset = "custom";
     if (next.from < PERIOD_START) next.from = PERIOD_START;
-    if (next.to > YESTERDAY) next.to = YESTERDAY;
+    if (next.to > DEMO_DATE) next.to = DEMO_DATE;
     if (next.from > next.to) next.from = next.to;
     return next;
   }), []);
 
   const period = useMemo(() => ({ from: filters.from, to: filters.to }), [filters.from, filters.to]);
-  const population = useMemo(() => ({ departments: filters.departments, branches: filters.branches, categories: filters.categories }), [filters.departments, filters.branches, filters.categories]);
+  const population = useMemo(() => ({ departments: filters.departments, branches: filters.branches, categories: filters.categories, employeeIds: filters.employeeIds }), [filters.departments, filters.branches, filters.categories, filters.employeeIds]);
   const periodRecords = useMemo(() => engine.days.filter(record => inHistoricalPeriod(record, period) && record.category !== "not-employed" && inPopulation(engine.employeeById.get(record.employeeId)!, population)), [engine, period, population]);
   const todayRecords = useMemo(() => engine.days.filter(record => record.date === DEMO_DATE && record.category !== "not-employed" && inPopulation(engine.employeeById.get(record.employeeId)!, population)), [engine, population]);
   const matchesStatus = useCallback((record: DayRecord) => !filters.statuses.length || filters.statuses.includes(record.status), [filters.statuses]);

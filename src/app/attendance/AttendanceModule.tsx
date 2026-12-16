@@ -8,7 +8,7 @@ import { AttendanceListPage, type AttendanceListTab } from "./AttendanceListPage
 import { AttendanceSettingsPage } from "./AttendanceSettingsPage";
 import { DevicesListPage } from "./DevicesListPage";
 import { ShiftManagementPage, type ShiftTab } from "./ShiftManagementPage";
-import { ShiftTemplateDialog } from "./shiftDialogs";
+import { TestShiftTemplatePage } from "./TestShiftTemplatePage";
 
 export type AttendancePage = "dashboard" | "attendance-list" | "devices-list" | "shift-management" | "settings";
 
@@ -59,14 +59,15 @@ export function AttendanceModule({ page, onPageChange, viewMode: previewViewMode
   const [listTab, setListTab] = useState<AttendanceListTab>("attendance");
   const [shiftTab, setShiftTab] = useState<ShiftTab>("policies");
   const [templateDialog, setTemplateDialog] = useState<{ template: ShiftTemplate | null } | null>(null);
-  const navigate = (id: string) => onPageChange(id as AttendancePage);
+  const navigate = (id: string) => { setTemplateDialog(null); onPageChange(id as AttendancePage); };
   const common = {
     viewMode,
     onModuleHome: () => onPageChange("dashboard"),
     navigationControl,
     horizontalNavigation: navigationPreference === "horizontal" ? <EmployeeHorizontalNavigation activeItem={page} onNavigate={navigate} items={ATTENDANCE_NAV_ITEMS} /> : null,
   };
-  // Creating a template opens the shift-template flow on Shift Management.
+  // Creating or editing a template opens the approved Create Shift Template wizard (shared with the Concept) in place
+  // of Shift Management. It saves to this environment's own store.
   const createTemplate = () => {
     if (page !== "shift-management") onPageChange("shift-management");
     setShiftTab("policies");
@@ -79,12 +80,14 @@ export function AttendanceModule({ page, onPageChange, viewMode: previewViewMode
         {page === "dashboard" && <AttendanceDashboardPage {...common} onCreateShiftTemplate={createTemplate} />}
         {page === "attendance-list" && <AttendanceListPage {...common} tab={listTab} onTabChange={setListTab} onCreateTemplate={createTemplate} />}
         {page === "devices-list" && <DevicesListPage {...common} />}
-        {page === "shift-management" && (
+        {page === "shift-management" && templateDialog && (
+          <TestShiftTemplatePage {...common} template={templateDialog.template} onDone={() => { setShiftTab("policies"); setTemplateDialog(null); }} />
+        )}
+        {page === "shift-management" && !templateDialog && (
           <ShiftManagementPage {...common} tab={shiftTab} onTabChange={setShiftTab} onCreateTemplate={createTemplate} onEditTemplate={template => setTemplateDialog({ template })} />
         )}
         {page === "settings" && <AttendanceSettingsPage {...common} organisationBranches={organisationBranches} onOpenDevices={() => onPageChange("devices-list")} />}
       </EmployeeNavigationShell>
-      <ShiftTemplateDialog open={Boolean(templateDialog)} template={templateDialog?.template ?? null} onOpenChange={open => { if (!open) setTemplateDialog(null); }} />
     </AttendanceContext.Provider>
   );
 }

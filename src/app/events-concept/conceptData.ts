@@ -92,3 +92,11 @@ export function attentionChecks(state: EventsState, today: string) {
     uncategorised: state.holidays.filter(item => !item.category),
   };
 }
+
+/** The employees an event or holiday is assigned to ("all", "department:<name>" or "branch:<name>"). */
+export function scopeMembers(scope: string, employees: readonly Employee[]): readonly Employee[] {
+  if (!scope || scope === "all") return employees;
+  const [kind, ...rest] = scope.split(":");
+  const name = rest.join(":");
+  return employees.filter(employee => (kind === "department" ? employee.department : employee.branch) === name);
+}

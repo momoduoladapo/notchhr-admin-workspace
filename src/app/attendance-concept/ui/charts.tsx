@@ -1,5 +1,6 @@
 // Charts in the Employee Overview's visual language: lead-colour area line, donut with a
 // compact legend, and distribution bars. Every interactive mark opens the records behind it.
+import { useLayoutEffect, useRef, useState } from "react";
 import { HoverTip } from "../../components/InfoTip";
 import { DonutChart } from "../../lib/charts";
 import { C } from "../../tokens";
@@ -8,9 +9,13 @@ import { EmptyNote, TEXT, TIP } from "./kit";
 
 const LEAD = "var(--ov-lead)";
 
-/** Rate over dates, drawn like the Overview's SimpleAreaChart. Null values (no expected days) break the line. */
+/**
+ * Rate over dates, drawn like the Overview's SimpleAreaChart. Null values (no expected days) break the line; `light`
+ * points are drawn paler. The chart is drawn at its container's real width, so its labels keep their size on phones
+ * and fewer dates are labelled instead.
+ */
 export function LineChart({ points, onSelect, label, formatValue, height = 220, min: minValue, max: maxValue }: {
-  points: Array<{ date: string; value: number | null; note?: string }>;
+  points: Array<{ date: string; value: number | null; note?: string; light?: boolean }>;
   onSelect?: (date: string) => void;
   label: string;
   formatValue: (value: number) => string;
@@ -18,9 +23,20 @@ export function LineChart({ points, onSelect, label, formatValue, height = 220, 
   min?: number;
   max?: number;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(640);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const measure = () => { if (element.clientWidth > 0) setWidth(element.clientWidth); };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const values = points.map(point => point.value).filter((value): value is number => value !== null);
-  if (!values.length) return <EmptyNote>No expected working days in this selection.</EmptyNote>;
-  const W = 640, H = height, left = 40, right = 10, top = 10, bottom = 24;
+  if (!values.length) return <div ref={box}><EmptyNote>No expected working days in this selection.</EmptyNote></div>;
+  const W = width, H = height, left = 40, right = 10, top = 10, bottom = 24;
   const lo = minValue ?? Math.floor(Math.min(...values) - 1);
   const hi = maxValue ?? Math.ceil(Math.max(...values) + 0.5);
   const x = (i: number) => left + (points.length === 1 ? (W - left - right) / 2 : (i / (points.length - 1)) * (W - left - right));
@@ -33,13 +49,17 @@ export function LineChart({ points, onSelect, label, formatValue, height = 220, 
     current.push([x(i), y(point.value)]);
   });
   if (current.length) segments.push(current);
-  const labelEvery = Math.max(1, Math.ceil(points.length / 6));
+  // Dates every 58px or more, and none so close to the last one that they would touch.
+  const step = (W - left - right) / Math.max(1, points.length - 1);
+  const labelEvery = Math.max(1, Math.ceil(points.length / 6), Math.ceil(58 / step));
+  const labelled = (i: number) => i === points.length - 1 || (i % labelEvery === 0 && (points.length - 1 - i) * step >= 58);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={label}>
+    <div ref={box} className="w-full min-w-0 overflow-hidden">
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={label}>
       {ticks.map(tick => (
         <g key={tick}>
           <line x1={left} x2={W - right} y1={y(tick)} y2={y(tick)} stroke="var(--c-border-solid)" strokeWidth="1" />
-          <text x={left - 6} y={y(tick) + 3} textAnchor="end" fontSize="10" fill={TEXT} fontFamily="Poppins, sans-serif">{formatValue(tick)}</text>
+          <text x={left - 6} y={y(tick) + 3} textAnchor="end" fontSize="11" fill={TEXT} fontFamily="Poppins, sans-serif">{formatValue(tick)}</text>
         </g>
       ))}
       {segments.map((segment, i) => {
@@ -52,14 +72,15 @@ export function LineChart({ points, onSelect, label, formatValue, height = 220, 
           onClick={() => onSelect?.(point.date)} onKeyDown={event => { if (event.key === "Enter") onSelect?.(point.date); }}
           aria-label={`${formatShortDate(point.date)}: ${formatValue(point.value)}${point.note ? `, ${point.note}` : ""}`}>
           <circle cx={x(i)} cy={y(point.value)} r="10" fill="transparent" />
-          <circle cx={x(i)} cy={y(point.value)} r="2" fill={LEAD} />
+          <circle cx={x(i)} cy={y(point.value)} r={point.light ? 3 : 2} fill={LEAD} fillOpacity={point.light ? 0.4 : 1} />
           <title>{`${formatShortDate(point.date)}: ${formatValue(point.value)}${point.note ? ` · ${point.note}` : ""}`}</title>
         </g>
       ))}
-      {points.map((point, i) => i % labelEvery === 0 || i === points.length - 1 ? (
-        <text key={`l-${point.date}`} x={x(i)} y={H - 6} textAnchor={i === points.length - 1 && points.length > 1 ? "end" : i === 0 ? "start" : "middle"} fontSize="10" fill={TEXT} fontFamily="Poppins, sans-serif">{formatShortDate(point.date)}</text>
+      {points.map((point, i) => labelled(i) ? (
+        <text key={`l-${point.date}`} x={x(i)} y={H - 6} textAnchor={i === points.length - 1 && points.length > 1 ? "end" : i === 0 ? "start" : "middle"} fontSize="11" fill={TEXT} fontFamily="Poppins, sans-serif">{formatShortDate(point.date)}</text>
       ) : null)}
     </svg>
+    </div>
   );
 }
 
@@ -137,17 +158,20 @@ export function StackedBar({ parts, onSelect, label, total: totalOverride }: {
 }
 
 /** Comparison rows drawn like the Overview's DistributionBars. */
-export function HBars({ items, onSelect, label, color }: {
+/** `columns` 2 lays the rows out in two columns when there is room. */
+export function HBars({ items, onSelect, label, color, columns = 1 }: {
   items: Array<{ key: string; label: string; value: number; display: string; sub?: string }>;
   onSelect?: (key: string) => void;
   label: string;
   color?: string;
+  columns?: 1 | 2;
 }) {
   const max = Math.max(...items.map(item => item.value), 0);
   if (!items.length || max === 0) return <EmptyNote>Nothing to compare in this selection.</EmptyNote>;
   const barColor = color === C.magenta ? "var(--ov-second)" : undefined;
   return (
-    <div className="grid gap-2" role="list" aria-label={label}>
+    <div className={columns === 2 ? "@container" : undefined}>
+    <div className={`grid gap-2 ${columns === 2 ? "@[36rem]:grid-cols-2 @[36rem]:gap-x-8" : ""}`} role="list" aria-label={label}>
       {items.map(item => (
         <HoverTip key={item.key} className={TIP} side="right" content={<><strong className="block">{item.label}</strong>{item.display}{item.sub ? ` · ${item.sub}` : ""}</>}>
           <button type="button" role="listitem" disabled={!onSelect} onClick={() => onSelect?.(item.key)} className="block w-full rounded-md text-left hover:bg-muted/50 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" style={{ color: TEXT }}>
@@ -156,6 +180,7 @@ export function HBars({ items, onSelect, label, color }: {
           </button>
         </HoverTip>
       ))}
+    </div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { BackButton } from "../components/BackButton";
+import { CardTip } from "../components/CardTip";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -75,12 +76,13 @@ export function Surface({ children, className = "", variant = "section" }: { chi
     : <section className={`min-w-0 rounded-2xl border border-border p-4 ${className}`} style={{ background: C.white }}>{children}</section>;
 }
 
-export function SectionTitle({ title, description, action, variant = "section" }: { title: string; description?: string; action?: React.ReactNode; variant?: "section" | "overview" }) {
+// `info`: the card's tooltip, shown on the Attendance Concept only (CardTip).
+export function SectionTitle({ title, description, action, info, variant = "section" }: { title: string; description?: string; action?: React.ReactNode; info?: React.ReactNode; variant?: "section" | "overview" }) {
   const overview = variant === "overview";
   return (
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <div className="text-[13px] font-bold" style={{ color: overview ? TEXT : C.tertiary800 }}>{title}</div>
+        <div className="text-[13px] font-bold" style={{ color: overview ? TEXT : C.tertiary800 }}>{title}{info && <> <CardTip label={title}>{info}</CardTip></>}</div>
         {description && <p className={overview ? "mt-0.5 text-[11px]" : "mt-1 text-[10px]"} style={{ color: TEXT }}>{description}</p>}
       </div>
       {action}
@@ -218,6 +220,16 @@ export function usePagination<T>(rows: T[], pageSize = 10) {
   return { pageRows: rows.slice(offset, offset + pageSize), page: safePage, setPage, totalPages, offset, total: rows.length };
 }
 
+/** Page numbers to show: all of them up to 7, otherwise first, last and the current page's neighbours (null = gap). */
+function pageWindow(page: number, totalPages: number): Array<number | null> {
+  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, index) => index + 1);
+  const near = [1, page - 1, page, page + 1, totalPages].filter(n => n >= 1 && n <= totalPages);
+  if (page <= 3) near.push(2, 3, 4);
+  if (page >= totalPages - 2) near.push(totalPages - 3, totalPages - 2, totalPages - 1);
+  const pages = [...new Set(near)].sort((a, b) => a - b);
+  return pages.flatMap((n, index) => (index > 0 && n - pages[index - 1] > 1 ? [null, n] : [n]));
+}
+
 // Pagination footer from the Employee submodule tables, with the reference "Showing" count.
 export function TablePagination({ pagination, viewMode }: { pagination: ReturnType<typeof usePagination<unknown>>; viewMode: ViewMode }) {
   const { page, setPage, totalPages, offset, total, pageRows } = pagination;
@@ -226,11 +238,12 @@ export function TablePagination({ pagination, viewMode }: { pagination: ReturnTy
       <span className="text-[9px]" style={{ color: TEXT }}>
         {total === 0 ? "Showing 0 records" : `Showing ${offset + 1} - ${offset + pageRows.length} of ${total} record${total === 1 ? "" : "s"}`}
       </span>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <Button type="button" variant="soft" size="sm" disabled={page <= 1} onClick={() => setPage(Math.max(1, page - 1))}><ChevronLeft /> Previous</Button>
-        {Array.from({ length: totalPages }, (_, index) => index + 1).map(pageNumber => (
-          <Button key={pageNumber} type="button" size="icon" variant={pageNumber === page ? "soft" : "ghost"} className="size-8" onClick={() => setPage(pageNumber)}>{pageNumber}</Button>
-        ))}
+        {/* Up to 7 pages are all listed; beyond that the first, last and nearby pages are shown, with "…" for the gaps. */}
+        {pageWindow(page, totalPages).map((pageNumber, index) => pageNumber === null
+          ? <span key={`gap-${index}`} className="px-1 text-[10px]" style={{ color: TEXT }} aria-hidden="true">…</span>
+          : <Button key={pageNumber} type="button" size="icon" variant={pageNumber === page ? "soft" : "ghost"} className="size-8" aria-label={`Page ${pageNumber}`} aria-current={pageNumber === page ? "page" : undefined} onClick={() => setPage(pageNumber)}>{pageNumber}</Button>)}
         <span className="text-[10px] font-semibold px-1">{page} of {totalPages}</span>
         <Button type="button" variant="soft" size="sm" disabled={page >= totalPages} onClick={() => setPage(Math.min(totalPages, page + 1))}>Next <ChevronRight /></Button>
       </div>
@@ -243,7 +256,10 @@ export function StatusPill({ tone, children }: { tone: "success" | "error" | "wa
   const palette = tone === "success" ? { background: "var(--s-success50)", color: "var(--s-success)" }
     : tone === "error" ? { background: "var(--s-error50)", color: "var(--s-error)" }
       : tone === "warning" ? { background: "var(--s-warning50)", color: "var(--s-warning)" }
-        : { background: C.purple100, color: C.purple };
+        : null;
+  // Neutral: brand purple on light purple. Brand purple stays dark in dark mode, so dark mode uses the theme's
+  // tertiary pair instead (readable on dark surfaces). Light mode is unchanged.
+  if (!palette) return <Badge variant="outline" className="border-transparent bg-[var(--c-purple100)] text-[9px] text-[var(--c-purple)] dark:bg-[var(--c-tertiary100)] dark:text-[var(--c-tertiary)]">{children}</Badge>;
   return <Badge variant="outline" className="border-transparent text-[9px]" style={palette}>{children}</Badge>;
 }
 

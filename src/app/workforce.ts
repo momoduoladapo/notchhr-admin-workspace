@@ -578,6 +578,8 @@ export function attendanceBetween(from: string, to: string): AttendanceSummary {
 // ─── Payroll ──────────────────────────────────────────────────────────────────
 // Outsourced staff are paid by their vendor, so payroll covers Fulltime only.
 const PAY_INDEX: Record<number, number> = { 2024: 0.86, 2025: 0.93, 2026: 1 };
+/** The pay index applied to annual pay for a year (the rule payrollFor uses). */
+export const payIndexFor = (year: number) => PAY_INDEX[year] ?? 1;
 export type PayrollMonth = { payees: number; paid: number; failed: number; total: number; runs: number };
 export function payrollFor(year: number, monthIndex: number): PayrollMonth {
   const date = earlier(monthEnd(year, monthIndex), TODAY);

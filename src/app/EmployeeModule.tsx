@@ -5,6 +5,7 @@ import {
   AlertCircle,
   BriefcaseBusiness,
   CalendarDays,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -22,7 +23,6 @@ import {
   UsersRound,
 } from "lucide-react";
 import { Button } from "./components/ui/button";
-import { Checkbox } from "./components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/ui/popover";
 import { EmployeeAvatar } from "./components/EmployeeAvatar";
 import { HoverTip, InfoTip } from "./components/InfoTip";
@@ -59,7 +59,7 @@ import { C, KPI_CARD_RADIUS, S, type ViewMode } from "./tokens";
 const TIP_TEXT = DARK_TOOLTIP;
 // Light theme follows the Admin Dashboard: purple-led primary actions and lead chart series, pink as the supporting accent.
 // Dark theme keeps its existing magenta-led treatment unchanged.
-const THEME_SCOPE = `[--ov-lead:var(--c-purple)] [--ov-second:var(--c-magenta)] dark:[--ov-lead:var(--c-magenta)] dark:[--ov-second:var(--c-tertiary400)] dark:[--primary:var(--c-magenta)] dark:[--primary-foreground:var(--c-magenta900)] dark:[--ring:var(--c-magenta)] ${LIGHT_HOVER_SCOPE}`;
+export const THEME_SCOPE = `[--ov-lead:var(--c-purple)] [--ov-second:var(--c-magenta)] dark:[--ov-lead:var(--c-magenta)] dark:[--ov-second:var(--c-tertiary400)] dark:[--primary:var(--c-magenta)] dark:[--primary-foreground:var(--c-magenta900)] dark:[--ring:var(--c-magenta)] ${LIGHT_HOVER_SCOPE}`;
 const LEAD = "var(--ov-lead)";
 const SECOND = "var(--ov-second)";
 import type { EmployeeProfileReference } from "./employeeProfileNavigation";
@@ -75,8 +75,8 @@ export type EmployeeQuickAction =
   | "upload-tax-relief"
   | "upload-benefits";
 
-type Period = { month: number; year: number };
-type DateRange = { start: Period; end: Period };
+export type Period = { month: number; year: number };
+export type DateRange = { start: Period; end: Period };
 type FilterKey = "country" | "branch" | "department" | "division" | "employmentType" | "workArrangement" | "employmentStatus";
 const CURRENT_PERIOD: Period = { month: 10, year: 2026 };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -144,7 +144,7 @@ function countBy(people: readonly Employee[], valueOf: (employee: Employee) => s
   return [...counts.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
 }
 
-function Surface({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+export function Surface({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <section className={`min-w-0 rounded-xl border border-border bg-white p-4 ${className}`}>{children}</section>;
 }
 
@@ -161,13 +161,13 @@ function SectionHeader({ title, description, info, action }: { title: string; de
 }
 
 // Workforce Summary card layout: "1x8" is the original single row; "2x4" is two rows of four in the All Employees card style.
-type SummaryLayout = "1x8" | "2x4";
-const SUMMARY_LAYOUT_KEY = "notchhr-workforce-summary-layout";
-const readSummaryLayout = (): SummaryLayout => { try { return localStorage.getItem(SUMMARY_LAYOUT_KEY) === "2x4" ? "2x4" : "1x8"; } catch { return "1x8"; } };
+export type SummaryLayout = "1x8" | "2x4";
+export const SUMMARY_LAYOUT_KEY = "notchhr-workforce-summary-layout";
+export const readSummaryLayout = (): SummaryLayout => { try { return localStorage.getItem(SUMMARY_LAYOUT_KEY) === "2x4" ? "2x4" : "1x8"; } catch { return "1x8"; } };
 
-function SummaryLayoutToggle({ value, onChange }: { value: SummaryLayout; onChange: (value: SummaryLayout) => void }) {
+export function SummaryLayoutToggle({ value, onChange, label = "Workforce Summary" }: { value: SummaryLayout; onChange: (value: SummaryLayout) => void; label?: string }) {
   return (
-    <div className="flex items-center rounded-full border border-border p-0.5" style={{ background: C.white }} role="group" aria-label="Workforce Summary card layout">
+    <div className="flex items-center rounded-full border border-border p-0.5" style={{ background: C.white }} role="group" aria-label={`${label} card layout`}>
       {([{ id: "1x8", label: "1 × 8", title: "One row of eight cards" }, { id: "2x4", label: "2 × 4", title: "Two rows of four cards" }] as const).map(option => {
         const active = value === option.id;
         return (
@@ -192,7 +192,21 @@ function EmptyNote({ children }: { children: React.ReactNode }) {
   return <p className="py-4 text-[12px] leading-relaxed" style={{ color: C.tertiary400 }}>{children}</p>;
 }
 
-function MultiFilter({ label, options, selected, onChange, onOpenChange }: { label: string; options: string[]; selected: string[]; onChange: (values: string[]) => void; onOpenChange?: (open: boolean) => void }) {
+/**
+ * The tick box drawn in each filter option. It is only a picture: the option button itself is the control
+ * (aria-pressed). A real Checkbox here rendered a <button> inside the option <button>, which is invalid HTML and
+ * gave screen readers two controls per option. Same markup as the Attendance Concept filter (GlobalFilters CheckMark).
+ */
+function FilterCheckMark({ checked }: { checked: boolean }) {
+  return (
+    <span aria-hidden="true" data-state={checked ? "checked" : "unchecked"}
+      className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border bg-input-background shadow-xs dark:bg-input/30 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary">
+      {checked && <Check className="size-3.5" />}
+    </span>
+  );
+}
+
+export function MultiFilter({ label, options, selected, onChange, onOpenChange, emptyText }: { label: string; options: string[]; selected: string[]; onChange: (values: string[]) => void; onOpenChange?: (open: boolean) => void; emptyText?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={nextOpen => {
@@ -207,12 +221,12 @@ function MultiFilter({ label, options, selected, onChange, onOpenChange }: { lab
       <PopoverContent align="start" className={`w-64 rounded-xl bg-white p-2 font-['Poppins'] ${OVERLAY_HOVER_SCOPE}`}>
         <Button type="button" variant={selected.length === 0 ? "soft" : "ghost"} size="sm" className="mb-1 w-full justify-start text-[11px]" onClick={() => onChange([])}>All {label}</Button>
         <div className="max-h-56 overflow-y-auto">
-          {options.length === 0 && <p className="px-3 py-2 text-[11px] leading-relaxed" style={{ color: C.tertiary400 }}>No {label.toLowerCase()} is recorded on employee records.</p>}
+          {options.length === 0 && <p className="px-3 py-2 text-[11px] leading-relaxed" style={{ color: C.tertiary400 }}>{emptyText ?? `No ${label.toLowerCase()} is recorded on employee records.`}</p>}
           {options.map(option => {
             const checked = selected.includes(option);
             return (
-              <Button key={option} type="button" variant="ghost" size="sm" className="w-full justify-start text-[11px]" onClick={() => onChange(checked ? selected.filter(value => value !== option) : [...selected, option])}>
-                <Checkbox checked={checked} aria-label={`Filter ${label} by ${option}`} tabIndex={-1} /> <span className="truncate">{option}</span>
+              <Button key={option} type="button" variant="ghost" size="sm" className="w-full justify-start text-[11px]" aria-pressed={checked} aria-label={`Filter ${label} by ${option}`} onClick={() => onChange(checked ? selected.filter(value => value !== option) : [...selected, option])}>
+                <FilterCheckMark checked={checked} /> <span className="truncate">{option}</span>
               </Button>
             );
           })}
@@ -222,7 +236,7 @@ function MultiFilter({ label, options, selected, onChange, onOpenChange }: { lab
   );
 }
 
-function DateRangeFilter({ value, onChange, onOpenChange }: { value: DateRange; onChange: (range: DateRange) => void; onOpenChange?: (open: boolean) => void }) {
+export function DateRangeFilter({ value, onChange, onOpenChange, resetTo = DEFAULT_RANGE }: { value: DateRange; onChange: (range: DateRange) => void; onOpenChange?: (open: boolean) => void; resetTo?: DateRange }) {
   const [open, setOpen] = useState(false);
   const duration = rangeLength(value);
   const isFuture = (period: Period) => serialFor(period) > serialFor(CURRENT_PERIOD);
@@ -256,33 +270,33 @@ function DateRangeFilter({ value, onChange, onOpenChange }: { value: DateRange; 
             setOpen(false);
           }}>{MONTHS_SHORT[index]}</Button>)}
         </div>
-        <Button type="button" variant="soft" size="sm" className="mt-3 w-full text-[11px]" onClick={() => { onChange(DEFAULT_RANGE); setOpen(false); }}>Reset to current reporting period</Button>
+        <Button type="button" variant="soft" size="sm" className="mt-3 w-full text-[11px]" onClick={() => { onChange(resetTo); setOpen(false); }}>Reset to current reporting period</Button>
       </PopoverContent>
     </Popover>
   );
 }
 
-function DistributionBars({ data, total, onSelect }: { data: Array<{ name: string; value: number }>; total: number; onSelect?: (name: string) => void }) {
+export function DistributionBars({ data, total, onSelect, countLabel = employeeCount, formatValue = (value: number) => value.toLocaleString(), emptyText = "No employees match the selected filters." }: { data: Array<{ name: string; value: number }>; total: number; onSelect?: (name: string) => void; countLabel?: (value: number) => string; formatValue?: (value: number) => string; emptyText?: string }) {
   // Six rows at most; anything beyond is grouped so the rows still add up to the total.
   const rows = data.length > 6 ? data.slice(0, 5) : data;
   const rest = data.slice(rows.length);
   const restTotal = rest.reduce((sum, item) => sum + item.value, 0);
   const bar = (name: string, value: number) => (
     <span className="block w-full">
-      <span className="mb-1 flex items-center justify-between gap-3 text-[12px]"><span className="truncate font-medium">{name}</span><strong>{value.toLocaleString()}</strong></span>
+      <span className="mb-1 flex items-center justify-between gap-3 text-[12px]"><span className="truncate font-medium">{name}</span><strong>{formatValue(value)}</strong></span>
       <span className="block h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${percentOf(value, total)}%` }} /></span>
     </span>
   );
-  if (data.length === 0) return <EmptyNote>No employees match the selected filters.</EmptyNote>;
+  if (data.length === 0) return <EmptyNote>{emptyText}</EmptyNote>;
   return (
     <div className="grid gap-2">
       {rows.map(item => (
-        <HoverTip className={TIP_TEXT} side="right" key={item.name} content={<><strong className="block">{item.name}</strong>{employeeCount(item.value)} · {percentOf(item.value, total)}% of {total.toLocaleString()}</>}>
+        <HoverTip className={TIP_TEXT} side="right" key={item.name} content={<><strong className="block">{item.name}</strong>{countLabel(item.value)} · {percentOf(item.value, total)}% of {formatValue(total)}</>}>
           <Button type="button" variant="ghost" className="h-auto w-full justify-start rounded-md p-0 text-left hover:bg-muted/50 hover:text-current dark:hover:bg-muted/50" onClick={() => onSelect?.(item.name)}>{bar(item.name, item.value)}</Button>
         </HoverTip>
       ))}
       {rest.length > 0 && (
-        <HoverTip className={TIP_TEXT} side="right" content={<><strong className="block">{rest.length} others · {employeeCount(restTotal)}</strong>{rest.map(item => <span key={item.name} className="block">{item.name}: {item.value.toLocaleString()}</span>)}</>}>
+        <HoverTip className={TIP_TEXT} side="right" content={<><strong className="block">{rest.length} others · {countLabel(restTotal)}</strong>{rest.map(item => <span key={item.name} className="block">{item.name}: {formatValue(item.value)}</span>)}</>}>
           <div tabIndex={0} className="w-full rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{bar(`${rest.length} others`, restTotal)}</div>
         </HoverTip>
       )}
@@ -292,13 +306,13 @@ function DistributionBars({ data, total, onSelect }: { data: Array<{ name: strin
 
 const FILTER_PANEL_KEY = "notchhr-employee-overview-filters-panel";
 
-function CompactChartLegend({ data, onSelect }: { data: Array<{ name: string; value: number; color: string }>; onSelect?: (name: string) => void }) {
+export function CompactChartLegend({ data, onSelect, countLabel = employeeCount }: { data: Array<{ name: string; value: number; color: string }>; onSelect?: (name: string) => void; countLabel?: (value: number) => string }) {
   const total = data.reduce((sum, item) => sum + item.value, 0);
   const shares = percentages(data.map(item => item.value));
   return (
     <div className="grid min-w-0 flex-1 gap-1">
       {data.map((item, index) => (
-        <HoverTip className={TIP_TEXT} side="right" key={item.name} content={<><strong className="block">{item.name}</strong>{employeeCount(item.value)} · {shares[index]}% of {total.toLocaleString()}</>}>
+        <HoverTip className={TIP_TEXT} side="right" key={item.name} content={<><strong className="block">{item.name}</strong>{countLabel(item.value)} · {shares[index]}% of {total.toLocaleString()}</>}>
           <Button type="button" variant="ghost" size="sm" className="h-8 min-w-0 justify-start gap-1.5 px-1 text-[12px]" onClick={() => onSelect?.(item.name)}>
             <span className="size-2 flex-shrink-0 rounded-full" style={{ background: item.color }} />
             <span className="min-w-0 text-left leading-tight"><span className="block truncate">{item.name}</span><strong>{item.value.toLocaleString()} · {shares[index]}%</strong></span>

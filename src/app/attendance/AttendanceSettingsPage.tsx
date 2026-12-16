@@ -239,12 +239,12 @@ export function AttendanceSettingsPage({ viewMode, onModuleHome, onOpenDevices, 
     >
       <div className="grid gap-4" style={twoColumn}>
         <Surface>
-          <SectionTitle title="Manager Can Assign Shift" description="Allow line managers to assign shifts to the employees who report to them." />
+          <SectionTitle title="Manager Can Assign Shift" info="Turn this on to let managers choose when their team works. Turn it off to stop them." description="Allow line managers to assign shifts to the employees who report to them." />
           <SettingRow id="manager-assign" label="Manager Can Assign Shift" checked={settings.managerCanAssignShift} onChange={value => saveToggle({ managerCanAssignShift: value }, value ? "Managers can now assign shifts." : "Managers can no longer assign shifts.")} />
         </Surface>
 
         <Surface>
-          <SectionTitle title="Set Timezone" description="Timezone used for shift times and attendance records." />
+          <SectionTitle title="Set Timezone" info="Choose where your clock is. This makes sure work times match the time in your country." description="Timezone used for shift times and attendance records." />
           <Popover open={timezoneOpen} onOpenChange={setTimezoneOpen}>
             <PopoverTrigger asChild>
               <Button type="button" variant="outline" role="combobox" aria-expanded={timezoneOpen} aria-label="Select timezone" className="h-9 w-full justify-between text-xs font-normal">
@@ -276,7 +276,7 @@ export function AttendanceSettingsPage({ viewMode, onModuleHome, onOpenDevices, 
 
       <div className="grid gap-4" style={twoColumn}>
         <Surface>
-          <SectionTitle title="Manage Shift Block Names" />
+          <SectionTitle title="Manage Shift Block Names" info="A shift block is a group of people who work at the same time. Type a name for the group here, like “Night Team”, and press Enter." />
           <Label htmlFor="shift-block-name" className="text-xs" style={{ color: TEXT }}>Shift Block Name</Label>
           <Input id="shift-block-name" value={blockName} maxLength={60} placeholder="Enter shift block name" className="mt-1.5 text-xs" aria-describedby="shift-block-hint" onChange={event => { setBlockName(event.target.value); setBlockNameError(""); }} onKeyDown={addBlockName} />
           <p id="shift-block-hint" className="mt-1 text-[10px]" style={{ color: TEXT }}>Press enter to add</p>
@@ -295,6 +295,7 @@ export function AttendanceSettingsPage({ viewMode, onModuleHome, onOpenDevices, 
         <Surface>
           <SectionTitle
             title="Manage Shift Blocks"
+            info="Put people into the groups you named. The list shows each group and who is in it."
             description="You will be able to assign employees to shift blocks created"
             action={<Button type="button" size="sm" variant="soft" disabled={settings.shiftBlockNames.length === 0} onClick={() => setBlockDialog({ block: null })}><Plus /> Add Shift Block</Button>}
           />
@@ -320,6 +321,7 @@ export function AttendanceSettingsPage({ viewMode, onModuleHome, onOpenDevices, 
       <Surface>
         <SectionTitle
           title="Clock In Device Settings"
+          info="Choose if people can use more than one machine or phone to clock in. The box below shows how many machines you have."
           description="Configure clock in device settings for your organization. Setup who can clock in with different clock in devices"
         />
         <SettingRow id="multiple-devices" label="Allow Clock In From Multiple Device" checked={settings.allowMultipleDevices} onChange={value => saveToggle({ allowMultipleDevices: value }, value ? "Clock in from multiple devices allowed." : "Clock in from multiple devices turned off.")} />
@@ -333,7 +335,7 @@ export function AttendanceSettingsPage({ viewMode, onModuleHome, onOpenDevices, 
       </Surface>
 
       <Surface>
-        <SectionTitle title="Geofenced Clock-In" description="Set up approved office locations for mobile clock-ins. Each location will have its own boundary and GPS accuracy rule." />
+        <SectionTitle title="Geofenced Clock-In" info="Think of it as an invisible circle around the office. When it is on, people can only clock in with a phone when they are inside the circle." description="Set up approved office locations for mobile clock-ins. Each location will have its own boundary and GPS accuracy rule." />
         <SettingRow
           id="geofencing"
           label="Require employees to clock in at the office"
@@ -364,6 +366,7 @@ export function AttendanceSettingsPage({ viewMode, onModuleHome, onOpenDevices, 
       <Surface>
         <SectionTitle
           title="Branches"
+          info="Your other offices. Each line shows one office, and if people must be there to clock in."
           description="Turn on geofenced clock-in above to enable or disable individual locations. You can still configure each boundary in the meantime."
           action={<Button type="button" size="sm" variant="soft" disabled={organisationBranches.every(name => configuredBranches.has(name))} onClick={() => setBranchDialog({ location: null })}><Plus /> Add Branch Location</Button>}
         />
